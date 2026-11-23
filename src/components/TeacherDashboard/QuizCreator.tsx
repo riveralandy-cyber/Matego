@@ -5,7 +5,7 @@ import { generateQuestionsForOA, generateSingleUniqueQuestion } from '../../util
 import { formatAxisName, formatGradeLevelName } from '../../utils/chileanGrades';
 import { ThematicAxis, DifficultyLevel, Question, QuizAssignment } from '../../types';
 import { MathVisuals } from '../QuizTaker/MathVisuals';
-import { Sparkles, RefreshCw, Calendar, Clock, BookOpen, Layers, Check, ArrowRight, Shuffle, Edit3, ShieldCheck, X } from 'lucide-react';
+import { RefreshCw, Check, Shuffle, Edit3, ShieldCheck, X, List, LayoutGrid, Eye } from 'lucide-react';
 
 export const QuizCreator: React.FC = () => {
   const {
@@ -39,6 +39,8 @@ export const QuizCreator: React.FC = () => {
 
   const [generatedQuestions, setGeneratedQuestions] = useState<Question[]>([]);
   const [activePreviewIndex, setActivePreviewIndex] = useState<number>(0);
+  const [previewMode, setPreviewMode] = useState<'card' | 'list'>('card');
+  const [showIndicators, setShowIndicators] = useState<boolean>(true);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [isEditingModalOpen, setIsEditingModalOpen] = useState<boolean>(false);
 
@@ -108,7 +110,10 @@ export const QuizCreator: React.FC = () => {
     });
   };
 
-  const handleOpenEditModal = (q: Question) => {
+  const handleOpenEditModal = (q: Question, idx?: number) => {
+    if (typeof idx === 'number') {
+      setActivePreviewIndex(idx);
+    }
     setEditingQuestion({ ...q });
     setIsEditingModalOpen(true);
   };
@@ -146,6 +151,21 @@ export const QuizCreator: React.FC = () => {
     addQuizAssignment(newQuiz);
     setActiveTeacherTab('quizzes');
   };
+
+  const uniqueCategoryCount = new Set(
+    generatedQuestions.map(q => q.categoryLabel).filter(Boolean)
+  ).size;
+  const mcCount = generatedQuestions.filter(q => q.questionType === 'multiple_choice').length;
+  const numCount = generatedQuestions.filter(q => q.questionType === 'numeric').length;
+  const picCount = generatedQuestions.filter(q => q.questionType === 'pictogram_builder').length;
+  const visualCount = generatedQuestions.filter(q => q.visualType && q.visualType !== 'none').length;
+
+  const formatQuestionTypeLabel = (qt: Question['questionType']) =>
+    qt === 'multiple_choice'
+      ? 'Alternativas'
+      : qt === 'pictogram_builder'
+      ? 'Pictograma Interactivo'
+      : 'Respuesta Numérica';
 
   return (
     <div translate="no" className="notranslate space-y-3.5 min-w-0">
@@ -204,9 +224,36 @@ export const QuizCreator: React.FC = () => {
               ))}
             </select>
             {currentOAObj && (
-              <p className="text-[11px] tq-text-muted mt-1.5 p-2 tq-subtle rounded border italic">
-                {currentOAObj.description}
-              </p>
+              <div className="mt-1.5 space-y-1.5">
+                <p className="text-[11px] tq-text-muted p-2 tq-subtle rounded border tq-border italic">
+                  {currentOAObj.description}
+                </p>
+                {currentOAObj.indicators && currentOAObj.indicators.length > 0 && (
+                  <div className="p-2.5 tq-subtle rounded-lg border tq-border">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold tq-text-2">
+                        Indicadores MINEDUC del Objetivo ({currentOAObj.indicators.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowIndicators(prev => !prev)}
+                        className="text-[11px] font-semibold tq-text-accent hover:underline cursor-pointer"
+                      >
+                        {showIndicators ? 'Ocultar' : 'Mostrar'}
+                      </button>
+                    </div>
+                    {showIndicators && (
+                      <ul className="mt-1.5 space-y-1 max-h-28 overflow-y-auto pr-1 text-[11px] tq-text-muted list-disc list-inside">
+                        {currentOAObj.indicators.map((ind, i) => (
+                          <li key={i} className="leading-snug">
+                            {ind}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
@@ -398,23 +445,53 @@ export const QuizCreator: React.FC = () => {
         {/* Right Panel: Interactive Question Preview (7 cols) */}
         <div className="lg:col-span-7 tq-card border rounded-xl p-4 shadow-xs flex flex-col justify-between min-w-0">
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b tq-border pb-3 mb-4 gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b tq-border pb-3 mb-3 gap-2">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-sm font-bold tq-text">
-                    2. Vista Previa Interactiva de Ejercicios MateClic
+                    2. Vista Previa de Ejercicios MateClic
                   </h2>
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
                     <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                    100% Únicas (Sin Repetición)
+                    Sin Repetición
                   </span>
                 </div>
-                <span className="text-xs tq-text-muted">
-                  {generatedQuestions.length} ejercicios pedagógicamente diversificados con contextos reales
-                </span>
+                <p className="text-xs tq-text-muted mt-1 tabular-nums">
+                  Cobertura real:{' '}
+                  <strong className="tq-text font-semibold">{uniqueCategoryCount} tipos de habilidad</strong>
+                  {' · '}
+                  {mcCount} alternativas
+                  {' · '}
+                  {numCount} numéricas
+                  {picCount > 0 ? ` · ${picCount} pictograma interactivo` : ''}
+                  {visualCount > 0 ? ` · ${visualCount} con apoyo visual` : ''}
+                </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border tq-border p-0.5 tq-subtle" role="group" aria-label="Modo de vista previa">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('card')}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors cursor-pointer ${
+                      previewMode === 'card' ? 'tq-btn-primary shadow-2xs' : 'tq-text-2 hover:tq-text'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3 h-3" />
+                    <span>Tarjeta</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('list')}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors cursor-pointer ${
+                      previewMode === 'list' ? 'tq-btn-primary shadow-2xs' : 'tq-text-2 hover:tq-text'
+                    }`}
+                  >
+                    <List className="w-3 h-3" />
+                    <span>Lista Completa ({generatedQuestions.length})</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={handleRegenerate}
@@ -422,154 +499,237 @@ export const QuizCreator: React.FC = () => {
                   title="Generar otro set completo de ejercicios aleatorios"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Regenerar todo el examen</span>
+                  <span>Regenerar</span>
                 </button>
               </div>
             </div>
 
-            {/* Question selector tabs */}
-            <div className="flex flex-wrap items-center gap-1.5 mb-4">
-              <span className="text-[11px] font-bold tq-text-muted mr-1">Pregunta:</span>
-              {generatedQuestions.map((q, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setActivePreviewIndex(idx)}
-                  className={`w-7 h-7 rounded text-xs font-mono font-bold transition-all cursor-pointer ${
-                    activePreviewIndex === idx
-                      ? 'tq-btn-primary shadow-xs scale-105'
-                      : 'tq-muted hover:opacity-85 tq-text-2'
-                  }`}
-                  title={`Pregunta ${idx + 1}: ${q.categoryLabel || 'Ejercicio'}`}
-                >
-                  {idx + 1}
-                </button>
-              ))}
-            </div>
+            {previewMode === 'list' ? (
+              <div className="border tq-border rounded-xl divide-y tq-border max-h-[540px] overflow-y-auto">
+                {generatedQuestions.map((q, idx) => (
+                  <div key={`${q.id}-${idx}`} className="p-3 hover:bg-[var(--tq-subtle-bg)] transition-colors space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="font-mono font-bold px-1.5 py-0.5 rounded tq-muted tq-text tabular-nums">
+                          #{String(idx + 1).padStart(2, '0')}
+                        </span>
+                        {q.categoryLabel && (
+                          <span className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 px-2 py-0.5 rounded font-semibold">
+                            {q.categoryLabel}
+                          </span>
+                        )}
+                        <span className="font-mono tq-text-muted">
+                          {formatQuestionTypeLabel(q.questionType)}
+                        </span>
+                        {q.visualType && q.visualType !== 'none' && (
+                          <span className="font-medium tq-text-accent">· Gráfico/Visual</span>
+                        )}
+                      </div>
 
-            {/* Currently selected question card */}
-            {generatedQuestions[activePreviewIndex] && (
-              <div
-                key={`qc-preview-${generatedQuestions[activePreviewIndex].id}-${activePreviewIndex}`}
-                className="p-5 border-2 tq-border rounded-2xl tq-card shadow-2xs space-y-4 min-h-[300px]"
-              >
-                {/* Header of the card */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-b tq-border pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold tq-text tq-muted px-2 py-0.5 rounded-md">
-                      Ejercicio {activePreviewIndex + 1} de {generatedQuestions.length}
-                    </span>
-                    {generatedQuestions[activePreviewIndex].categoryLabel && (
-                      <span className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 px-2 py-0.5 rounded-md text-[11px] font-semibold">
-                        {generatedQuestions[activePreviewIndex].categoryLabel}
-                      </span>
-                    )}
-                    <span className="font-mono text-[11px] tq-text-muted hidden sm:inline">
-                      {generatedQuestions[activePreviewIndex].questionType === 'multiple_choice' ? 'Alternativas' : 'Respuesta Numérica'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleReplaceSingleQuestion(activePreviewIndex)}
-                      className="px-2.5 py-1 text-[11px] font-bold tq-accent-soft border tq-border rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Cambiar este ejercicio por otro diferente sin alterar el resto de la prueba"
-                    >
-                      <Shuffle className="w-3 h-3" />
-                      <span>Cambiar solo esta pregunta</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditModal(generatedQuestions[activePreviewIndex])}
-                      className="px-2.5 py-1 text-[11px] font-bold tq-subtle tq-text-2 border rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Personalizar texto o respuesta"
-                    >
-                      <Edit3 className="w-3 h-3" />
-                      <span>Editar</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="text-center py-2">
-                  <p className="text-base font-semibold tq-text leading-snug">
-                    {generatedQuestions[activePreviewIndex].prompt}
-                  </p>
-                  {generatedQuestions[activePreviewIndex].context && (
-                    <div className="mt-2 text-lg font-mono font-bold tq-text-accent tq-tint inline-block px-3.5 py-1.5 rounded-xl border">
-                      {generatedQuestions[activePreviewIndex].context}
-                    </div>
-                  )}
-                </div>
-
-                {/* Visual */}
-                <MathVisuals
-                  key={`qc-vis-${generatedQuestions[activePreviewIndex].id}-${activePreviewIndex}`}
-                  visualType={generatedQuestions[activePreviewIndex].visualType}
-                  visualData={generatedQuestions[activePreviewIndex].visualData}
-                />
-
-                {/* Multiple choice options preview if applicable */}
-                {generatedQuestions[activePreviewIndex].questionType === 'multiple_choice' && (
-                  <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto">
-                    {generatedQuestions[activePreviewIndex].options?.map((opt, oIdx) => {
-                      const isCorrect = opt === generatedQuestions[activePreviewIndex].correctAnswer;
-                      return (
-                        <div
-                          key={`${activePreviewIndex}-${oIdx}`}
-                          className={`p-2 rounded-xl text-xs text-center border font-medium ${
-                            isCorrect
-                              ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold'
-                              : 'tq-subtle border tq-text-2'
-                          }`}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActivePreviewIndex(idx);
+                            setPreviewMode('card');
+                          }}
+                          className="px-2 py-1 text-[11px] font-semibold tq-subtle tq-text-2 border tq-border rounded-md flex items-center gap-1 hover:opacity-85 cursor-pointer"
+                          title="Ver vista detallada con gráfico"
                         >
-                          <span>{opt}</span>
-                          {isCorrect ? <span key="ok"> ✓</span> : null}
+                          <Eye className="w-3 h-3" />
+                          <span>Ver</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleReplaceSingleQuestion(idx)}
+                          className="px-2 py-1 text-[11px] font-semibold tq-accent-soft border tq-border rounded-md flex items-center gap-1 hover:opacity-85 cursor-pointer"
+                          title="Cambiar solo este ejercicio por otro distinto"
+                        >
+                          <Shuffle className="w-3 h-3" />
+                          <span>Cambiar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(q, idx)}
+                          className="px-2 py-1 text-[11px] font-semibold tq-subtle tq-text-2 border tq-border rounded-md flex items-center gap-1 hover:opacity-85 cursor-pointer"
+                          title="Editar pregunta o respuesta"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Editar</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="text-xs sm:text-sm font-medium tq-text leading-snug">
+                      {q.prompt}
+                      {q.context ? (
+                        <span className="ml-2 font-mono font-bold tq-text-accent">{q.context}</span>
+                      ) : null}
+                    </p>
+
+                    <div className="text-[11px] tq-text-muted flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span>
+                        Respuesta:{' '}
+                        <strong className="font-mono text-emerald-700 dark:text-emerald-300">
+                          {q.correctAnswer}
+                        </strong>
+                      </span>
+                      {q.questionType === 'multiple_choice' && q.options && (
+                        <span>Alternativas: {q.options.join(' | ')}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                {/* Question selector tabs */}
+                <div className="flex flex-wrap items-center gap-1.5 mb-4">
+                  <span className="text-[11px] font-bold tq-text-muted mr-1">Pregunta:</span>
+                  {generatedQuestions.map((q, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActivePreviewIndex(idx)}
+                      className={`w-7 h-7 rounded text-xs font-mono font-bold transition-all cursor-pointer tabular-nums ${
+                        activePreviewIndex === idx
+                          ? 'tq-btn-primary shadow-xs scale-105'
+                          : 'tq-muted hover:opacity-85 tq-text-2'
+                      }`}
+                      title={`Pregunta ${idx + 1}: ${q.categoryLabel || 'Ejercicio'}`}
+                    >
+                      {idx + 1}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Currently selected question card */}
+                {generatedQuestions[activePreviewIndex] && (
+                  <div
+                    key={`qc-preview-${generatedQuestions[activePreviewIndex].id}-${activePreviewIndex}`}
+                    className="p-5 border-2 tq-border rounded-2xl tq-card shadow-2xs space-y-4 min-h-[300px]"
+                  >
+                    {/* Header of the card */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-b tq-border pb-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold tq-text tq-muted px-2 py-0.5 rounded-md tabular-nums">
+                          Ejercicio {activePreviewIndex + 1} de {generatedQuestions.length}
+                        </span>
+                        {generatedQuestions[activePreviewIndex].categoryLabel && (
+                          <span className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 px-2 py-0.5 rounded-md text-[11px] font-semibold">
+                            {generatedQuestions[activePreviewIndex].categoryLabel}
+                          </span>
+                        )}
+                        <span className="font-mono text-[11px] tq-text-muted hidden sm:inline">
+                          {formatQuestionTypeLabel(generatedQuestions[activePreviewIndex].questionType)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleReplaceSingleQuestion(activePreviewIndex)}
+                          className="px-2.5 py-1 text-[11px] font-bold tq-accent-soft border tq-border rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Cambiar este ejercicio por otro diferente sin alterar el resto de la prueba"
+                        >
+                          <Shuffle className="w-3 h-3" />
+                          <span>Cambiar solo esta pregunta</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(generatedQuestions[activePreviewIndex], activePreviewIndex)}
+                          className="px-2.5 py-1 text-[11px] font-bold tq-subtle tq-text-2 border rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Personalizar texto o respuesta"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Editar</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="text-center py-2">
+                      <p className="text-base font-semibold tq-text leading-snug">
+                        {generatedQuestions[activePreviewIndex].prompt}
+                      </p>
+                      {generatedQuestions[activePreviewIndex].context && (
+                        <div className="mt-2 text-lg font-mono font-bold tq-text-accent tq-tint inline-block px-3.5 py-1.5 rounded-xl border">
+                          {generatedQuestions[activePreviewIndex].context}
                         </div>
-                      );
-                    })}
+                      )}
+                    </div>
+
+                    {/* Visual */}
+                    <MathVisuals
+                      key={`qc-vis-${generatedQuestions[activePreviewIndex].id}-${activePreviewIndex}`}
+                      visualType={generatedQuestions[activePreviewIndex].visualType}
+                      visualData={generatedQuestions[activePreviewIndex].visualData}
+                    />
+
+                    {/* Multiple choice options preview if applicable */}
+                    {generatedQuestions[activePreviewIndex].questionType === 'multiple_choice' && (
+                      <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto">
+                        {generatedQuestions[activePreviewIndex].options?.map((opt, oIdx) => {
+                          const isCorrect = opt === generatedQuestions[activePreviewIndex].correctAnswer;
+                          return (
+                            <div
+                              key={`${activePreviewIndex}-${oIdx}`}
+                              className={`p-2 rounded-xl text-xs text-center border font-medium ${
+                                isCorrect
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold'
+                                  : 'tq-subtle border tq-text-2'
+                              }`}
+                            >
+                              <span>{opt}</span>
+                              {isCorrect ? <span key="ok"> ✓</span> : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Correct answer & explanation */}
+                    <div className="pt-3 border-t tq-border text-xs space-y-1 tq-subtle p-3 rounded-xl border">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="tq-text-muted font-medium">Respuesta correcta esperada:</span>
+                        <span className="font-mono font-black text-emerald-800 dark:text-emerald-200 bg-emerald-100/80 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
+                          {generatedQuestions[activePreviewIndex].correctAnswer}
+                        </span>
+                      </div>
+                      <p className="tq-text-2 mt-1">
+                        <strong className="tq-text font-bold">Retroalimentación pedagógica MateClic:</strong>{' '}
+                        {generatedQuestions[activePreviewIndex].explanation}
+                      </p>
+                    </div>
                   </div>
                 )}
-
-                {/* Correct answer & explanation */}
-                <div className="pt-3 border-t tq-border text-xs space-y-1 tq-subtle p-3 rounded-xl border">
-                  <div className="flex items-center gap-2">
-                    <span className="tq-text-muted font-medium">Respuesta correcta esperada:</span>
-                    <span className="font-mono font-black text-emerald-800 dark:text-emerald-200 bg-emerald-100/80 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
-                      {generatedQuestions[activePreviewIndex].correctAnswer}
-                    </span>
-                  </div>
-                  <p className="tq-text-2 mt-1">
-                    <strong className="tq-text font-bold">Retroalimentación pedagógica MateClic:</strong>{' '}
-                    {generatedQuestions[activePreviewIndex].explanation}
-                  </p>
-                </div>
-              </div>
+              </>
             )}
           </div>
 
-          {/* Navigation between preview questions */}
-          <div className="flex items-center justify-between pt-4 border-t tq-border mt-4 text-xs">
-            <button
-              type="button"
-              disabled={activePreviewIndex === 0}
-              onClick={() => setActivePreviewIndex(prev => prev - 1)}
-              className="px-3 py-1.5 font-bold tq-text-2 hover:tq-text disabled:opacity-30 cursor-pointer"
-            >
-              ← Ejercicio Anterior
-            </button>
-            <span className="tq-text-muted font-medium">
-              Ejercicio {activePreviewIndex + 1} de {generatedQuestions.length}
-            </span>
-            <button
-              type="button"
-              disabled={activePreviewIndex === generatedQuestions.length - 1}
-              onClick={() => setActivePreviewIndex(prev => prev + 1)}
-              className="px-3 py-1.5 font-bold tq-text-2 hover:tq-text disabled:opacity-30 cursor-pointer"
-            >
-              Siguiente Ejercicio →
-            </button>
-          </div>
+          {/* Navigation between preview questions (card mode) */}
+          {previewMode === 'card' && (
+            <div className="flex items-center justify-between pt-4 border-t tq-border mt-4 text-xs">
+              <button
+                type="button"
+                disabled={activePreviewIndex === 0}
+                onClick={() => setActivePreviewIndex(prev => prev - 1)}
+                className="px-3 py-1.5 font-bold tq-text-2 hover:tq-text disabled:opacity-30 cursor-pointer"
+              >
+                ← Ejercicio Anterior
+              </button>
+              <span className="tq-text-muted font-medium tabular-nums">
+                Ejercicio {activePreviewIndex + 1} de {generatedQuestions.length}
+              </span>
+              <button
+                type="button"
+                disabled={activePreviewIndex === generatedQuestions.length - 1}
+                onClick={() => setActivePreviewIndex(prev => prev + 1)}
+                className="px-3 py-1.5 font-bold tq-text-2 hover:tq-text disabled:opacity-30 cursor-pointer"
+              >
+                Siguiente Ejercicio →
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

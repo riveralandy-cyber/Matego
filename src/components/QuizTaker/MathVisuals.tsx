@@ -4,9 +4,16 @@ import { VisualType } from '../../types';
 interface MathVisualsProps {
   visualType: VisualType;
   visualData?: any;
+  interactiveValue?: string;
+  onInteractiveChange?: (value: string) => void;
 }
 
-export const MathVisuals: React.FC<MathVisualsProps> = ({ visualType, visualData }) => {
+export const MathVisuals: React.FC<MathVisualsProps> = ({
+  visualType,
+  visualData,
+  interactiveValue,
+  onInteractiveChange,
+}) => {
   if (visualType === 'none' || !visualData) return null;
 
   if (visualType === 'fraction_bar') {
@@ -604,20 +611,44 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({ visualType, visualData
     return (
       <div className="my-2 flex flex-col items-center">
         <svg viewBox="0 0 280 140" className="w-72 h-36 bg-slate-50 border border-slate-200 rounded-xl shadow-xs">
-          {kind === 'angle_arc' && (
-            <g>
-              <line x1="140" y1="100" x2="245" y2="100" stroke="#0f172a" strokeWidth="2.5" />
-              <line x1="140" y1="100" x2="55" y2="42" stroke="#0f172a" strokeWidth="2.5" />
-              <path d="M 172 100 A 32 32 0 0 0 113 82" fill="#e0e7ff" fillOpacity="0.65" stroke="#4f46e5" strokeWidth="2" />
-              <circle cx="140" cy="100" r="3.5" fill="#0f172a" />
-              <text x="140" y="118" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#334155">L</text>
-              <text x="242" y="116" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#334155">P</text>
-              <text x="52" y="34" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#334155">M</text>
-              <text x="142" y="55" textAnchor="middle" fontSize="12" fontWeight="bold" fill="#4338ca">
-                {label || `${degrees}°`}
-              </text>
-            </g>
-          )}
+          {kind === 'angle_arc' && (() => {
+            const clamped = Math.min(Math.max(degrees, 10), 355);
+            const isReflex = clamped > 180;
+            const cy = isReflex ? 72 : 104;
+            const cx = 140;
+            const rayLen = isReflex ? 54 : 88;
+            const arcR = isReflex ? 22 : 30;
+            const rad = (clamped * Math.PI) / 180;
+            const x2 = cx + rayLen * Math.cos(rad);
+            const y2 = cy - rayLen * Math.sin(rad);
+            const ax = cx + arcR * Math.cos(rad);
+            const ay = cy - arcR * Math.sin(rad);
+            const largeArc = isReflex ? 1 : 0;
+            const midRad = rad / 2;
+            const lx = cx + (arcR + 18) * Math.cos(midRad);
+            const ly = cy - (arcR + 18) * Math.sin(midRad);
+            return (
+              <g>
+                <line x1={cx} y1={cy} x2={cx + rayLen} y2={cy} stroke="#0f172a" strokeWidth="2.5" />
+                <line x1={cx} y1={cy} x2={x2.toFixed(1)} y2={y2.toFixed(1)} stroke="#0f172a" strokeWidth="2.5" />
+                {clamped === 90 ? (
+                  <rect x={cx} y={cy - 14} width="14" height="14" fill="#e0e7ff" fillOpacity="0.65" stroke="#4f46e5" strokeWidth="2" />
+                ) : (
+                  <path
+                    d={`M ${cx + arcR} ${cy} A ${arcR} ${arcR} 0 ${largeArc} 0 ${ax.toFixed(1)} ${ay.toFixed(1)}`}
+                    fill="#e0e7ff"
+                    fillOpacity="0.65"
+                    stroke="#4f46e5"
+                    strokeWidth="2"
+                  />
+                )}
+                <circle cx={cx} cy={cy} r="3.5" fill="#0f172a" />
+                <text x={Math.max(18, Math.min(262, lx))} y={Math.max(16, Math.min(130, ly + 4))} textAnchor="middle" fontSize="11.5" fontWeight="bold" fill="#4338ca">
+                  {label || `${degrees}°`}
+                </text>
+              </g>
+            );
+          })()}
 
           {kind === 'triangle_angles' && (
             <g>
@@ -698,6 +729,190 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({ visualType, visualData
             </g>
           )}
         </svg>
+      </div>
+    );
+  }
+
+  if (visualType === 'pictogram_builder') {
+    const {
+      title = 'Pictograma',
+      icon = '⭐',
+      unitValue = 1,
+      unitLabel = 'elemento',
+      maxPerRow = 10,
+      rows = [],
+    } = visualData as {
+      title?: string;
+      icon?: string;
+      unitValue?: number;
+      unitLabel?: string;
+      maxPerRow?: number;
+      rows: {
+        label: string;
+        initialCount: number;
+        targetCount: number;
+        locked?: boolean;
+      }[];
+    };
+
+    const isInteractive = typeof onInteractiveChange === 'function';
+    const editableRows = rows.filter(r => !r.locked);
+
+    const parsedMap: Record<string, number> = {};
+    if (interactiveValue) {
+      interactiveValue.split('·').forEach(part => {
+        const idx = part.lastIndexOf(':');
+        if (idx > -1) {
+          const k = part.slice(0, idx).trim();
+          const num = parseInt(part.slice(idx + 1).trim(), 10);
+          if (!Number.isNaN(num)) parsedMap[k] = num;
+        }
+      });
+    }
+
+    const currentCounts = rows.map(r => {
+      if (r.locked) return r.targetCount;
+      if (isInteractive && parsedMap[r.label] !== undefined) return parsedMap[r.label];
+      return r.initialCount;
+    });
+
+    const emitChange = (nextCounts: number[]) => {
+      if (!onInteractiveChange) return;
+      const serialized = rows
+        .map((r, idx) => ({ r, count: nextCounts[idx] }))
+        .filter(({ r }) => !r.locked)
+        .map(({ r, count }) => `${r.label}: ${count}`)
+        .join(' · ');
+      onInteractiveChange(serialized);
+    };
+
+    const updateRowCount = (rowIdx: number, nextCount: number) => {
+      const clamped = Math.max(0, Math.min(maxPerRow, nextCount));
+      const next = [...currentCounts];
+      next[rowIdx] = clamped;
+      emitChange(next);
+    };
+
+    return (
+      <div className="my-2 flex flex-col items-center w-full">
+        <div className="tq-card border tq-border rounded-xl p-3 sm:p-4 w-full max-w-xl shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b tq-border">
+            <span className="text-xs sm:text-sm font-bold tq-text">{title}</span>
+            <span className="text-xs font-medium tq-text-muted tabular-nums">
+              Clave: {icon} = {unitValue} {unitLabel}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {rows.map((row, rowIdx) => {
+              const count = currentCounts[rowIdx];
+              const isRowLocked = Boolean(row.locked);
+              return (
+                <div
+                  key={`${row.label}-${rowIdx}`}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border ${
+                    isRowLocked ? 'tq-subtle border-[var(--tq-border)]' : 'tq-card border-[var(--tq-border-strong)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between sm:w-32 shrink-0 gap-2">
+                    <span className="text-xs sm:text-sm font-bold tq-text truncate">{row.label}</span>
+                    {isRowLocked ? (
+                      <span className="text-[11px] font-mono font-semibold tq-text-muted tabular-nums">
+                        {row.targetCount} {icon}
+                      </span>
+                    ) : !isInteractive ? (
+                      <span className="text-[11px] font-mono font-semibold tq-text-accent tabular-nums">
+                        Meta: {row.targetCount}
+                      </span>
+                    ) : (
+                      <span className="text-xs font-mono font-bold tq-text-accent tabular-nums">
+                        {count} {icon}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1 flex-wrap flex-1">
+                    {Array.from({ length: maxPerRow }, (_, slotIdx) => {
+                      const slotNum = slotIdx + 1;
+                      const filled = slotNum <= count;
+                      const showTargetOutline = !isInteractive && !isRowLocked && slotNum <= row.targetCount;
+                      if (!isInteractive) {
+                        if (!filled && !showTargetOutline) return null;
+                        return (
+                          <span
+                            key={slotIdx}
+                            className={`w-7 h-7 rounded-md flex items-center justify-center text-sm select-none ${
+                              filled
+                                ? 'tq-tint border border-[var(--tq-accent)]'
+                                : 'border border-dashed border-[var(--tq-border-strong)] opacity-55'
+                            }`}
+                          >
+                            {icon}
+                          </span>
+                        );
+                      }
+                      if (isRowLocked) {
+                        if (!filled) return null;
+                        return (
+                          <span
+                            key={slotIdx}
+                            className="w-8 h-8 rounded-lg tq-muted flex items-center justify-center text-base select-none"
+                          >
+                            {icon}
+                          </span>
+                        );
+                      }
+                      return (
+                        <button
+                          key={slotIdx}
+                          type="button"
+                          onClick={() => updateRowCount(rowIdx, count === slotNum ? slotNum - 1 : slotNum)}
+                          aria-label={`${row.label}: poner ${slotNum} ${unitLabel}`}
+                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg border text-base flex items-center justify-center transition-all cursor-pointer select-none ${
+                            filled
+                              ? 'tq-tint border-[var(--tq-accent)] shadow-2xs scale-100'
+                              : 'tq-subtle border-dashed border-[var(--tq-border-strong)] opacity-45 hover:opacity-90'
+                          }`}
+                        >
+                          <span className={filled ? '' : 'grayscale opacity-40'}>{icon}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {isInteractive && !isRowLocked && (
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={() => updateRowCount(rowIdx, count - 1)}
+                        disabled={count <= 0}
+                        aria-label={`Quitar un ícono de ${row.label}`}
+                        className="w-10 h-10 rounded-lg border tq-border tq-subtle hover:bg-[var(--tq-muted-bg)] disabled:opacity-35 font-mono font-bold text-base tq-text cursor-pointer"
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateRowCount(rowIdx, count + 1)}
+                        disabled={count >= maxPerRow}
+                        aria-label={`Agregar un ícono a ${row.label}`}
+                        className="w-10 h-10 rounded-lg border border-[var(--tq-accent)] tq-accent-soft hover:opacity-90 disabled:opacity-35 font-mono font-bold text-base cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {isInteractive && editableRows.length > 0 && (
+            <p className="text-[11px] tq-text-muted text-center mt-2.5">
+              Toca los recuadros o usa los botones − / + para colocar los íconos según los datos.
+            </p>
+          )}
+        </div>
       </div>
     );
   }

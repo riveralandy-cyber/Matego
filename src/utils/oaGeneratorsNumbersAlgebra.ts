@@ -1,0 +1,5315 @@
+import { GradeLevel, LearningObjective, Question } from '../types';
+import {
+  CHILEAN_NAMES,
+  CHILEAN_PLACES,
+  OAGenFn,
+  formatCLP,
+  formatDec,
+  randChoice,
+  randInt,
+  shuffle,
+  simplifyFrac,
+  uniqueMcOptions,
+} from './oaGeneratorHelpers';
+
+const makeKey = (grade: GradeLevel, code: string) => `${grade}::${code}`;
+
+const GENERATORS: Record<string, OAGenFn> = {
+  // =========================================================
+  // 1° BÁSICO OA 11: Patrones repetitivos y numéricos hasta 20
+  // =========================================================
+  '1_basico::OA 11': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    if (level === 'facil') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const patterns = [
+          { seq: '🔴, 🔵, 🔴, 🔵, 🔴, [ ? ]', ans: '🔵', opts: ['🔴', '🟢', '⭐'], exp: 'Se repite el ciclo 🔴 - 🔵, por lo tanto sigue 🔵.' },
+          { seq: '▲, ▲, ●, ▲, ▲, [ ? ]', ans: '●', opts: ['▲', '■', '★'], exp: 'El patrón es dos triángulos y un círculo (▲, ▲, ●), sigue ●.' },
+          { seq: '⭐, 🌙, ⭐, 🌙, ⭐, [ ? ]', ans: '🌙', opts: ['⭐', '☀️', '☁️'], exp: 'Se alternan ⭐ y 🌙; después de ⭐ viene 🌙.' },
+          { seq: '■, ●, ▲, ■, ●, [ ? ]', ans: '▲', opts: ['■', '●', '★'], exp: 'El bloque repetido es ■, ●, ▲; tras ● sigue ▲.' },
+        ];
+        const p = patterns[Math.floor(absV / 3) % patterns.length];
+        return {
+          id: qId,
+          prompt: `Observa el patrón repetitivo. ¿Qué figura continúa en [ ? ]?`,
+          context: p.seq,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(p.ans, p.opts),
+          correctAnswer: p.ans,
+          explanation: p.exp,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Patrones Repetitivos',
+        };
+      } else if (sub === 1) {
+        const step = randChoice([1, 2]);
+        const start = randInt(1, 10);
+        const seq = [start, start + step, start + 2 * step, start + 3 * step];
+        const ans = start + 4 * step;
+        return {
+          id: qId,
+          prompt: `Continúa la secuencia numérica (hasta 20):`,
+          context: `${seq.join(', ')}, [ ? ]`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `El patrón avanza sumando ${step} cada vez: ${seq[3]} + ${step} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Patrones Numéricos',
+        };
+      } else {
+        const step = randChoice([1, 2]);
+        const end = randInt(2, 8);
+        const seq = [end + 4 * step, end + 3 * step, end + 2 * step, end + step];
+        return {
+          id: qId,
+          prompt: `¿Qué número completa el patrón que retrocede?`,
+          context: `${seq.join(', ')}, [ ? ]`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: end.toString(),
+          explanation: `El patrón retrocede restando ${step}: ${seq[3]} - ${step} = ${end}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Patrones Descendentes',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 3;
+      const step = randChoice([1, 2, 3]);
+      const start = randInt(1, 7);
+      const seq = [start, start + step, start + 2 * step, start + 3 * step, start + 4 * step];
+      if (sub === 0) {
+        const hideIdx = randChoice([1, 2, 3]);
+        const ans = seq[hideIdx];
+        const shown = seq.map((n, i) => (i === hideIdx ? '[ ? ]' : String(n))).join(', ');
+        return {
+          id: qId,
+          prompt: `Descubre el patrón numérico y escribe el número que falta en [ ? ]:`,
+          context: shown,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `Cada número aumenta de ${step} en ${step}, por eso el término faltante es ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Término Faltante',
+        };
+      } else if (sub === 1) {
+        const ruleAns = `Sumar ${step}`;
+        return {
+          id: qId,
+          prompt: `¿Cuál es la regla que sigue la secuencia ${seq.slice(0, 4).join(', ')}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ruleAns, [`Restar ${step}`, `Sumar ${step + 1}`, `Sumar ${step + 2}`]),
+          correctAnswer: ruleAns,
+          explanation: `Entre cada número consecutivo se suma ${step}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Regla del Patrón',
+        };
+      } else {
+        const figs = [
+          { seq: '🔴, 🔵, 🟡, [ ? ], 🔵, 🟡', ans: '🔴', opts: ['🔵', '🟡', '🟢'], exp: 'El ciclo de 3 colores es 🔴, 🔵, 🟡; falta 🔴.' },
+          { seq: '▲, ●, ▲, [ ? ], ▲, ●', ans: '●', opts: ['▲', '■', '★'], exp: 'Se alternan ▲ y ●; en la posición 4 va ●.' },
+          { seq: '★, ★, ■, [ ? ], ★, ■', ans: '★', opts: ['■', '●', '▲'], exp: 'El patrón es ★, ★, ■; comienza de nuevo con ★.' },
+        ];
+        const f = figs[Math.floor(absV / 3) % figs.length];
+        return {
+          id: qId,
+          prompt: `Completa el elemento central que falta en el patrón repetitivo:`,
+          context: f.seq,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(f.ans, f.opts),
+          correctAnswer: f.ans,
+          explanation: f.exp,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Patrón Repetitivo',
+        };
+      }
+    } else {
+      const sub = absV % 3;
+      const name = randChoice(CHILEAN_NAMES);
+      const step = randChoice([2, 3]);
+      const start = randInt(2, 5);
+      if (sub === 0) {
+        const seq = [start, start + step, start + 2 * step];
+        const ans = start + 4 * step;
+        return {
+          id: qId,
+          prompt: `${name} arma torres con cubos siguiendo un patrón: ${seq.join(', ')} cubos en las primeras 3 torres. Si sigue igual, ¿cuántos cubos tendrá la torre 5?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `Agrega ${step} cubos por torre: torre 4 = ${start + 3 * step}, torre 5 = ${ans} cubos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas de Patrones',
+        };
+      } else if (sub === 1) {
+        const base = randInt(10, 18);
+        const seq = [base, base - step, base - 2 * step, base - 3 * step];
+        const ans = base - 4 * step;
+        return {
+          id: qId,
+          prompt: `Observa la secuencia descendente que retrocede hasta llegar cerca de 0: ${seq.join(', ')}. ¿Qué número viene inmediatamente después?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `Cada paso retrocede ${step}: ${seq[3]} − ${step} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Secuencias Descendentes',
+        };
+      } else {
+        const seq = [start, start + step, start + 2 * step, start + 3 * step, start + 4 * step];
+        const wrongVal = seq[2] + 1;
+        const badSeq = seq.map((n, i) => (i === 2 ? wrongVal : n));
+        return {
+          id: qId,
+          prompt: `En la secuencia ${badSeq.join(', ')} hay un número que NO sigue el patrón (+${step}). ¿Cuál es el número equivocado?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(wrongVal), [String(badSeq[0]), String(badSeq[1]), String(badSeq[3])]),
+          correctAnswer: String(wrongVal),
+          explanation: `Debería ir ${seq[2]} (ya que ${seq[1]} + ${step} = ${seq[2]}), por lo que ${wrongVal} no corresponde.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Detectar Error en Patrón',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 2° BÁSICO OA 12: Patrones aditivos y tablas del 100 (sin multiplicación)
+  // =========================================================
+  '2_basico::OA 12': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const step = randChoice([2, 3, 4, 5, 10]);
+    const isDesc = absV % 2 === 1;
+    const sub = absV % 3;
+    if (level === 'facil') {
+      const base = isDesc ? randInt(45, 95) : randInt(5, 45);
+      const seq = Array.from({ length: 4 }, (_, i) => (isDesc ? base - i * step : base + i * step));
+      if (sub === 0) {
+        const correct = isDesc ? `Restar ${step}` : `Sumar ${step}`;
+        return {
+          id: qId,
+          prompt: `Identifica la regla de formación del patrón: ${seq.join(', ')}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            isDesc ? `Sumar ${step}` : `Restar ${step}`,
+            isDesc ? `Restar ${step + 1}` : `Sumar ${step + 1}`,
+            isDesc ? `Restar ${Math.max(1, step - 1)}` : `Sumar ${Math.max(1, step - 1)}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Cada número ${isDesc ? 'disminuye' : 'aumenta'} en ${step} respecto del anterior.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Regla del Patrón',
+        };
+      } else if (sub === 1) {
+        const nextVal = isDesc ? base - 4 * step : base + 4 * step;
+        return {
+          id: qId,
+          prompt: `Continúa la secuencia numérica encontrando el 5° término:`,
+          context: `${seq.join(', ')}, [ ? ]`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(nextVal),
+          explanation: `Siguiendo la regla (${isDesc ? 'restar' : 'sumar'} ${step}): ${seq[3]} ${isDesc ? '−' : '+'} ${step} = ${nextVal}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Continuar Secuencia',
+        };
+      } else {
+        const reps = [
+          { seq: '▲, ●, ●, ▲, ●, ●, ▲, [ ? ]', ans: '●', opts: ['▲', '■', '★'], exp: 'El bloque repetido es ▲, ●, ●; después de ▲ viene ●.' },
+          { seq: '■, ■, ◆, ■, ■, ◆, ■, ■, [ ? ]', ans: '◆', opts: ['■', '●', '▲'], exp: 'El ciclo es dos cuadrados y un rombo; sigue ◆.' },
+          { seq: '🟡, 🟢, 🔵, 🟡, 🟢, [ ? ]', ans: '🔵', opts: ['🟡', '🟢', '🔴'], exp: 'El orden del ciclo es 🟡, 🟢, 🔵; tras 🟢 sigue 🔵.' },
+        ];
+        const r = reps[Math.floor(absV / 3) % reps.length];
+        return {
+          id: qId,
+          prompt: `Observa la tabla de figuras repetitivas. ¿Qué símbolo continúa en [ ? ]?`,
+          context: r.seq,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(r.ans, r.opts),
+          correctAnswer: r.ans,
+          explanation: r.exp,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Patrones de Figuras',
+        };
+      }
+    } else if (level === 'medio') {
+      const base = isDesc ? randInt(55, 96) : randInt(6, 40);
+      const seq = Array.from({ length: 5 }, (_, i) => (isDesc ? base - i * step : base + i * step));
+      if (sub === 0) {
+        const hideIdx = randChoice([2, 4]);
+        const ans = seq[hideIdx];
+        return {
+          id: qId,
+          prompt: `Completa el término faltante en la secuencia:`,
+          context: seq.map((n, i) => (i === hideIdx ? '[ ? ]' : String(n))).join(', '),
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `La regla es ${isDesc ? 'restar' : 'sumar'} ${step}. El valor que completa es ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Completar Secuencia',
+        };
+      } else if (sub === 1) {
+        const col = randInt(1, 8);
+        const startCell = randInt(2, 6) * 10 + col;
+        const goRight = absV % 2 === 0;
+        const ans = goRight ? startCell + 10 + 1 : startCell - 10;
+        return {
+          id: qId,
+          prompt: goRight
+            ? `En la tabla del 100 estás en el ${startCell}. Si bajas 1 fila (+10) y avanzas 1 casilla a la derecha (+1), ¿a qué número llegas?`
+            : `En la tabla del 100 estás en el ${startCell}. Si subes 1 fila (−10), ¿en qué número quedas?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: goRight ? `${startCell} + 10 + 1 = ${ans}.` : `${startCell} − 10 = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Movimientos en Tabla del 100',
+        };
+      } else {
+        const wrong = seq[3] + randChoice([1, 2]);
+        const broken = seq.map((n, i) => (i === 3 ? wrong : n));
+        return {
+          id: qId,
+          prompt: `Uno de los números en la secuencia { ${broken.join(', ')} } rompe el patrón. ¿Cuál es el número incorrecto?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(wrong), [String(broken[1]), String(broken[2]), String(broken[4])]),
+          correctAnswer: String(wrong),
+          explanation: `La regla es ${isDesc ? 'restar' : 'sumar'} ${step}, por lo que en ese lugar debía ir ${seq[3]} en vez de ${wrong}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Error en Secuencia',
+        };
+      }
+    } else {
+      const name = randChoice(CHILEAN_NAMES);
+      if (sub === 0) {
+        const col = randInt(1, 9);
+        const rowStart = randInt(1, 5) * 10 + col;
+        const ans = rowStart + 30;
+        return {
+          id: qId,
+          prompt: `En la tabla del 100, un número está en ${rowStart} y avanzas 3 casillas hacia ABAJO (en la misma columna). ¿A qué número llegas?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `En la tabla del 100, cada fila hacia abajo suma 10: ${rowStart} + 10 + 10 + 10 = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Patrones en Tabla del 100',
+        };
+      } else if (sub === 1) {
+        const col = randInt(1, 6);
+        const rowStart = randInt(1, 5) * 10 + col;
+        const down = randInt(2, 3);
+        const right = randInt(2, 3);
+        const ans = rowStart + down * 10 + right;
+        return {
+          id: qId,
+          prompt: `Partiendo desde el número ${rowStart} en la tabla del 100, bajas ${down} filas y te mueves ${right} columnas hacia la derecha. ¿A qué casilla llegas?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `Bajar ${down} filas suma ${down * 10} y moverse ${right} a la derecha suma ${right}: ${rowStart} + ${down * 10} + ${right} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Recorridos en Tabla del 100',
+        };
+      } else {
+        const day1 = randInt(8, 20);
+        const add = randChoice([4, 5, 6, 10]);
+        const day4 = day1 + 3 * add;
+        return {
+          id: qId,
+          prompt: `${name} ahorra monedas siguiendo un patrón: el día 1 tiene ${day1}, el día 2 tiene ${day1 + add} y el día 3 tiene ${day1 + 2 * add}. ¿Cuántas monedas tendrá el día 4?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(day4),
+          explanation: `Cada día suma ${add} monedas: ${day1 + 2 * add} + ${add} = ${day4}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas con Patrones',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 3° BÁSICO OA 10 & 4° BÁSICO OA 07: Problemas con dinero ($)
+  // =========================================================
+  '3_basico::OA 10': (level, oa, qId, v) => makeMoneyQuestion(level, oa, qId, v, false),
+  '4_basico::OA 07': (level, oa, qId, v) => makeMoneyQuestion(level, oa, qId, v, true),
+
+  // =========================================================
+  // 3° BÁSICO OA 11: Fracciones de uso común (sin impropias/mixtos)
+  // =========================================================
+  '3_basico::OA 11': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const den = randChoice([2, 3, 4, 5, 6, 8]);
+    const num = randInt(1, den - 1);
+    if (level === 'facil') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const correct = `${num}/${den}`;
+        return {
+          id: qId,
+          prompt: `Observa la figura dividida en ${den} partes iguales. ¿Qué fracción representa la parte sombreada?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: num, denominator: den },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${den - num}/${den}`, `${den}/${num}`, `${num}/${den + 1}`, `1/${den + 2}`]),
+          correctAnswer: correct,
+          explanation: `Hay ${num} partes pintadas de un total de ${den} partes iguales: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Representación de Fracciones',
+        };
+      } else if (sub === 1) {
+        const words: Record<number, string> = { 2: 'medio', 3: 'tercio', 4: 'cuarto', 5: 'quinto', 6: 'sexto', 8: 'octavo' };
+        const pluralWords: Record<number, string> = { 2: 'medios', 3: 'tercios', 4: 'cuartos', 5: 'quintos', 6: 'sextos', 8: 'octavos' };
+        const nTxt = num === 1 ? 'un' : String(num);
+        const correct = `${num}/${den}`;
+        return {
+          id: qId,
+          prompt: `¿Cómo se escribe en fracción "${nTxt} ${num === 1 ? words[den] : pluralWords[den]}"?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${den}/${num}`, `${num}/${den + 1}`, `${num + 1}/${den}`, `1/${den + 2}`]),
+          correctAnswer: correct,
+          explanation: `El numerador es ${num} y el denominador es ${den}: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Lectura de Fracciones',
+        };
+      } else {
+        return {
+          id: qId,
+          prompt: `En la fracción ${num}/${den}, ¿qué número corresponde al DENOMINADOR (indica en cuántas partes iguales se divide el entero)?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: num, denominator: den },
+          questionType: 'numeric',
+          correctAnswer: den.toString(),
+          explanation: `El denominador está abajo en la fracción y muestra el total de partes iguales (${den}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Partes de la Fracción',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 4;
+      if (sub === 0) {
+        const d1 = randChoice([2, 3, 4, 5, 6]);
+        const d2 = d1 + randChoice([1, 2, 3, 4]);
+        const n = randInt(1, Math.min(d1 - 1, 2));
+        const a = `${n}/${d1}`;
+        const b = `${n}/${d2}`;
+        return {
+          id: qId,
+          prompt: `¿Cuál de las siguientes fracciones representa una parte MAYOR del mismo entero: ${a} o ${b}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(a, [b, 'Son exactamente iguales', 'No se puede comparar']),
+          correctAnswer: a,
+          explanation: `Con igual numerador (${n}), al dividir en menos partes (${d1} < ${d2}) cada trozo es mayor: ${a} > ${b}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparar Fracciones (Igual Numerador)',
+        };
+      } else if (sub === 1) {
+        const d = randChoice([4, 5, 6, 8, 10, 12]);
+        const n1 = randInt(1, d - 2);
+        const n2 = randInt(n1 + 1, d - 1);
+        const askMin = absV % 8 >= 4;
+        const ans = askMin ? `${n1}/${d}` : `${n2}/${d}`;
+        const other = askMin ? `${n2}/${d}` : `${n1}/${d}`;
+        return {
+          id: qId,
+          prompt: `Si comparas las fracciones ${n1}/${d} y ${n2}/${d} del mismo entero, ¿cuál es ${askMin ? 'MENOR' : 'MAYOR'}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [other, 'Valen lo mismo', 'Falta información']),
+          correctAnswer: ans,
+          explanation: `Con igual denominador (${d}), ${askMin ? `${n1} < ${n2}` : `${n2} > ${n1}`}, por lo tanto ${ans} es ${askMin ? 'menor' : 'mayor'}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparar Fracciones (Igual Denominador)',
+        };
+      } else if (sub === 2) {
+        const d = randChoice([3, 4, 5, 6, 8]);
+        const n1 = randInt(1, d - 2);
+        const n2 = n1 + 1;
+        return {
+          id: qId,
+          prompt: `En una recta numérica del 0 al 1 dividida en ${d} partes iguales, la barra muestra ${n1}/${d}. ¿Cuántos ${d === 3 ? 'tercios' : d === 4 ? 'cuartos' : d === 5 ? 'quintos' : d === 6 ? 'sextos' : 'octavos'} faltan para completar el entero (1)?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: n1, denominator: d },
+          questionType: 'numeric',
+          correctAnswer: String(d - n1),
+          explanation: `El entero tiene ${d}/${d}. Como hay ${n1}/${d}, faltan ${d} − ${n1} = ${d - n1} partes (y ${n2}/${d} sería la siguiente marca).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Completar el Entero',
+        };
+      } else {
+        const d = randChoice([4, 6, 8]);
+        const halfN = d / 2;
+        const smallN = randInt(1, halfN - 1);
+        const bigN = randInt(halfN + 1, d - 1);
+        const correct = `${bigN}/${d} > 1/2 > ${smallN}/${d}`;
+        return {
+          id: qId,
+          prompt: `Ordena de MAYOR a MENOR las fracciones ${smallN}/${d}, 1/2 y ${bigN}/${d}:`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${smallN}/${d} > 1/2 > ${bigN}/${d}`,
+            `1/2 > ${bigN}/${d} > ${smallN}/${d}`,
+            `${bigN}/${d} > ${smallN}/${d} > 1/2`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Como 1/2 = ${halfN}/${d}, se cumple que ${bigN}/${d} > ${halfN}/${d} > ${smallN}/${d}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Ordenar Fracciones',
+        };
+      }
+    } else {
+      const sub = absV % 3;
+      const name = randChoice(CHILEAN_NAMES);
+      const rest = den - num;
+      if (sub === 0) {
+        const correct = `${rest}/${den}`;
+        return {
+          id: qId,
+          prompt: `${name} dividió una barra de chocolate en ${den} trozos iguales y se comió ${num} trozos. ¿Qué fracción del chocolate quedó sin comer?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: num, denominator: den },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${num}/${den}`, `${rest}/${den + 1}`, `1/${den + 2}`, `${den}/${rest}`]),
+          correctAnswer: correct,
+          explanation: `Quedan ${den} - ${num} = ${rest} trozos de ${den}, es decir ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas con Fracciones',
+        };
+      } else if (sub === 1) {
+        const dA = randChoice([2, 3, 4]);
+        const dB = dA + randChoice([2, 3, 4]);
+        const name2 = CHILEAN_NAMES[(absV + 1) % CHILEAN_NAMES.length];
+        const correct = `${name} (${1}/${dA})`;
+        return {
+          id: qId,
+          prompt: `Dos tortas son del mismo tamaño. ${name} comió 1/${dA} de la primera torta y ${name2} comió 1/${dB} de la segunda. ¿Quién comió una porción MAYOR?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${name2} (1/${dB})`, 'Comieron exactamente lo mismo', 'No se puede saber']),
+          correctAnswer: correct,
+          explanation: `Al repartir el mismo entero en menos partes (${dA} < ${dB}), cada trozo es más grande: 1/${dA} > 1/${dB}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparar Fracciones Unitarias',
+        };
+      } else {
+        const parts = randChoice([4, 6, 8]);
+        const eaten = randInt(1, parts - 2);
+        return {
+          id: qId,
+          prompt: `Una pizza está cortada en ${parts} trozos iguales. Si la figura sombreada muestra los ${eaten} trozos que ya se repartieron, ¿cuántos trozos quedan para completar el entero (${parts}/${parts})?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: eaten, denominator: parts },
+          questionType: 'numeric',
+          correctAnswer: String(parts - eaten),
+          explanation: `De ${parts} partes totales ya se usaron ${eaten}, quedan ${parts} − ${eaten} = ${parts - eaten} trozos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Completar el Entero',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 4° BÁSICO OA 08: Fracciones den hasta 12 y 100 (equivalencias y partes)
+  // =========================================================
+  '4_basico::OA 08': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    if (level === 'facil') {
+      const sub = absV % 3;
+      const den = randChoice([2, 3, 4, 5, 6, 8, 10, 12]);
+      const num = randInt(1, den - 1);
+      if (sub === 0) {
+        const correct = `${num}/${den}`;
+        return {
+          id: qId,
+          prompt: `La barra representa un entero dividido en ${den} partes iguales. ¿Qué fracción corresponde a la parte sombreada?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: num, denominator: den },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${den - num}/${den}`, `${num}/${den + 2}`, `${den}/${num}`, `${Math.max(1, num - 1)}/${den + 1}`]),
+          correctAnswer: correct,
+          explanation: `Se sombrearon ${num} de ${den} partes iguales: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Representación',
+        };
+      } else if (sub === 1) {
+        const rest = den - num;
+        const correct = `${rest}/${den}`;
+        return {
+          id: qId,
+          prompt: `Observa la barra dividida en ${den} partes iguales (con ${num} pintadas). ¿Qué fracción representa la parte SIN sombrear?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: num, denominator: den },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${num}/${den}`, `${rest}/${den + 2}`, `${den}/${rest}`, `${Math.max(1, rest - 1)}/${den + 1}`]),
+          correctAnswer: correct,
+          explanation: `Quedan ${den} − ${num} = ${rest} partes blancas de un total de ${den}: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Fracción Complementaria',
+        };
+      } else {
+        const cents = randInt(7, 89);
+        const correct = `${cents}/100`;
+        return {
+          id: qId,
+          prompt: `Una cuadrícula de 100 cuadritos iguales tiene ${cents} cuadritos pintados. ¿Cómo se escribe esa fracción con denominador 100?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${cents}/10`, `100/${cents}`, `${100 - cents}/100`, `${cents}/1000`]),
+          correctAnswer: correct,
+          explanation: `Al tomar ${cents} partes de 100 iguales se forma ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Fracciones con Denominador 100',
+        };
+      }
+    } else if (level === 'medio') {
+      const bases = [
+        { n: 1, d: 2 }, { n: 1, d: 3 }, { n: 2, d: 3 }, { n: 1, d: 4 }, { n: 3, d: 4 },
+        { n: 1, d: 5 }, { n: 2, d: 5 }, { n: 3, d: 5 }, { n: 4, d: 5 },
+        { n: 1, d: 6 }, { n: 5, d: 6 }, { n: 1, d: 10 }, { n: 3, d: 10 }, { n: 7, d: 10 },
+      ];
+      const b = bases[absV % bases.length];
+      const sub = Math.floor(absV / bases.length) % 3;
+      const k = randChoice([2, 3, 4, 5, 10]);
+      if (sub === 0) {
+        const correct = `${b.n * k}/${b.d * k}`;
+        return {
+          id: qId,
+          prompt: `¿Qué fracción es EQUIVALENTE a ${b.n}/${b.d}?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: b.n, denominator: b.d },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b.n + k}/${b.d + k}`, `${b.n * k + 1}/${b.d * k}`, `${b.n * k}/${b.d}`, `${b.d * k}/${b.n * k}`]),
+          correctAnswer: correct,
+          explanation: `Al amplificar numerador y denominador por ${k} se obtiene ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Fracciones Equivalentes',
+        };
+      } else if (sub === 1) {
+        const bigN = b.n * k;
+        const bigD = b.d * k;
+        return {
+          id: qId,
+          prompt: `Completa la equivalencia encontrando el numerador faltante (?): ${b.n}/${b.d} = ?/${bigD}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(bigN),
+          explanation: `Como el denominador se multiplicó por ${k} (${b.d} × ${k} = ${bigD}), multiplicamos ${b.n} × ${k} = ${bigN}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Amplificación de Fracciones',
+        };
+      } else {
+        const bigN = b.n * k;
+        const bigD = b.d * k;
+        const correct = `${b.n}/${b.d}`;
+        return {
+          id: qId,
+          prompt: `Al simplificar al máximo la fracción ${bigN}/${bigD}, ¿qué fracción irreductible equivalente se obtiene?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b.n + 1}/${b.d}`, `${b.n}/${b.d + 1}`, `${b.d}/${b.n}`, `1/${b.d + 2}`]),
+          correctAnswer: correct,
+          explanation: `Dividiendo numerador y denominador entre ${k} resulta ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Simplificación de Fracciones',
+        };
+      }
+    } else {
+      const sub = absV % 3;
+      const mult = randInt(2, 6);
+      const d = randChoice([4, 5, 6, 8, 10]);
+      const n = randInt(1, d - 1);
+      if (sub === 0) {
+        const total = d * mult;
+        const ans = n * mult;
+        return {
+          id: qId,
+          prompt: `En una caja hay ${total} lápices en total. Si ${n}/${d} de los lápices son de color azul, ¿cuántos lápices azules hay?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `Dividimos ${total} ÷ ${d} = ${mult} y multiplicamos por ${n}: ${mult} × ${n} = ${ans} lápices.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Fracción de un Grupo',
+        };
+      } else if (sub === 1) {
+        const name1 = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+        const name2 = CHILEAN_NAMES[(absV + 2) % CHILEAN_NAMES.length];
+        const k = randChoice([2, 3]);
+        return {
+          id: qId,
+          prompt: `${name1} recorrió ${n}/${d} de una pista y ${name2} recorrió ${n * k}/${d * k} de la misma pista. ¿Cuál afirmación es verdadera?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions('Ambos recorrieron exactamente la misma fracción', [
+            `${name1} recorrió una fracción mayor`,
+            `${name2} recorrió una fracción mayor`,
+            'No se pueden comparar ambas fracciones',
+          ]),
+          correctAnswer: 'Ambos recorrieron exactamente la misma fracción',
+          explanation: `${n}/${d} amplificado por ${k} equivale a ${n * k}/${d * k}, por lo tanto son equivalentes.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Equivalencia en Contexto',
+        };
+      } else {
+        const total = 100;
+        const pct = randChoice([15, 25, 40, 60, 75]);
+        return {
+          id: qId,
+          prompt: `En una colecta de ${total} libros para la biblioteca escolar, ${pct}/100 son novelas infantiles. ¿Cuántos libros NO son novelas infantiles?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(total - pct),
+          explanation: `De 100 libros, ${pct} son novelas infantiles, así que 100 − ${pct} = ${total - pct} libros no lo son.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Fracciones con Denominador 100',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 4° BÁSICO OA 09: Adición y sustracción fracciones igual denominador
+  // =========================================================
+  '4_basico::OA 09': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const den = randChoice([3, 4, 5, 6, 8, 10, 12]);
+    const sub = absV % 3;
+    if (level === 'facil') {
+      if (sub === 0) {
+        const a = randInt(1, den - 2);
+        const b = randInt(1, den - a);
+        const correct = `${a + b}/${den}`;
+        return {
+          id: qId,
+          prompt: `Calcula la adición de fracciones con igual denominador:`,
+          context: `${a}/${den} + ${b}/${den} = ?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: a + b, denominator: den },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${a + b}/${den * 2}`, `${a + b + 1}/${den}`, `${Math.max(1, a + b - 1)}/${den}`], ['3/4', '5/8', '2/7', '4/9']),
+          correctAnswer: correct,
+          explanation: `Se suman los numeradores (${a} + ${b} = ${a + b}) y se conserva el denominador (${den}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Igual Denominador',
+        };
+      } else if (sub === 1) {
+        const a = randInt(3, den);
+        const b = randInt(1, a - 1);
+        const correct = `${a - b}/${den}`;
+        return {
+          id: qId,
+          prompt: `Resuelve la sustracción manteniendo el denominador común:`,
+          context: `${a}/${den} - ${b}/${den} = ?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: a - b, denominator: den },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${a - b}/${den * 2}`, `${a + b}/${den}`, `${Math.max(1, a - b - 1)}/${den}`, `${a - b + 1}/${den}`], ['3/4', '5/8', '2/7', '4/9']),
+          correctAnswer: correct,
+          explanation: `Se restan los numeradores (${a} - ${b} = ${a - b}) y se mantiene el denominador (${den}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Igual Denominador',
+        };
+      } else {
+        const a = randInt(1, den - 1);
+        const correct = `${den - a}/${den}`;
+        return {
+          id: qId,
+          prompt: `¿Cuánto falta a ${a}/${den} para completar exactamente 1 entero (${den}/${den})?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: a, denominator: den },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${a}/${den}`, `${den - a}/${den * 2}`, `${den}/${den - a}`], ['3/4', '5/8', '2/7']),
+          correctAnswer: correct,
+          explanation: `${den}/${den} − ${a}/${den} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Completar la Unidad',
+        };
+      }
+    } else if (level === 'medio') {
+      const a = randInt(1, den - 2);
+      const b = randInt(1, den - a);
+      const sum = a + b;
+      if (sub === 0) {
+        const correct = `${b}/${den}`;
+        return {
+          id: qId,
+          prompt: `¿Qué fracción falta en [ ? ] para completar la adición?`,
+          context: `${a}/${den} + [ ? ] = ${sum}/${den}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b}/${den * 2}`, `${sum}/${den}`, `${b + 1}/${den}`, `${Math.max(1, b - 1)}/${den}`], ['3/4', '5/8', '2/7', '4/9']),
+          correctAnswer: correct,
+          explanation: `${sum}/${den} - ${a}/${den} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Término Faltante en Adición',
+        };
+      } else if (sub === 1) {
+        const correct = `${a}/${den}`;
+        return {
+          id: qId,
+          prompt: `Encuentra el sustraendo faltante en [ ? ] para que se cumpla la resta:`,
+          context: `${sum}/${den} - [ ? ] = ${b}/${den}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${a}/${den * 2}`, `${sum}/${den}`, `${a + 1}/${den}`], ['3/4', '5/8', '2/7']),
+          correctAnswer: correct,
+          explanation: `${sum}/${den} − ${b}/${den} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Término Faltante en Resta',
+        };
+      } else {
+        const d3 = randChoice([5, 6, 8, 10, 12]);
+        const x1 = randInt(2, d3 - 2);
+        const x2 = randInt(1, d3 - x1);
+        const x3 = randInt(1, x1 + x2 - 1);
+        const ansNum = x1 + x2 - x3;
+        const correct = `${ansNum}/${d3}`;
+        return {
+          id: qId,
+          prompt: `Calcula la operación combinada de tres fracciones con igual denominador:`,
+          context: `${x1}/${d3} + ${x2}/${d3} - ${x3}/${d3} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${ansNum}/${d3 * 3}`, `${ansNum + 1}/${d3}`, `${x1 + x2 + x3}/${d3}`], ['3/4', '5/8', '2/7']),
+          correctAnswer: correct,
+          explanation: `(${x1} + ${x2} − ${x3})/${d3} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Suma y Resta Combinada',
+        };
+      }
+    } else {
+      const name = randChoice(CHILEAN_NAMES);
+      const a = randInt(1, den - 2);
+      const b = randInt(1, den - a);
+      const total = a + b;
+      if (sub === 0) {
+        const ans = `${b}/${den}`;
+        return {
+          id: qId,
+          prompt: `Una jarra tenía ${total}/${den} litros de agua. Si ${name} ocupó ${a}/${den} litros para regar, ¿qué fracción de litro quedó?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [`${total}/${den * 2}`, `${a}/${den}`, `${total + 1}/${den}`, `${Math.max(1, b - 1)}/${den}`], ['3/4', '5/8', '2/7', '4/9']),
+          correctAnswer: ans,
+          explanation: `${total}/${den} - ${a}/${den} = ${b}/${den}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas de Sustracción',
+        };
+      } else if (sub === 1) {
+        const ans = `${total}/${den}`;
+        return {
+          id: qId,
+          prompt: `${name} pintó ${a}/${den} de un muro en la mañana y ${b}/${den} en la tarde. ¿Qué fracción del muro pintó en total?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [`${total}/${den * 2}`, `${a}/${den}`, `${total + 1}/${den}`, `${Math.max(1, b - 1)}/${den}`], ['3/4', '5/8', '2/7', '4/9']),
+          correctAnswer: ans,
+          explanation: `${a}/${den} + ${b}/${den} = ${total}/${den}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas de Adición',
+        };
+      } else {
+        const dBig = randChoice([6, 8, 10, 12]);
+        const p1 = randInt(1, Math.floor(dBig / 2) - 1);
+        const p2 = randInt(1, Math.floor(dBig / 2) - 1);
+        const rem = dBig - p1 - p2;
+        const correct = `${rem}/${dBig}`;
+        return {
+          id: qId,
+          prompt: `De una torta completa (${dBig}/${dBig}), ${name} comió ${p1}/${dBig} y su hermana comió ${p2}/${dBig}. ¿Qué fracción de la torta quedó sin comer?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${p1 + p2}/${dBig}`, `${rem}/${dBig * 2}`, `${Math.max(1, rem - 1)}/${dBig}`], ['3/4', '5/8', '2/7']),
+          correctAnswer: correct,
+          explanation: `${dBig}/${dBig} − ${p1}/${dBig} − ${p2}/${dBig} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas desde el Entero',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 4° OA 10, 5° OA 07, 6° OA 05: Fracciones propias, impropias y números mixtos
+  // =========================================================
+  '4_basico::OA 10': (level, oa, qId, v) => makeMixedImproperQuestion(level, oa, qId, v),
+  '5_basico::OA 07': (level, oa, qId, v) => makeMixedImproperQuestion(level, oa, qId, v),
+  '6_basico::OA 05': (level, oa, qId, v) => makeMixedImproperQuestion(level, oa, qId, v),
+
+  // =========================================================
+  // 4° BÁSICO OA 11: Decimales décimos y centésimos (lectura, fracción, orden; SIN ×/÷)
+  // =========================================================
+  '4_basico::OA 11': (level, oa, qId, v) => makeDecimalConceptQuestion(level, oa, qId, v, false),
+  // 5° BÁSICO OA 11: Decimales hasta la milésima: comparación y orden
+  '5_basico::OA 11': (level, oa, qId, v) => makeDecimalConceptQuestion(level, oa, qId, v, true),
+
+  // =========================================================
+  // 4° OA 12 & 5° OA 12: Adición y sustracción de decimales (SIN ×/÷)
+  // =========================================================
+  '4_basico::OA 12': (level, oa, qId, v) => makeDecimalAddSubQuestion(level, oa, qId, v, false),
+  '5_basico::OA 12': (level, oa, qId, v) => makeDecimalAddSubQuestion(level, oa, qId, v, true),
+
+  // =========================================================
+  // 5° OA 08: Fracciones equivalentes por amplificación y simplificación
+  // =========================================================
+  '5_basico::OA 08': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const basePairs = [
+      { n: 1, d: 2 }, { n: 1, d: 3 }, { n: 2, d: 3 }, { n: 1, d: 4 }, { n: 3, d: 4 },
+      { n: 2, d: 5 }, { n: 3, d: 5 }, { n: 4, d: 5 }, { n: 5, d: 6 }, { n: 3, d: 8 },
+    ];
+    const b = basePairs[absV % basePairs.length];
+    const k = randChoice([2, 3, 4, 5, 6]);
+    const sub = Math.floor(absV / basePairs.length) % 3;
+    if (level === 'facil') {
+      if (sub === 0) {
+        const correct = `${b.n * k}/${b.d * k}`;
+        return {
+          id: qId,
+          prompt: `Si amplificas la fracción ${b.n}/${b.d} por ${k} (multiplicas numerador y denominador por ${k}), ¿qué fracción obtienes?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: b.n, denominator: b.d },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b.n * k}/${b.d}`, `${b.n}/${b.d * k}`, `${b.n + k}/${b.d + k}`, `${b.n * k + 1}/${b.d * k}`]),
+          correctAnswer: correct,
+          explanation: `(${b.n} × ${k}) / (${b.d} × ${k}) = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Amplificación',
+        };
+      } else if (sub === 1) {
+        return {
+          id: qId,
+          prompt: `Encuentra el denominador que falta (?) para completar la equivalencia: ${b.n}/${b.d} = ${b.n * k}/?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(b.d * k),
+          explanation: `Como el numerador se multiplicó por ${k}, multiplicamos el denominador: ${b.d} × ${k} = ${b.d * k}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Completar Equivalencia',
+        };
+      } else {
+        const eq1 = `${b.n * 2}/${b.d * 2}`;
+        const eq2 = `${b.n * 3}/${b.d * 3}`;
+        const eq3 = `${b.n * 4}/${b.d * 4}`;
+        const notEq = `${b.n + 2}/${b.d + 2}`;
+        return {
+          id: qId,
+          prompt: `¿Cuál de las siguientes fracciones NO es equivalente a ${b.n}/${b.d}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(notEq, [eq1, eq2, eq3]),
+          correctAnswer: notEq,
+          explanation: `Las fracciones equivalentes se forman multiplicando ambos términos por el mismo número, no sumando 2.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Detectar No Equivalente',
+        };
+      }
+    } else if (level === 'medio') {
+      if (sub === 0) {
+        const correct = `${b.n}/${b.d}`;
+        return {
+          id: qId,
+          prompt: `Al simplificar la fracción ${b.n * k}/${b.d * k} hasta su forma irreductible, ¿qué fracción resulta?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b.n + 1}/${b.d}`, `${b.n}/${b.d + 1}`, `${b.d}/${b.n}`, `${b.n * 2}/${b.d * 2 + 1}`]),
+          correctAnswer: correct,
+          explanation: `Dividiendo numerador y denominador por ${k}: ${b.n * k}÷${k} / ${b.d * k}÷${k} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Simplificación',
+        };
+      } else if (sub === 1) {
+        return {
+          id: qId,
+          prompt: `¿Por qué número se simplificó (dividió arriba y abajo) la fracción ${b.n * k}/${b.d * k} para obtener ${b.n}/${b.d}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(k),
+          explanation: `${b.n * k} ÷ ${k} = ${b.n} y ${b.d * k} ÷ ${k} = ${b.d}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Factor de Simplificación',
+        };
+      } else {
+        const bigN = b.n * k;
+        const bigD = b.d * k;
+        return {
+          id: qId,
+          prompt: `¿Qué numerador falta (?) al simplificar la fracción ${bigN}/${bigD} = ?/${b.d}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(b.n),
+          explanation: `Dividiendo ambos términos entre ${k} obtenemos ${b.n}/${b.d}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Completar Simplificación',
+        };
+      }
+    } else {
+      const name = randChoice(CHILEAN_NAMES);
+      if (sub === 0) {
+        const ans = b.n * k;
+        return {
+          id: qId,
+          prompt: `${name} comió ${b.n}/${b.d} de una pizza cortada en ${b.d} porciones. Si la misma pizza se hubiera cortado en ${b.d * k} porciones iguales, ¿cuántas porciones equivalen a la misma cantidad?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `Amplificando ${b.n}/${b.d} por ${k} se obtiene ${ans}/${b.d * k}, es decir ${ans} porciones.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Equivalencia en Problemas',
+        };
+      } else if (sub === 1) {
+        const name2 = CHILEAN_NAMES[(absV + 3) % CHILEAN_NAMES.length];
+        return {
+          id: qId,
+          prompt: `${name} bebió ${b.n}/${b.d} de un bidón de agua y ${name2} bebió ${b.n * k}/${b.d * k} de un bidón idéntico. ¿Quién bebió mayor cantidad de agua?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions('Bebieron exactamente la misma cantidad', [
+            `${name} bebió más`,
+            `${name2} bebió más`,
+            'No se puede determinar',
+          ]),
+          correctAnswer: 'Bebieron exactamente la misma cantidad',
+          explanation: `Al simplificar ${b.n * k}/${b.d * k} por ${k} se obtiene ${b.n}/${b.d}; ambas cantidades son iguales.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación por Equivalencia',
+        };
+      } else {
+        const k2 = k === 6 ? 5 : k + 1;
+        return {
+          id: qId,
+          prompt: `En un curso, ${b.n * k2}/${b.d * k2} de los estudiantes eligió fútbol. Expresa esa fracción en su forma más simple (irreductible):`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(`${b.n}/${b.d}`, [`${b.n + 1}/${b.d}`, `${b.n}/${b.d + 1}`, `${b.d}/${b.n}`]),
+          correctAnswer: `${b.n}/${b.d}`,
+          explanation: `Simplificando numerador y denominador por ${k2} obtenemos ${b.n}/${b.d}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Simplificación en Contexto',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 5° OA 09 & 6° OA 06: Adición y sustracción de fracciones distinto denominador / mixtos
+  // =========================================================
+  '5_basico::OA 09': (level, oa, qId, v) => makeUnlikeFractionAddSub(level, oa, qId, v, false),
+  '6_basico::OA 06': (level, oa, qId, v) => makeUnlikeFractionAddSub(level, oa, qId, v, true),
+
+  // =========================================================
+  // 5° OA 10: Conversión de fracciones (den 2, 4, 5, 10, 100) a decimales
+  // =========================================================
+  '5_basico::OA 10': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const pairs = [
+      { f: '1/2', d: '0,5' }, { f: '1/4', d: '0,25' }, { f: '3/4', d: '0,75' },
+      { f: '1/5', d: '0,2' }, { f: '2/5', d: '0,4' }, { f: '3/5', d: '0,6' }, { f: '4/5', d: '0,8' },
+      { f: '1/10', d: '0,1' }, { f: '3/10', d: '0,3' }, { f: '7/10', d: '0,7' }, { f: '9/10', d: '0,9' },
+      { f: '1/20', d: '0,05' }, { f: '3/20', d: '0,15' }, { f: '7/20', d: '0,35' }, { f: '9/20', d: '0,45' },
+      { f: '11/20', d: '0,55' }, { f: '13/20', d: '0,65' }, { f: '17/20', d: '0,85' },
+      { f: '1/25', d: '0,04' }, { f: '3/25', d: '0,12' }, { f: '7/25', d: '0,28' }, { f: '11/25', d: '0,44' },
+      { f: '9/50', d: '0,18' }, { f: '21/50', d: '0,42' }, { f: '9/100', d: '0,09' }, { f: '37/100', d: '0,37' },
+    ];
+    const p = pairs[absV % pairs.length];
+    if (level === 'facil') {
+      const sub = Math.floor(absV / pairs.length) % 3;
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `¿Qué número decimal equivale exactamente a la fracción ${p.f}?`,
+          context: `${p.f} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: p.d,
+          explanation: `Al dividir numerador entre denominador (o amplificar a denominador 10 o 100), ${p.f} = ${p.d}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Fracción a Decimal',
+        };
+      } else if (sub === 1) {
+        const pSimple = pairs[absV % 11];
+        return {
+          id: qId,
+          prompt: `Selecciona el número decimal equivalente a la fracción ${pSimple.f}:`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(pSimple.d, ['0,12', '0,33', '0,65', '0,45', '0,85', '0,05']),
+          correctAnswer: pSimple.d,
+          explanation: `${pSimple.f} equivale exactamente a ${pSimple.d}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Equivalencia Fracción-Decimal',
+        };
+      } else {
+        const dec10 = randInt(1, 9);
+        const correct = `${dec10}/10`;
+        return {
+          id: qId,
+          prompt: `Expresa el decimal 0,${dec10} como fracción decimal con denominador 10:`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${dec10}/100`, `10/${dec10}`, `${dec10}/5`, `${Math.max(1, dec10 - 1)}/10`]),
+          correctAnswer: correct,
+          explanation: `Un dígito decimal corresponde a décimos: 0,${dec10} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Décimos como Fracción',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = Math.floor(absV / pairs.length) % 3;
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `¿Qué fracción equivalente corresponde al número decimal ${p.d}?`,
+          context: `${p.d} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(p.f, ['1/3', '1/8', '2/3', '5/8', '1/10', '3/8', '9/25']),
+          correctAnswer: p.f,
+          explanation: `${p.d} equivale a la fracción ${p.f}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Decimal a Fracción',
+        };
+      } else if (sub === 1) {
+        const whole = randInt(1, 5);
+        const valNum = Number(p.d.replace(',', '.'));
+        const fullDec = formatDec(Math.round((whole + valNum) * 100) / 100);
+        return {
+          id: qId,
+          prompt: `¿Qué número decimal corresponde al número mixto ${whole} ${p.f}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: fullDec,
+          explanation: `La parte entera es ${whole} y la fracción ${p.f} vale ${p.d}, entonces ${whole} + ${p.d} = ${fullDec}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Número Mixto a Decimal',
+        };
+      } else {
+        const pComp = pairs[absV % 11];
+        const fVal = Number(pComp.d.replace(',', '.'));
+        const otherVal = Math.round((fVal + (absV % 2 === 0 ? 0.08 : -0.07)) * 100) / 100;
+        const safeOther = Math.max(0.05, otherVal);
+        const ans = fVal > safeOther ? pComp.f : formatDec(safeOther);
+        return {
+          id: qId,
+          prompt: `Al comparar la fracción ${pComp.f} con el decimal ${formatDec(safeOther)}, ¿cuál representa la cantidad MAYOR?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [fVal > safeOther ? formatDec(safeOther) : pComp.f, 'Son exactamente iguales', 'No se pueden comparar']),
+          correctAnswer: ans,
+          explanation: `Como ${pComp.f} = ${pComp.d}, al comparar ${pComp.d} con ${formatDec(safeOther)} el mayor es ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparar Fracción y Decimal',
+        };
+      }
+    } else {
+      const name = randChoice(CHILEAN_NAMES);
+      const sub = absV % 3;
+      if (sub === 0) {
+        const items = ['metros de cinta', 'kilogramos de harina', 'litros de jugo', 'horas de caminata'];
+        const unitTxt = items[absV % items.length];
+        return {
+          id: qId,
+          prompt: `${name} midió exactamente ${p.f} ${unitTxt}. Para registrarlo en una planilla digital como número decimal, ¿qué número debe escribir?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: p.d,
+          explanation: `${p.f} equivale exactamente a ${p.d}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Fracción a Decimal en Contexto',
+        };
+      } else if (sub === 1) {
+        const whole = randInt(1, 4);
+        const valNum = Number(p.d.replace(',', '.'));
+        const fullDec = formatDec(Math.round((whole + valNum) * 100) / 100);
+        return {
+          id: qId,
+          prompt: `En una receta, ${name} necesita ${whole} ${p.f} kg de fruta. Si pesa en una balanza digital (que muestra decimales), ¿cuántos kilogramos debe marcar?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: fullDec,
+          explanation: `${whole} enteros y ${p.f} (= ${p.d}) forman ${fullDec} kg.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Mixtos y Decimales en Balanza',
+        };
+      } else {
+        const pComp = pairs[absV % 11];
+        const decF = Number(pComp.d.replace(',', '.'));
+        const rivalDec = Math.round((decF + (absV % 2 === 0 ? 0.15 : -0.1)) * 100) / 100;
+        const safeRival = Math.max(0.05, rivalDec);
+        const winner = decF > safeRival ? `${pComp.f} L` : `${formatDec(safeRival)} L`;
+        return {
+          id: qId,
+          prompt: `En el laboratorio, ${name} midió ${pComp.f} L de agua y su compañero midió ${formatDec(safeRival)} L. ¿Cuál de las dos mediciones tiene MAYOR cantidad de agua?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(winner, [decF > safeRival ? `${formatDec(safeRival)} L` : `${pComp.f} L`, 'Tienen igual cantidad', 'No se puede saber']),
+          correctAnswer: winner,
+          explanation: `Convertimos ${pComp.f} a decimal: ${pComp.d}. Al comparar ${pComp.d} L con ${formatDec(safeRival)} L, es mayor ${winner}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación Fracción-Decimal',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 5° OA 13 & 6° OA 08: Problemas con fracciones o decimales (+ y -)
+  // =========================================================
+  '5_basico::OA 13': (level, oa, qId, v) => makeFracDecAddSubProblems(level, oa, qId, v, false),
+  '6_basico::OA 08': (level, oa, qId, v) => makeFracDecAddSubProblems(level, oa, qId, v, true),
+
+  // =========================================================
+  // 6° BÁSICO OA 07: Multiplicación y división de decimales
+  // =========================================================
+  '6_basico::OA 07': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    if (level === 'facil') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const dec = randInt(12, 85) / 10;
+        const mult = randInt(2, 9);
+        const prod = Math.round(dec * mult * 10) / 10;
+        return {
+          id: qId,
+          prompt: `Calcula la multiplicación de un decimal por un número natural:`,
+          context: `${formatDec(dec)} × ${mult} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(prod),
+          explanation: `${formatDec(dec)} × ${mult} = ${formatDec(prod)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Multiplicación Decimal',
+        };
+      } else if (sub === 1) {
+        const dec = randInt(125, 975) / 100;
+        const pow = randChoice([10, 100, 1000]);
+        const prod = Math.round(dec * pow * 100) / 100;
+        return {
+          id: qId,
+          prompt: `Multiplica desplazando la coma decimal:`,
+          context: `${formatDec(dec)} × ${pow} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(prod),
+          explanation: `Al multiplicar por ${pow}, desplazamos la coma ${pow === 10 ? 1 : pow === 100 ? 2 : 3} lugares a la derecha: ${formatDec(prod)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Multiplicación por Potencia de 10',
+        };
+      } else {
+        const q = randInt(12, 65) / 10;
+        const div = randChoice([2, 4, 5]);
+        const dividend = Math.round(q * div * 10) / 10;
+        return {
+          id: qId,
+          prompt: `Calcula la división de un decimal por un número natural:`,
+          context: `${formatDec(dividend)} ÷ ${div} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(q),
+          explanation: `${formatDec(dividend)} ÷ ${div} = ${formatDec(q)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: División Decimal',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const a = randInt(12, 45) / 10;
+        const b = randInt(12, 35) / 10;
+        const prod = Math.round(a * b * 100) / 100;
+        return {
+          id: qId,
+          prompt: `Multiplica ambos números decimales:`,
+          context: `${formatDec(a)} × ${formatDec(b)} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(prod),
+          explanation: `Multiplicamos como enteros y contamos 2 cifras decimales en total: ${formatDec(prod)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Decimal × Decimal',
+        };
+      } else if (sub === 1) {
+        const q = randInt(3, 18);
+        const div = randChoice([0.2, 0.4, 0.5, 0.25]);
+        const dividend = Math.round(q * div * 100) / 100;
+        return {
+          id: qId,
+          prompt: `Calcula la división amplificando dividendo y divisor para eliminar la coma:`,
+          context: `${formatDec(dividend)} ÷ ${formatDec(div)} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: q.toString(),
+          explanation: `${formatDec(dividend)} ÷ ${formatDec(div)} = ${q} (porque ${q} × ${formatDec(div)} = ${formatDec(dividend)}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: División con Divisor Decimal',
+        };
+      } else {
+        const val = randInt(14, 98) / 10;
+        const pow = randChoice([10, 100]);
+        const ans = Math.round((val / pow) * 1000) / 1000;
+        return {
+          id: qId,
+          prompt: `Divide desplazando la coma decimal hacia la izquierda:`,
+          context: `${formatDec(val)} ÷ ${pow} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(ans),
+          explanation: `Dividir por ${pow} corre la coma ${pow === 10 ? 1 : 2} lugares a la izquierda: ${formatDec(ans)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: División por Potencia de 10',
+        };
+      }
+    } else {
+      const name = randChoice(CHILEAN_NAMES);
+      const sub = absV % 4;
+      if (sub === 0) {
+        const kg = randInt(2, 6);
+        const precioKg = randInt(12, 35) / 10;
+        const total = Math.round(kg * precioKg * 10) / 10;
+        return {
+          id: qId,
+          prompt: `${name} compró ${kg} bolsas de aceitunas de ${formatDec(precioKg)} kg cada una. ¿Cuántos kilogramos de aceitunas compró en total?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(total),
+          explanation: `${kg} × ${formatDec(precioKg)} = ${formatDec(total)} kg.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas Multiplicación Decimal',
+        };
+      } else if (sub === 1) {
+        const trozos = randChoice([4, 5, 6, 8]);
+        const cada = randInt(12, 35) / 10;
+        const totalLargo = Math.round(trozos * cada * 10) / 10;
+        return {
+          id: qId,
+          prompt: `Una cuerda de ${formatDec(totalLargo)} metros se corta en ${trozos} trozos exactamente iguales. ¿Cuántos metros mide cada trozo?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(cada),
+          explanation: `${formatDec(totalLargo)} ÷ ${trozos} = ${formatDec(cada)} m por trozo.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas División Decimal',
+        };
+      } else if (sub === 2) {
+        const largo = randInt(15, 45) / 10;
+        const ancho = randInt(12, 28) / 10;
+        const area = Math.round(largo * ancho * 100) / 100;
+        return {
+          id: qId,
+          prompt: `Un huerto escolar rectangular mide ${formatDec(largo)} m de largo y ${formatDec(ancho)} m de ancho. ¿Cuál es su superficie en metros cuadrados?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(area),
+          explanation: `${formatDec(largo)} × ${formatDec(ancho)} = ${formatDec(area)} m².`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Área con Decimales',
+        };
+      } else {
+        const bot = randChoice([0.25, 0.5, 0.4]);
+        const vasos = randInt(4, 9);
+        const bidon = Math.round(bot * vasos * 100) / 100;
+        return {
+          id: qId,
+          prompt: `Un bidón contiene ${formatDec(bidon)} L de agua mineral. ¿Cuántos vasos completos de ${formatDec(bot)} L se pueden llenar?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(vasos),
+          explanation: `${formatDec(bidon)} ÷ ${formatDec(bot)} = ${vasos} vasos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Reparto con Divisor Decimal',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 6° BÁSICO OA 09: Tablas de valores y reglas algebraicas
+  // =========================================================
+  '6_basico::OA 09': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const m = randInt(2, 9);
+    const b = randInt(1, 11);
+    const xTarget = randInt(5, 14);
+    const outTarget = m * xTarget + b;
+    const sub = absV % 3;
+    if (level === 'facil') {
+      if (sub === 0) {
+        const ruleText = `${m}n + ${b}`;
+        return {
+          id: qId,
+          prompt: `Observa la tabla de Entrada (n) y Salida (1 → ${m + b}, 2 → ${2 * m + b}, 3 → ${3 * m + b}). ¿Qué expresión algebraica representa la regla?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Relación en la Tabla',
+            headers: ['Entrada (n)', '1', '2', '3', '4'],
+            rows: [['Salida', String(m + b), String(2 * m + b), String(3 * m + b), String(4 * m + b)]],
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ruleText, [`${m + b}n`, `${m}n - ${b}`, `${b}n + ${m}`, `n + ${m + b}`]),
+          correctAnswer: ruleText,
+          explanation: `Al sustituir n = 1, 2, 3 en ${ruleText} se obtienen exactamente las salidas mostradas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Regla con Letras en Tablas',
+        };
+      } else if (sub === 1) {
+        return {
+          id: qId,
+          prompt: `Si la regla de una tabla es ${m}n + ${b}, ¿qué salida le corresponde a la entrada n = ${xTarget}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(outTarget),
+          explanation: `(${m} × ${xTarget}) + ${b} = ${m * xTarget} + ${b} = ${outTarget}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Evaluar Regla en Tabla',
+        };
+      } else {
+        const ruleText = `${m}n`;
+        return {
+          id: qId,
+          prompt: `Identifica la regla multiplicativa que genera los valores de la tabla (1 → ${m}, 2 → ${2 * m}, 3 → ${3 * m}, 4 → ${4 * m}):`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Patrón en la Tabla',
+            headers: ['Entrada (n)', '1', '2', '3', '4'],
+            rows: [['Salida', String(m), String(2 * m), String(3 * m), String(4 * m)]],
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ruleText, [`n + ${m}`, `${m}n + 1`, `n + ${2 * m}`]),
+          correctAnswer: ruleText,
+          explanation: `Cada salida es ${m} veces la entrada n: ${m} × 1 = ${m}, ${m} × 2 = ${2 * m}, etc.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Regla Multiplicativa',
+        };
+      }
+    } else if (level === 'medio') {
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `Según la regla de la tabla, ¿qué número debe ir en "?" cuando la entrada es ${xTarget}?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Tabla de Valores',
+            headers: ['Entrada (n)', '1', '2', '3', String(xTarget)],
+            rows: [['Salida', String(m + b), String(2 * m + b), String(3 * m + b), '?']],
+          },
+          questionType: 'numeric',
+          correctAnswer: outTarget.toString(),
+          explanation: `La regla es ${m}n + ${b}. Para n = ${xTarget}: (${m} × ${xTarget}) + ${b} = ${outTarget}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Predecir Valores en Tablas',
+        };
+      } else if (sub === 1) {
+        return {
+          id: qId,
+          prompt: `En una tabla con regla ${m}n + ${b}, la salida obtenida fue ${outTarget}. ¿Qué valor tenía la entrada "n"?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: xTarget.toString(),
+          explanation: `(${outTarget} − ${b}) ÷ ${m} = ${outTarget - b} ÷ ${m} = ${xTarget}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Entrada desde Salida',
+        };
+      } else {
+        const difStep = randInt(3, 8);
+        const offset = randInt(1, 7);
+        const t10 = 10 * difStep + offset;
+        return {
+          id: qId,
+          prompt: `Observa la sucesión en la tabla (término 1 = ${difStep + offset}, término 2 = ${2 * difStep + offset}, término 3 = ${3 * difStep + offset}). ¿Cuál será el término 10?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Término 10 en Tabla',
+            headers: ['Posición (n)', '1', '2', '3', '10'],
+            rows: [['Valor', String(difStep + offset), String(2 * difStep + offset), String(3 * difStep + offset), '?']],
+          },
+          questionType: 'numeric',
+          correctAnswer: String(t10),
+          explanation: `La regla es ${difStep}n + ${offset}; para n = 10 resulta (${difStep} × 10) + ${offset} = ${t10}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Término Lejano',
+        };
+      }
+    } else {
+      const name = randChoice(CHILEAN_NAMES);
+      const dias = randInt(6, 12);
+      const ahorroIni = randChoice([500, 1000, 1500]);
+      const ahorroDia = randChoice([200, 300, 400]);
+      const ans = ahorroIni + ahorroDia * dias;
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `${name} registra sus ahorros por día en una tabla siguiendo la regla ${ahorroDia}d + ${ahorroIni} (donde d es el número de días). ¿Cuánto dinero tendrá en el día ${dias}?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Ahorro por Día',
+            headers: ['Día (d)', '1', '2', '3', String(dias)],
+            rows: [['Ahorro ($)', String(ahorroDia + ahorroIni), String(2 * ahorroDia + ahorroIni), String(3 * ahorroDia + ahorroIni), '?']],
+          },
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `(${ahorroDia} × ${dias}) + ${ahorroIni} = ${formatCLP(ans)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas con Tablas y Reglas',
+        };
+      } else if (sub === 1) {
+        const figTarget = randInt(6, 15);
+        const palitos = 3 * figTarget + 1;
+        return {
+          id: qId,
+          prompt: `Con palitos de fósforo se arman cuadrados unidos: 1 cuadrado usa 4 palitos, 2 cuadrados usan 7, 3 cuadrados usan 10. ¿Cuántos palitos se necesitan para formar ${figTarget} cuadrados unidos (3n + 1)?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(palitos),
+          explanation: `La regla es 3n + 1: (3 × ${figTarget}) + 1 = ${palitos} palitos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Patrones Geométricos en Tabla',
+        };
+      } else {
+        return {
+          id: qId,
+          prompt: `Siguiendo la tabla de ahorro (${ahorroDia}d + ${ahorroIni}), ${name} logró reunir exactamente ${formatCLP(ans)}. ¿Al cabo de cuántos días "d" alcanzó ese monto?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(dias),
+          explanation: `(${ans} − ${ahorroIni}) ÷ ${ahorroDia} = ${ans - ahorroIni} ÷ ${ahorroDia} = ${dias} días.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema Inverso con Tablas',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 6° BÁSICO OA 10 & 7° BÁSICO OA 06: Lenguaje algebraico y generalización (SIN f(x))
+  // =========================================================
+  '6_basico::OA 10': (level, oa, qId, v) => makeAlgebraicLanguageQuestion(level, oa, qId, v, false),
+  '7_basico::OA 06': (level, oa, qId, v) => makeAlgebraicLanguageQuestion(level, oa, qId, v, true),
+
+  // =========================================================
+  // 7° BÁSICO OA 02 & OA 03: Multiplicación y división de fracciones y decimales positivos (Q+)
+  // =========================================================
+  '7_basico::OA 02': (level, oa, qId, v) => make7thFracDecMultDiv(level, oa, qId, v, false),
+  '7_basico::OA 03': (level, oa, qId, v) => make7thFracDecMultDiv(level, oa, qId, v, true),
+
+  // =========================================================
+  // 7° BÁSICO OA 04 & 8° BÁSICO OA 05: Porcentajes especializados
+  // =========================================================
+  '7_basico::OA 04': (level, oa, qId, v) => make7thPercentages(level, oa, qId, v),
+  '8_basico::OA 05': (level, oa, qId, v) => make8thPercentVariations(level, oa, qId, v),
+
+  // =========================================================
+  // 7° BÁSICO OA 05: Potencias de base 10 y notación científica (SIN raíces)
+  // =========================================================
+  '7_basico::OA 05': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    if (level === 'facil') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const exp = randInt(2, 6);
+        const ans = Math.pow(10, exp);
+        return {
+          id: qId,
+          prompt: `Calcula el valor numérico de la potencia de base 10:`,
+          context: `10^${exp} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `10^${exp} es el 1 seguido de ${exp} ceros: ${ans.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Potencias de Base 10',
+        };
+      } else if (sub === 1) {
+        const nZero = randInt(3, 7);
+        const bigNum = Math.pow(10, nZero).toLocaleString('es-CL');
+        const correct = `10^${nZero}`;
+        return {
+          id: qId,
+          prompt: `¿Cómo se expresa el número ${bigNum} como potencia de base 10?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`10^${nZero - 1}`, `10^${nZero + 1}`, `${nZero}^10`, `10 × ${nZero}`]),
+          correctAnswer: correct,
+          explanation: `El número ${bigNum} tiene ${nZero} ceros después del 1, por lo que equivale a 10^${nZero}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Escritura en Base 10',
+        };
+      } else {
+        const coef = randInt(2, 9);
+        const exp = randInt(2, 5);
+        const ans = coef * Math.pow(10, exp);
+        return {
+          id: qId,
+          prompt: `Calcula el valor representado por:`,
+          context: `${coef} × 10^${exp} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `10^${exp} = ${Math.pow(10, exp).toLocaleString('es-CL')}, multiplicado por ${coef} da ${ans.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Producto por Base 10',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const mant = randInt(12, 95) / 10;
+        const exp = randInt(3, 6);
+        const big = Math.round(mant * Math.pow(10, exp));
+        const correct = `${formatDec(mant)} × 10^${exp}`;
+        return {
+          id: qId,
+          prompt: `Expresa el número ${big.toLocaleString('es-CL')} en NOTACIÓN CIENTÍFICA (a × 10ⁿ con 1 ≤ a < 10):`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${formatDec(mant)} × 10^${exp - 1}`,
+            `${formatDec(mant * 10)} × 10^${exp}`,
+            `${formatDec(mant)} × 10^${exp + 1}`,
+            `${formatDec(mant / 10)} × 10^${exp}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Desplazamos la coma ${exp} lugares a la izquierda para obtener ${formatDec(mant)} entre 1 y 10: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Notación Científica',
+        };
+      } else if (sub === 1) {
+        const e1 = randInt(2, 4);
+        const e2 = randInt(1, 3);
+        const correct = `10^${e1 + e2}`;
+        return {
+          id: qId,
+          prompt: `Aplica propiedades de potencias de base 10 para simplificar:`,
+          context: `10^${e1} × 10^${e2} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`10^${e1 * e2}`, `100^${e1 + e2}`, `10^${Math.abs(e1 - e2) + 1}`, `20^${e1 + e2}`]),
+          correctAnswer: correct,
+          explanation: `Al multiplicar potencias de igual base se conserva la base (10) y se suman los exponentes (${e1} + ${e2} = ${e1 + e2}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Propiedades Base 10',
+        };
+      } else {
+        const c3 = randInt(2, 8);
+        const c2 = randInt(1, 9);
+        const c0 = randInt(1, 9);
+        const ans = c3 * 1000 + c2 * 100 + c0;
+        return {
+          id: qId,
+          prompt: `¿Qué número natural representa esta descomposición con potencias de 10 (recuerda que 10⁰ = 1)?`,
+          context: `(${c3} × 10³) + (${c2} × 10²) + (${c0} × 10⁰)`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `${c3}×1.000 + ${c2}×100 + ${c0}×1 = ${ans.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Descomposición Polinómica',
+        };
+      }
+    } else {
+      const sub = absV % 4;
+      if (sub === 0) {
+        const m = randInt(12, 95) / 10;
+        const exp = randInt(5, 9);
+        const big = Math.round(m * Math.pow(10, exp));
+        const units = ['km de distancia astronómica', 'bacterias en un cultivo', 'habitantes de un país', 'glóbulos rojos en una muestra', 'bytes de almacenamiento'];
+        const unit = units[Math.floor(absV / 4) % units.length];
+        const correct = `${formatDec(m)} × 10^${exp}`;
+        return {
+          id: qId,
+          prompt: `En un informe científico se registraron ${big.toLocaleString('es-CL')} ${unit}. ¿Cómo se expresa esta cantidad en notación científica?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${formatDec(m)} × 10^${exp - 1}`,
+            `${formatDec(m * 10)} × 10^${exp}`,
+            `${formatDec(m)} × 10^${exp + 1}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Desplazamos la coma ${exp} posiciones a la izquierda hasta dejar ${formatDec(m)} (entre 1 y 10): ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Notación Científica en Contexto',
+        };
+      } else if (sub === 1) {
+        const m = randInt(15, 89) / 10;
+        const exp = randInt(3, 6);
+        const ans = Math.round(m * Math.pow(10, exp));
+        return {
+          id: qId,
+          prompt: `Un dato aparece escrito en notación científica como ${formatDec(m)} × 10^${exp}. ¿Cuál es su valor en escritura decimal estándar?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `Multiplicar ${formatDec(m)} por 10^${exp} (${Math.pow(10, exp).toLocaleString('es-CL')}) da ${ans.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: De Notación Científica a Estándar',
+        };
+      } else if (sub === 2) {
+        const m1 = randInt(2, 4);
+        const m2 = randInt(2, 3);
+        const e1 = randInt(3, 5);
+        const e2 = randInt(2, 4);
+        const correct = `${m1 * m2} × 10^${e1 + e2}`;
+        return {
+          id: qId,
+          prompt: `Multiplica las dos cantidades expresadas en notación científica:`,
+          context: `(${m1} × 10^${e1}) × (${m2} × 10^${e2}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${m1 + m2} × 10^${e1 + e2}`,
+            `${m1 * m2} × 10^${e1 * e2}`,
+            `${m1 * m2} × 10^${e1 + e2 + 1}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Multiplicamos coeficientes (${m1}×${m2}=${m1 * m2}) y sumamos exponentes (${e1}+${e2}=${e1 + e2}): ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Producto en Notación Científica',
+        };
+      } else {
+        const eSmall = randInt(5, 7);
+        const eBig = eSmall + randInt(1, 2);
+        const mSmall = randInt(6, 9);
+        const mBig = randInt(1, 4);
+        const correct = `${mBig} × 10^${eBig}`;
+        return {
+          id: qId,
+          prompt: `¿Cuál de las siguientes cantidades expresadas en notación científica es MAYOR: ${mSmall} × 10^${eSmall} o ${mBig} × 10^${eBig}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${mSmall} × 10^${eSmall}`, 'Son exactamente iguales', 'No se pueden comparar']),
+          correctAnswer: correct,
+          explanation: `Al tener ambos un dígito entero entre 1 y 9, manda el exponente de 10: como ${eBig} > ${eSmall}, es mayor ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación en Notación Científica',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 7° BÁSICO OA 07: Reducción de términos semejantes ax + by + cz
+  // =========================================================
+  '7_basico::OA 07': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const sub = absV % 3;
+    if (level === 'facil') {
+      const a = randInt(2, 9);
+      const b = randInt(2, 9);
+      const c = randInt(1, Math.max(2, a + b - 2));
+      const isSub = absV % 2 === 1;
+      const coef = isSub ? a + b - c : a + b + c;
+      const expr = isSub ? `${a}x + ${b}x - ${c}x` : `${a}x + ${b}x + ${c}x`;
+      const correct = `${coef}x`;
+      const fx = (n: number) => (n === 1 ? 'x' : n === -1 ? '-x' : `${n}x`);
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `Reduce los términos semejantes en la expresión algebraica:`,
+          context: `${expr} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${coef}x²`, `${fx(coef + 1)}`, `${fx(coef > 2 ? coef - 1 : coef + 2)}`, `${a * b}x`]),
+          correctAnswer: correct,
+          explanation: `Operamos los coeficientes y conservamos el factor literal x: (${isSub ? `${a}+${b}-${c}` : `${a}+${b}+${c}`})x = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Reducción Simple',
+        };
+      } else if (sub === 1) {
+        return {
+          id: qId,
+          prompt: `Al reducir la expresión ${expr}, ¿cuál es el coeficiente numérico final que acompaña a la variable "x"?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(coef),
+          explanation: `${isSub ? `${a} + ${b} − ${c}` : `${a} + ${b} + ${c}`} = ${coef}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Coeficiente Resultante',
+        };
+      } else {
+        const term = `${a}xy`;
+        const likeTerm = `${b}xy`;
+        return {
+          id: qId,
+          prompt: `¿Cuál de los siguientes términos algebraicos es SEMEJANTE a ${term} (misma parte literal)?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(likeTerm, [`${a}x²y`, `${b}x`, `${a}y²`]),
+          correctAnswer: likeTerm,
+          explanation: `Dos términos son semejantes cuando tienen exactamente las mismas letras con los mismos exponentes (xy).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Términos Semejantes',
+        };
+      }
+    } else if (level === 'medio') {
+      const a1 = randInt(3, 8);
+      const a2 = randInt(2, 7);
+      const b1 = randInt(4, 9);
+      const b2 = randInt(1, b1 - 1);
+      const sumX = a1 + a2;
+      const diffY = b1 - b2;
+      const yPart = diffY === 1 ? '+ y' : `+ ${diffY}y`;
+      const diffX = Math.abs(a1 - a2) <= 1 ? a1 + a2 + 2 : a1 - a2;
+      if (sub === 0) {
+        const correct = `${sumX}x ${yPart}`;
+        return {
+          id: qId,
+          prompt: `Agrupa y reduce los términos semejantes (ax + by):`,
+          context: `${a1}x + ${b1}y + ${a2}x - ${b2}y`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${sumX}x + ${b1 + b2}y`,
+            `${sumX + diffY}xy`,
+            `${diffX}x ${yPart}`,
+            `${sumX}x - ${diffY === 1 ? 'y' : `${diffY}y`}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Agrupamos x: (${a1} + ${a2})x = ${sumX}x. Agrupamos y: (${b1} - ${b2})y = ${diffY}y. Resultado: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Reducción con Dos Variables',
+        };
+      } else if (sub === 1) {
+        const correct = `${sumX}x + ${diffY}`;
+        return {
+          id: qId,
+          prompt: `Simplifica la expresión agrupando términos con "x" y números libres:`,
+          context: `${a1}x + ${b1} + ${a2}x - ${b2}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${sumX + diffY}x`,
+            `${sumX}x + ${b1 + b2}`,
+            `${diffX}x + ${diffY}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `(${a1} + ${a2})x = ${sumX}x y ${b1} − ${b2} = ${diffY}, quedando ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Términos con x y Constantes',
+        };
+      } else {
+        const target = a1 + a2 + 3;
+        return {
+          id: qId,
+          prompt: `¿Qué término falta en [ ? ] para que se cumpla la reducción ${a1}x + ${b1}y + [ ? ] − ${b2}y = ${target}x ${yPart}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(`${a2 + 3}x`, [`${target}x`, `${a2 + 3}y`, `${a2}x`]),
+          correctAnswer: `${a2 + 3}x`,
+          explanation: `Como ${a1}x + ${a2 + 3}x = ${target}x, el término faltante es ${a2 + 3}x.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Completar Reducción',
+        };
+      }
+    } else {
+      if (sub === 0) {
+        const k1 = randInt(2, 6);
+        const k2 = randInt(2, 5);
+        const k3 = randInt(1, 4);
+        const c1 = randInt(2, 6);
+        const c2 = randInt(1, 5);
+        const sx = k1 + k2 + k3;
+        const sy = c1 + c2;
+        const correct = `${sx}x + ${sy}y`;
+        return {
+          id: qId,
+          prompt: `Un terreno triangular tiene lados que miden (${k1}x + ${c1}y), (${k2}x + ${c2}y) y ${k3}x. ¿Cuál es la expresión reducida de su PERÍMETRO?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${sx + sy}xy`, `${sx}x + ${c1}y`, `${sx - k3}x + ${sy}y`, `${sx + 1}x + ${sy}y`]),
+          correctAnswer: correct,
+          explanation: `Sumamos los lados: (${k1}+${k2}+${k3})x + (${c1}+${c2})y = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Perímetros Algebraicos',
+        };
+      } else if (sub === 1) {
+        const ax = randInt(4, 9);
+        const by = randInt(3, 8);
+        const cz = randInt(2, 6);
+        const dx = randInt(1, ax - 1);
+        const ey = randInt(1, by - 1);
+        const rx = ax - dx;
+        const ry = by - ey;
+        const fx = (n: number) => (n === 1 ? 'x' : `${n}x`);
+        const fy = (n: number) => (n === 1 ? 'y' : `${n}y`);
+        const correct = `${fx(rx)} + ${fy(ry)} + ${cz}z`;
+        return {
+          id: qId,
+          prompt: `Reduce la siguiente expresión combinada con tres variables:`,
+          context: `${ax}x + ${by}y + ${cz}z - ${dx}x - ${ey}y`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${fx(ax + dx)} + ${fy(ry)} + ${cz}z`,
+            `${fx(rx)} + ${fy(by + ey)} + ${cz}z`,
+            `${rx + ry + cz}xyz`,
+            `${fx(rx)} + ${fy(ry)} - ${cz}z`,
+          ]),
+          correctAnswer: correct,
+          explanation: `x: ${ax}-${dx}=${rx}; y: ${by}-${ey}=${ry}; z se mantiene en ${cz}z → ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Reducción ax + by + cz',
+        };
+      } else {
+        const c1 = randInt(2, 5);
+        const c2 = randInt(3, 6);
+        const c3 = randInt(1, 4);
+        const xVal = randInt(2, 5);
+        const yVal = randInt(2, 4);
+        const ans = (c1 + c2) * xVal + c3 * yVal;
+        return {
+          id: qId,
+          prompt: `Reduce la expresión ${c1}x + ${c3}y + ${c2}x y luego calcula su valor numérico si x = ${xVal} e y = ${yVal}:`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `Reducida queda ${c1 + c2}x + ${c3}y. Reemplazando: (${c1 + c2}×${xVal}) + (${c3}×${yVal}) = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Reducción y Valorización',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 7° BÁSICO OA 08: Proporcionalidad directa e inversa
+  // =========================================================
+  '7_basico::OA 08': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    if (level === 'facil') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const sit = [
+          { q: 'Cantidad de cuadernos iguales comprados y el precio total a pagar', a: 'Proporcionalidad Directa', exp: 'Al duplicar los cuadernos, se duplica el costo (y/x es constante).' },
+          { q: 'Cantidad de pintores trabajando al mismo ritmo y los días que demoran en pintar un muro', a: 'Proporcionalidad Inversa', exp: 'Al aumentar al doble los pintores, los días se reducen a la mitad (x·y es constante).' },
+          { q: 'Velocidad constante de un auto y el tiempo que tarda en recorrer una misma distancia', a: 'Proporcionalidad Inversa', exp: 'A mayor velocidad, menor tiempo para cubrir la misma distancia (v·t = d).' },
+          { q: 'Kilogramos de pan comprados y el dinero pagado en la panadería', a: 'Proporcionalidad Directa', exp: 'Si aumentan los kg en una razón, el precio aumenta en la misma razón.' },
+        ];
+        const s = sit[Math.floor(absV / 3) % sit.length];
+        return {
+          id: qId,
+          prompt: `¿Qué tipo de relación existe entre las siguientes magnitudes: "${s.q}"?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(s.a, [
+            s.a === 'Proporcionalidad Directa' ? 'Proporcionalidad Inversa' : 'Proporcionalidad Directa',
+            'No existe relación matemática',
+            'Proporcionalidad cuadrática',
+          ]),
+          correctAnswer: s.a,
+          explanation: s.exp,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Identificar Proporcionalidad',
+        };
+      } else if (sub === 1) {
+        const k = randInt(3, 9);
+        const x = randInt(4, 12);
+        return {
+          id: qId,
+          prompt: `Si "x" e "y" son DIRECTAMENTE proporcionales (y / x = k) con constante k = ${k}, ¿cuál es el valor de y cuando x = ${x}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: (k * x).toString(),
+          explanation: `Como y / x = ${k}, entonces y = ${k} × ${x} = ${k * x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Constante Directa',
+        };
+      } else {
+        const prod = randChoice([24, 36, 48, 60, 72]);
+        const divs = [2, 3, 4, 6];
+        const x = randChoice(divs);
+        return {
+          id: qId,
+          prompt: `Si "x" e "y" son INVERSAMENTE proporcionales con constante x · y = ${prod}, ¿cuál es el valor de y cuando x = ${x}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: (prod / x).toString(),
+          explanation: `Como x · y = ${prod}, calculamos y = ${prod} ÷ ${x} = ${prod / x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Constante Inversa',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const k = randInt(12, 35) * 100;
+        const xTarget = randInt(5, 11);
+        return {
+          id: qId,
+          prompt: `Si 1 unidad cuesta $${k.toLocaleString('es-CL')} en una tabla de PROPORCIONALIDAD DIRECTA, ¿qué valor falta en "?" para x = ${xTarget}?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Proporcionalidad Directa (y/x = k)',
+            headers: ['Cantidad (x)', '1', '2', '3', String(xTarget)],
+            rows: [['Costo $ (y)', String(k), String(2 * k), String(3 * k), '?']],
+          },
+          questionType: 'numeric',
+          correctAnswer: (k * xTarget).toString(),
+          explanation: `La constante es k = ${k}. Para x = ${xTarget}, y = ${k} × ${xTarget} = ${k * xTarget}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Tabla Proporcionalidad Directa',
+        };
+      } else if (sub === 1) {
+        const k = randChoice([24, 36, 48, 60, 72]);
+        const xList = k === 60 ? [2, 3, 4, 5] : k === 72 ? [2, 3, 4, 8] : [2, 3, 4, 6];
+        return {
+          id: qId,
+          prompt: `Observa la tabla de PROPORCIONALIDAD INVERSA (constante ${k}): si ${xList[0]} personas tardan ${k / xList[0]} días, ¿qué valor corresponde en "?" para ${xList[3]} trabajadores?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Proporcionalidad Inversa (x · y = k)',
+            headers: ['Trabajadores (x)', String(xList[0]), String(xList[1]), String(xList[2]), String(xList[3])],
+            rows: [['Días (y)', String(k / xList[0]), String(k / xList[1]), String(k / xList[2]), '?']],
+          },
+          questionType: 'numeric',
+          correctAnswer: (k / xList[3]).toString(),
+          explanation: `El producto constante es ${xList[0]} × ${k / xList[0]} = ${k}. Por lo tanto ${k} ÷ ${xList[3]} = ${k / xList[3]}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Tabla Proporcionalidad Inversa',
+        };
+      } else {
+        const isDirect = absV % 2 === 0;
+        const k = randChoice([12, 24, 36, 48, 60]);
+        const rows = isDirect
+          ? [['y', String(k), String(2 * k), String(3 * k), String(4 * k)]]
+          : [['y', String(k), String(k / 2), String(k / 3), String(k / 4)]];
+        const correct = isDirect ? 'Proporcionalidad Directa' : 'Proporcionalidad Inversa';
+        return {
+          id: qId,
+          prompt: `Analiza la variación en la tabla (para x = 1, 2, 3, 4 se obtienen y = ${rows[0].slice(1).join(', ')}). ¿A qué tipo de relación corresponde?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Clasificar Relación',
+            headers: ['x', '1', '2', '3', '4'],
+            rows,
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            isDirect ? 'Proporcionalidad Inversa' : 'Proporcionalidad Directa',
+            'No existe proporcionalidad',
+            'Variación constante nula',
+          ]),
+          correctAnswer: correct,
+          explanation: isDirect
+            ? `El cociente y/x es siempre ${k} (proporcionalidad directa).`
+            : `El producto x·y es siempre ${k} (proporcionalidad inversa).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Clasificar Tablas',
+        };
+      }
+    } else {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const k = randChoice([24, 36, 40, 48, 60]);
+        const p1 = randChoice([2, 3, 4]);
+        const p2 = randChoice([6, 8, 10, 12].filter(n => k % n === 0 && n !== p1));
+        const d1 = k / p1;
+        const d2 = k / p2;
+        return {
+          id: qId,
+          prompt: `Para pintar la fachada de la escuela, ${p1} pintores demoran ${d1} días trabajando al mismo ritmo. Si se contratan ${p2} pintores, ¿cuántos días demorarán?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: d2.toString(),
+          explanation: `Proporcionalidad inversa: ${p1} × ${d1} = ${k} días-pintor. Con ${p2} pintores: ${k} ÷ ${p2} = ${d2} días.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas Proporcionalidad Inversa',
+        };
+      } else if (sub === 1) {
+        const litros1 = randInt(2, 5);
+        const kmPorL = randInt(11, 16);
+        const km1 = litros1 * kmPorL;
+        const litros2 = litros1 + randInt(3, 6);
+        return {
+          id: qId,
+          prompt: `Un furgón escolar recorre ${km1} km con ${litros1} litros de bencina a rendimiento constante. ¿Cuántos kilómetros recorrerá con ${litros2} litros?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: (litros2 * kmPorL).toString(),
+          explanation: `Rendimiento unitario: ${km1} ÷ ${litros1} = ${kmPorL} km/L. Con ${litros2} L: ${litros2} × ${kmPorL} = ${litros2 * kmPorL} km.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas Proporcionalidad Directa',
+        };
+      } else {
+        const v1 = randChoice([40, 50, 60]);
+        const t1 = randChoice([4, 6]);
+        const dist = v1 * t1;
+        const v2 = randChoice([80, 100, 120].filter(vel => dist % vel === 0 && vel !== v1));
+        const t2 = dist / v2;
+        return {
+          id: qId,
+          prompt: `A una rapidez constante de ${v1} km/h, un bus tarda ${t1} horas en cubrir cierto trayecto. Si viaja a ${v2} km/h por la misma ruta, ¿cuántas horas tardará?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(t2),
+          explanation: `La distancia es constante (${v1} × ${t1} = ${dist} km). A ${v2} km/h demora ${dist} ÷ ${v2} = ${t2} horas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Rapidez y Tiempo (Inversa)',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 8° BÁSICO OA 02: Multiplicación y división de racionales Q (+ y -)
+  // =========================================================
+  '8_basico::OA 02': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    if (level === 'facil') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const n1 = -randInt(1, 5);
+        const d1 = randChoice([2, 3, 4, 5]);
+        const n2 = randInt(1, 5);
+        const d2 = randChoice([2, 3, 5]);
+        const res = simplifyFrac(n1 * n2, d1 * d2);
+        return {
+          id: qId,
+          prompt: `Calcula la multiplicación de números racionales aplicando la regla de signos:`,
+          context: `(${n1}/${d1}) × (${n2}/${d2}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            res.str,
+            [
+              res.d === 1 ? `${Math.abs(res.n)}` : `${Math.abs(res.n)}/${res.d}`,
+              `${n1 * n2}/${d1 + d2}`,
+              `${res.n - 1}/${res.d + 2}`,
+            ],
+            ['-1/2', '3/4', '-2/3', '5/6']
+          ),
+          correctAnswer: res.str,
+          explanation: `Negativo por positivo da negativo. Multiplicamos numeradores y denominadores y simplificamos: ${res.str}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Producto en Q',
+        };
+      } else if (sub === 1) {
+        const a = -(randInt(12, 48) / 10);
+        const b = randChoice([-2, -4, 2, 5]);
+        const prod = Math.round(a * b * 100) / 100;
+        return {
+          id: qId,
+          prompt: `Calcula la multiplicación de racionales respetando los signos:`,
+          context: `(${formatDec(a)}) × (${b}) = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(prod),
+          explanation: `${b < 0 ? 'Negativo × negativo = positivo' : 'Negativo × positivo = negativo'}: ${formatDec(prod)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Decimales con Signo',
+        };
+      } else {
+        const n1 = -randInt(1, 4);
+        const d1 = randChoice([3, 4, 5]);
+        const n2 = -randInt(1, 4);
+        const d2 = randChoice([2, 3, 5]);
+        const res = simplifyFrac(n1 * n2, d1 * d2);
+        return {
+          id: qId,
+          prompt: `Multiplica las dos fracciones negativas y simplifica si corresponde:`,
+          context: `(${n1}/${d1}) × (${n2}/${d2}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(res.str, [`-${res.str}`, `${n1 + n2}/${d1 * d2}`, `${res.n}/${res.d + 2}`], ['-1/2', '3/4', '-2/3', '5/6']),
+          correctAnswer: res.str,
+          explanation: `(-) × (-) = (+). Multiplicamos (${Math.abs(n1)}×${Math.abs(n2)}) / (${d1}×${d2}) = ${res.str}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Signos en Fracciones',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const n1 = -randInt(1, 5);
+        const d1 = randChoice([2, 3, 4, 6]);
+        const n2 = randInt(1, 4);
+        const d2 = randChoice([2, 3, 5]);
+        const res = simplifyFrac(n1 * d2, d1 * n2);
+        return {
+          id: qId,
+          prompt: `Calcula la división de números racionales (multiplica por el inverso multiplicativo):`,
+          context: `(${n1}/${d1}) ÷ (${n2}/${d2}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            res.str,
+            [
+              res.d === 1 ? `${Math.abs(res.n)}` : `${Math.abs(res.n)}/${res.d}`,
+              simplifyFrac(n1 * n2, d1 * d2).str,
+              `${res.n}/${res.d + 2}`,
+            ],
+            ['-1/2', '3/4', '-2/3', '5/6']
+          ),
+          correctAnswer: res.str,
+          explanation: `(${n1}/${d1}) × (${d2}/${n2}) = ${res.str}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: División de Fracciones en Q',
+        };
+      } else if (sub === 1) {
+        const q = -randInt(3, 12);
+        const d = randChoice([0.2, 0.4, 0.5, -0.5]);
+        const dividend = Math.round(q * d * 100) / 100;
+        return {
+          id: qId,
+          prompt: `Calcula el cociente entre decimales aplicando la regla de signos:`,
+          context: `(${formatDec(dividend)}) ÷ (${formatDec(d)}) = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: q.toString(),
+          explanation: `Aplicando la regla de signos de la división y dividiendo decimales: ${q}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: División Decimal en Q',
+        };
+      } else {
+        const a = -(randInt(12, 35) / 10);
+        const b = -(randInt(12, 25) / 10);
+        const prod = Math.round(a * b * 100) / 100;
+        return {
+          id: qId,
+          prompt: `Multiplica ambos números decimales negativos:`,
+          context: `(${formatDec(a)}) × (${formatDec(b)}) = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(prod),
+          explanation: `Negativo por negativo da positivo: ${formatDec(Math.abs(a))} × ${formatDec(Math.abs(b))} = ${formatDec(prod)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Producto de Decimales Negativos',
+        };
+      }
+    } else {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const baja = -(randInt(12, 35) / 10);
+        const horas = randInt(3, 6);
+        const total = Math.round(baja * horas * 10) / 10;
+        return {
+          id: qId,
+          prompt: `En una cámara de congelado, la temperatura desciende ${formatDec(Math.abs(baja))}°C cada hora (${formatDec(baja)}°C/h). ¿Cuál es la variación total en °C después de ${horas} horas?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(total),
+          explanation: `(${formatDec(baja)}) × ${horas} = ${formatDec(total)}°C.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas con Racionales',
+        };
+      } else if (sub === 1) {
+        const rate = -(randInt(2, 6) + 0.5);
+        const mins = randInt(4, 9);
+        const depth = Math.round(rate * mins * 10) / 10;
+        return {
+          id: qId,
+          prompt: `Un robot submarino se encuentra a ${formatDec(depth)} m de profundidad tras descender de manera uniforme durante ${mins} minutos. ¿Cuál fue su cambio de posición por cada minuto (en m/min)?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: formatDec(rate),
+          explanation: `(${formatDec(depth)}) ÷ ${mins} = ${formatDec(rate)} m/min.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: División Racional en Contexto',
+        };
+      } else {
+        const n1 = -randInt(1, 3);
+        const d1 = randChoice([2, 4, 5]);
+        const steps = randChoice([3, 5, 6]);
+        const res = simplifyFrac(n1 * steps, d1);
+        return {
+          id: qId,
+          prompt: `Un estanque varía su nivel en ${n1}/${d1} metros cada día. ¿Cuál es la variación acumulada al cabo de ${steps} días?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(res.str, [
+            `${Math.abs(res.n)}/${res.d}`,
+            `${n1 + steps}/${d1}`,
+            `${res.n - 1}/${res.d + 1}`,
+          ], ['-1/2', '-3/4', '-5/2']),
+          correctAnswer: res.str,
+          explanation: `(${n1}/${d1}) × ${steps} = ${res.str} m.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Multiplicación Fraccionaria en Q',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 8° BÁSICO OA 03: Potencias y propiedades (SIN raíces)
+  // =========================================================
+  '8_basico::OA 03': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    if (level === 'facil') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const b = randInt(2, 5);
+        const e1 = randInt(1, 3);
+        const e2 = randInt(1, 2);
+        const ans = Math.pow(b, e1 + e2);
+        return {
+          id: qId,
+          prompt: `Aplica la propiedad de multiplicación de potencias de igual base y calcula:`,
+          context: `${b}^${e1} × ${b}^${e2} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `Se conserva la base ${b} y se suman exponentes: ${b}^${e1 + e2} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Producto Igual Base',
+        };
+      } else if (sub === 1) {
+        const b = randInt(2, 6);
+        const e2 = randInt(1, 2);
+        const diff = randInt(1, 3);
+        const e1 = e2 + diff;
+        const ans = Math.pow(b, diff);
+        return {
+          id: qId,
+          prompt: `Aplica la propiedad de división de potencias de igual base y calcula:`,
+          context: `${b}^${e1} ÷ ${b}^${e2} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `Se conserva la base y se restan exponentes: ${b}^(${e1}-${e2}) = ${b}^${diff} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Cociente Igual Base',
+        };
+      } else {
+        const negB = -randInt(2, 5);
+        const exp = randChoice([2, 3]);
+        const ans = Math.pow(negB, exp);
+        return {
+          id: qId,
+          prompt: `Calcula el valor de la potencia de base negativa:`,
+          context: `(${negB})^${exp} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: exp === 2
+            ? `(${negB}) × (${negB}) = ${ans} (exponente par da positivo).`
+            : `(${negB}) × (${negB}) × (${negB}) = ${ans} (exponente impar conserva negativo).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Base Entera Negativa',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const b = randInt(2, 4);
+        const e1 = randInt(2, 3);
+        const e2 = randInt(2, 3);
+        const correct = `${b}^${e1 * e2}`;
+        return {
+          id: qId,
+          prompt: `Aplica la propiedad de POTENCIA DE UNA POTENCIA:`,
+          context: `(${b}^${e1})^${e2} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b}^${e1 + e2}`, `${b * e2}^${e1}`, `${b}^${Math.abs(e1 - e2) + 1}`], [`${b}^${e1 * e2 + 2}`, `${b + 1}^${e1 + e2}`, `${b}^${e1 * e2 + 3}`]),
+          correctAnswer: correct,
+          explanation: `Se conserva la base y se multiplican los exponentes: ${b}^(${e1} × ${e2}) = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Potencia de Potencia',
+        };
+      } else if (sub === 1) {
+        const a = randInt(2, 5);
+        const b = randInt(2, 4);
+        const e = randInt(2, 3);
+        const ans = Math.pow(a * b, e);
+        return {
+          id: qId,
+          prompt: `Aplica la propiedad de multiplicación de potencias de igual exponente y calcula:`,
+          context: `${a}^${e} × ${b}^${e} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `(${a} × ${b})^${e} = ${a * b}^${e} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Igual Exponente',
+        };
+      } else {
+        const base = randInt(4, 9);
+        const e = randInt(2, 4);
+        const e2 = randInt(1, e - 1);
+        const eDiv = 1;
+        const ans = Math.pow(base, e + e2 - eDiv);
+        return {
+          id: qId,
+          prompt: `Reduce aplicando propiedades y calcula el valor final:`,
+          context: `(${base}^${e} × ${base}^${e2}) ÷ ${base}^${eDiv} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `${base}^(${e} + ${e2} - ${eDiv}) = ${base}^${e + e2 - eDiv} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Propiedades Combinadas',
+        };
+      }
+    } else {
+      const sub = absV % 5;
+      if (sub === 0) {
+        const base = randChoice([2, 3]);
+        const initPow = randInt(1, 2);
+        const hours = randInt(2, 5);
+        const ans = Math.pow(base, initPow + hours);
+        return {
+          id: qId,
+          prompt: `Una población de bacterias comienza con ${base}^${initPow} ejemplares y se ${base === 2 ? 'duplica (× 2)' : 'triplica (× 3)'} cada hora. ¿Cuántas bacterias habrá tras ${hours} horas (${base}^${initPow} × ${base}^${hours})?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `${base}^${initPow} × ${base}^${hours} = ${base}^${initPow + hours} = ${ans} bacterias.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Crecimiento Exponencial',
+        };
+      } else if (sub === 1) {
+        const folds = randInt(4, 9);
+        const ans = Math.pow(2, folds);
+        return {
+          id: qId,
+          prompt: `Si doblas una hoja de papel por la mitad ${folds} veces seguidas (duplicando el número de capas en cada doblez), ¿cuántas capas de grosor tendrá al final (2^${folds})?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `Cada doblez multiplica por 2: 2^${folds} = ${ans} capas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Potencias de 2 en Contexto',
+        };
+      } else if (sub === 2) {
+        const b = randInt(2, 5);
+        const e1 = randInt(2, 3);
+        const e2 = randInt(2, 3);
+        const eDiv = e1 * e2 - randInt(1, 3);
+        const ans = Math.pow(b, e1 * e2 - eDiv);
+        return {
+          id: qId,
+          prompt: `Simplifica aplicando propiedades de potencias y calcula el resultado numérico:`,
+          context: `(${b}^${e1})^${e2} ÷ ${b}^${eDiv} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `(${b}^${e1})^${e2} = ${b}^${e1 * e2}. Luego ${b}^${e1 * e2} ÷ ${b}^${eDiv} = ${b}^${e1 * e2 - eDiv} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Propiedades Combinadas',
+        };
+      } else if (sub === 3) {
+        const a = randInt(6, 15);
+        const b = randChoice([2, 3, 5]);
+        const mult = a * b;
+        const e = randChoice([2, 3]);
+        const ans = Math.pow(a, e);
+        return {
+          id: qId,
+          prompt: `Aplica la propiedad de división de potencias de igual exponente para calcular sin multiplicar números grandes:`,
+          context: `${mult}^${e} ÷ ${b}^${e} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `(${mult} ÷ ${b})^${e} = ${a}^${e} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Cociente de Igual Exponente',
+        };
+      } else {
+        const b = randInt(2, 9);
+        const exp = randInt(3, 6);
+        const ans = 1 + Math.pow(b, 0) + (exp > 4 ? 1 : 0);
+        return {
+          id: qId,
+          prompt: `Calcula el valor numérico aplicando la propiedad del exponente cero (a⁰ = 1 para a ≠ 0):`,
+          context: `${b}^0 + (${b + exp})^0${exp > 4 ? ' + 1^' + exp : ''} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `Toda potencia de base distinta de cero elevada a 0 vale 1 (y 1^${exp} = 1). La suma da ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Propiedad del Exponente Cero',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 8° BÁSICO OA 04: Raíces cuadradas de números naturales (SIN potencias sueltas)
+  // =========================================================
+  '8_basico::OA 04': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const sub = absV % 3;
+    if (level === 'facil') {
+      const r = randInt(2, 15);
+      const sq = r * r;
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `Calcula la raíz cuadrada exacta:`,
+          context: `√${sq} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: r.toString(),
+          explanation: `√${sq} = ${r} porque ${r} × ${r} = ${sq}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Raíces Cuadradas Exactas',
+        };
+      } else if (sub === 1) {
+        const r2 = randInt(2, 12);
+        return {
+          id: qId,
+          prompt: `Calcula la suma de estas dos raíces cuadradas exactas:`,
+          context: `√${sq} + √${r2 * r2} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: (r + r2).toString(),
+          explanation: `√${sq} = ${r} y √${r2 * r2} = ${r2}. Sumamos: ${r} + ${r2} = ${r + r2}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Suma de Raíces',
+        };
+      } else {
+        return {
+          id: qId,
+          prompt: `Si √n = ${r}, ¿cuál es el número natural "n" bajo la raíz?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(sq),
+          explanation: `Como √${sq} = ${r}, el radicando es ${r} × ${r} = ${sq}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Radicando Exacto',
+        };
+      }
+    } else if (level === 'medio') {
+      if (sub === 0) {
+        const lo = randInt(3, 12);
+        const hi = lo + 1;
+        const n = randInt(lo * lo + 1, hi * hi - 1);
+        const correct = `Entre ${lo} y ${hi}`;
+        return {
+          id: qId,
+          prompt: `Estima el valor de la raíz cuadrada inexacta √${n}. ¿Entre qué dos números naturales consecutivos se ubica en la recta numérica?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `Entre ${Math.max(1, lo - 1)} y ${lo}`,
+            `Entre ${hi} y ${hi + 1}`,
+            `Entre ${lo + 2} y ${hi + 2}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Como ${lo}² = ${lo * lo} < ${n} < ${hi * hi} = ${hi}², entonces √${n} está entre ${lo} y ${hi}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Estimación de Raíces',
+        };
+      } else if (sub === 1) {
+        const lo = randInt(3, 11);
+        const hi = lo + 1;
+        const closerLow = absV % 4 < 2;
+        const n = closerLow ? lo * lo + 2 : hi * hi - 2;
+        const ans = closerLow ? lo : hi;
+        return {
+          id: qId,
+          prompt: `¿A qué número natural entero es MÁS CERCANO el valor de √${n}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: `${n} está mucho más cerca de ${ans}² = ${ans * ans} que del otro cuadrado perfecto vecino.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Aproximación de Raíces',
+        };
+      } else {
+        const a = randInt(5, 11);
+        const inside = a * a + randInt(3, a);
+        const bigSqrt = `√${inside}`;
+        return {
+          id: qId,
+          prompt: `Sin usar calculadora, compara √${inside} con el entero ${a}. ¿Cuál de los dos es MAYOR?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(bigSqrt, [String(a), 'Son exactamente iguales', 'No se pueden comparar']),
+          correctAnswer: bigSqrt,
+          explanation: `Como ${a} = √${a * a} y ${inside} > ${a * a}, entonces √${inside} > ${a}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparación de Raíces',
+        };
+      }
+    } else {
+      const lado = randInt(5, 16);
+      const area = lado * lado;
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `Una plaza de forma cuadrada tiene un área total de ${area} m². ¿Cuántos metros mide su PERÍMETRO completo?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(lado * 4),
+          explanation: `Lado = √${area} = ${lado} m. Perímetro = 4 × ${lado} = ${lado * 4} m.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Raíces y Perímetro',
+        };
+      } else if (sub === 1) {
+        return {
+          id: qId,
+          prompt: `Una baldosa cuadrada cubre una superficie exacta de ${area} cm². ¿Cuántos centímetros mide cada uno de sus lados?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(lado),
+          explanation: `Lado = √${area} = ${lado} cm.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Raíces en Geometría',
+        };
+      } else {
+        const l2 = randInt(3, lado - 2);
+        return {
+          id: qId,
+          prompt: `Se juntan dos patios cuadrados de áreas ${area} m² y ${l2 * l2} m² uno al lado del otro. ¿Cuántos metros suman sus dos lados en línea recta (√${area} + √${l2 * l2})?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(lado + l2),
+          explanation: `√${area} + √${l2 * l2} = ${lado} + ${l2} = ${lado + l2} m.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Combinación de Cuadrados',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 8° BÁSICO OA 06: Operaciones algebraicas, productos notables y factorización
+  // =========================================================
+  '8_basico::OA 06': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    if (level === 'facil') {
+      const a = randInt(2, 8);
+      const b = randInt(2, 9);
+      const c = randInt(1, 8);
+      const sub = absV % 4;
+      if (sub === 0) {
+        const correct = `${a * b}x + ${a * c}`;
+        return {
+          id: qId,
+          prompt: `Aplica la propiedad distributiva para desarrollar la expresión:`,
+          context: `${a}(${b}x + ${c}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            correct,
+            [`${a * b}x + ${c}`, `${a + b}x + ${a + c}`, `${a * b}x + ${a + c}`],
+            [`${a * b}x + ${a * c + 2}`, `${a * b + 1}x + ${a * c}`, `${a * b + 2}x + ${c}`]
+          ),
+          correctAnswer: correct,
+          explanation: `${a}·${b}x + ${a}·${c} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Propiedad Distributiva',
+        };
+      } else if (sub === 1) {
+        const yTerm = c === 1 ? 'y' : `${c}y`;
+        const acyTerm = a * c === 1 ? 'xy' : `${a * c}xy`;
+        const correct = `${a}x(${b} + ${yTerm})`;
+        return {
+          id: qId,
+          prompt: `Factoriza por factor común máximo la expresión algebraica:`,
+          context: `${a * b}x + ${acyTerm} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${a}(${b}x + ${yTerm})`, `${a}x(${b}y + ${c})`, `${a * b}x(1 + ${yTerm})`]),
+          correctAnswer: correct,
+          explanation: `El factor común es ${a}x. Al dividir cada término queda ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Factorización por Factor Común',
+        };
+      } else if (sub === 2) {
+        const correct = `${a * b}x² − ${a * c}x`;
+        return {
+          id: qId,
+          prompt: `Multiplica el monomio por el binomio:`,
+          context: `${a}x(${b}x − ${c}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${a * b}x − ${a * c}x`,
+            `${a * b}x² − ${c}`,
+            `${a + b}x² − ${a * c}x`,
+          ]),
+          correctAnswer: correct,
+          explanation: `${a}x · ${b}x = ${a * b}x² y ${a}x · (−${c}) = −${a * c}x.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Producto Monomio por Binomio',
+        };
+      } else {
+        const c1 = randInt(2, 7);
+        const c2 = randInt(3, 8);
+        const n1 = randInt(1, 6);
+        const n2 = randInt(2, 7);
+        const correct = `${c1 + c2}x + ${n1 + n2}`;
+        return {
+          id: qId,
+          prompt: `Reduce términos semejantes sumando los dos binomios:`,
+          context: `(${c1}x + ${n1}) + (${c2}x + ${n2}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${c1 + c2}x² + ${n1 + n2}`,
+            `${c1 * c2}x + ${n1 + n2}`,
+            `${c1 + c2}x + ${n1 * n2}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Sumamos los términos en x (${c1}x + ${c2}x = ${c1 + c2}x) y los constantes (${n1} + ${n2} = ${n1 + n2}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición de Expresiones Algebraicas',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 4;
+      const a = randInt(2, 10);
+      if (sub === 0) {
+        const isMinus = absV % 8 >= 4;
+        const sign = isMinus ? '-' : '+';
+        const correct = `x² ${sign} ${2 * a}x + ${a * a}`;
+        return {
+          id: qId,
+          prompt: `Desarrolla el cuadrado de binomio:`,
+          context: `(x ${sign} ${a})² = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            correct,
+            [
+              `x² ${sign} ${a * a}`,
+              `x² ${sign} ${a}x + ${a * a}`,
+              `x² ${sign} ${2 * a}x + ${2 * a}`,
+            ],
+            [`x² ${sign} ${2 * a + 2}x + ${a * a}`, `x² ${sign} ${a + 1}x + ${a * a + 1}`]
+          ),
+          correctAnswer: correct,
+          explanation: `(x ${sign} ${a})² = x² ${sign} 2·x·${a} + ${a}² = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Cuadrado de Binomio',
+        };
+      } else if (sub === 1) {
+        const correct = `x² - ${a * a}`;
+        return {
+          id: qId,
+          prompt: `Desarrolla el producto notable (suma por su diferencia):`,
+          context: `(x + ${a})(x - ${a}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`x² + ${a * a}`, `x² - ${2 * a}x - ${a * a}`, `x² - ${2 * a}`], [`x² - ${a * a + 5}`, `x² + ${a}x - ${a * a}`]),
+          correctAnswer: correct,
+          explanation: `(x + ${a})(x - ${a}) = x² - ${a}² = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Suma por Diferencia',
+        };
+      } else if (sub === 2) {
+        const b = a === 2 ? randInt(3, 9) : randInt(2, 9);
+        const correct = `x² + ${a + b}x + ${a * b}`;
+        return {
+          id: qId,
+          prompt: `Multiplica los dos binomios con término común:`,
+          context: `(x + ${a})(x + ${b}) = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            correct,
+            [
+              `x² + ${a * b}x + ${a + b}`,
+              `x² + ${a + b}x + ${a + b}`,
+              `x² + ${a * b}`,
+            ],
+            ['x² + 5x + 6', 'x² + 6x + 8', 'x² + 7x + 12']
+          ),
+          correctAnswer: correct,
+          explanation: `x² + (${a}+${b})x + (${a}·${b}) = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Multiplicación de Binomios',
+        };
+      } else {
+        const k = randInt(2, 11);
+        const correct = `(x + ${k})(x - ${k})`;
+        return {
+          id: qId,
+          prompt: `Factoriza la diferencia de cuadrados:`,
+          context: `x² - ${k * k} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`(x - ${k})²`, `(x + ${k})²`, `(x + ${k * k})(x - 1)`]),
+          correctAnswer: correct,
+          explanation: `x² - ${k}² = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Factorizar Diferencia de Cuadrados',
+        };
+      }
+    } else {
+      const sub = absV % 4;
+      const a = randInt(2, 9);
+      const b = randInt(2, 8);
+      if (sub === 0) {
+        const sum = a + b;
+        const prod = a * b;
+        const correct = `(x + ${a})(x + ${b})`;
+        return {
+          id: qId,
+          prompt: `El área total de un rectángulo viene dada por la expresión x² + ${sum}x + ${prod}. ¿Qué factorización representa la medida de su largo por su ancho?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`(x + ${prod})(x + 1)`, `(x - ${a})(x - ${b})`, `(x + ${a})(x - ${b})`]),
+          correctAnswer: correct,
+          explanation: `Buscamos dos números que sumen ${sum} y multipliquen ${prod}: ${a} y ${b} → ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Factorización y Áreas',
+        };
+      } else if (sub === 1) {
+        const coef = randInt(2, 5);
+        const correct = `${coef * coef}x² - ${a * a}`;
+        return {
+          id: qId,
+          prompt: `Calcula la superficie de un rectángulo cuyos lados miden (${coef}x + ${a}) cm y (${coef}x - ${a}) cm:`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${coef * coef}x² + ${a * a}`,
+            `${coef}x² - ${a * a}`,
+            `${coef * coef}x² - ${2 * coef * a}x - ${a * a}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Aplicando suma por su diferencia: (${coef}x)² - ${a}² = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Producto Notable en Geometría',
+        };
+      } else if (sub === 2) {
+        const missing = 2 * a;
+        return {
+          id: qId,
+          prompt: `Al desarrollar el cuadrado de binomio (x + ${a})² se obtiene x² + [?]x + ${a * a}. ¿Qué número va en [?]?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(missing),
+          explanation: `El término central es el doble del producto: 2 × 1 × ${a} = ${missing}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Coeficiente en Producto Notable',
+        };
+      } else {
+        const c = randInt(3, 9);
+        const sideSum = a + b;
+        const correct = `(x + ${c})²`;
+        return {
+          id: qId,
+          prompt: `Un terreno cuadrado tiene un área de x² + ${2 * c}x + ${c * c} m². ¿Qué expresión factorizada representa el producto de sus dos lados iguales?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `(x + ${c})(x - ${c})`,
+            `(x + ${c * c})(x + 1)`,
+            `(x + ${sideSum})²`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Como x² + ${2 * c}x + ${c * c} es un trinomio cuadrado perfecto (2·${c}=${2 * c} y ${c}²=${c * c}), equivale a ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Trinomio Cuadrado Perfecto',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 8° BÁSICO OA 07: Función lineal f(x) = mx (sin +n)
+  // =========================================================
+  '8_basico::OA 07': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const sub = absV % 3;
+    const m = randInt(2, 16);
+    const xVal = randInt(2, 14);
+    if (level === 'facil') {
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `Dada la función lineal f(x) = ${m}x, calcula el valor de f(${xVal}):`,
+          context: `f(${xVal}) = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: (m * xVal).toString(),
+          explanation: `f(${xVal}) = ${m} × ${xVal} = ${m * xVal}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Evaluación Función Lineal',
+        };
+      } else if (sub === 1) {
+        const correct = '(0, 0)';
+        return {
+          id: qId,
+          prompt: `Toda función lineal de la forma f(x) = mx (como f(x) = ${m}x) pasa obligatoriamente por el punto:`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`(0, ${m})`, `(1, 0)`, `(${m}, 0)`]),
+          correctAnswer: correct,
+          explanation: `Si x = 0, entonces f(0) = ${m}·0 = 0, por lo que pasa por el origen (0, 0).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Propiedad del Origen',
+        };
+      } else {
+        const ans = `f(x) = ${m}x`;
+        return {
+          id: qId,
+          prompt: `¿Cuál de las siguientes expresiones representa una FUNCIÓN LINEAL proporcional de pendiente ${m} (sin término libre)?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [`f(x) = ${m}x + 4`, `f(x) = x + ${m}`, `f(x) = ${m}`]),
+          correctAnswer: ans,
+          explanation: `Una función lineal tiene la forma f(x) = mx (en este caso m = ${m}, n = 0).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Reconocer Función Lineal',
+        };
+      }
+    } else if (level === 'medio') {
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `La tabla corresponde a f(x) = mx, pasando por (1, ${m}), (2, ${2 * m}) y (3, ${3 * m}). ¿Cuál es el valor de la pendiente m?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Función Lineal f(x) = mx',
+            headers: ['x', '0', '1', '2', '3'],
+            rows: [['f(x)', '0', String(m), String(2 * m), String(3 * m)]],
+          },
+          questionType: 'numeric',
+          correctAnswer: m.toString(),
+          explanation: `Dividiendo f(x) / x para cualquier x ≠ 0: ${2 * m} ÷ 2 = ${m}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Pendiente en Tabla',
+        };
+      } else if (sub === 1) {
+        const yOut = m * xVal;
+        return {
+          id: qId,
+          prompt: `Si en la función lineal f(x) = ${m}x se obtiene f(x) = ${yOut}, ¿cuál fue el valor de entrada (preimagen) x?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: xVal.toString(),
+          explanation: `${m}x = ${yOut} ➔ x = ${yOut} ÷ ${m} = ${xVal}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Preimagen Función Lineal',
+        };
+      } else {
+        const pt = `(${xVal}, ${m * xVal})`;
+        return {
+          id: qId,
+          prompt: `¿Cuál de los siguientes pares ordenados (x, f(x)) pertenece al gráfico de la función lineal f(x) = ${m}x?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(pt, [`(${xVal}, ${m + xVal})`, `(${m * xVal}, ${xVal})`, `(${xVal}, ${m * xVal + 3})`]),
+          correctAnswer: pt,
+          explanation: `Para x = ${xVal}, f(${xVal}) = ${m} × ${xVal} = ${m * xVal}, por lo que pasa por ${pt}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Puntos del Gráfico',
+        };
+      }
+    } else {
+      const precio = randChoice([350, 450, 600, 750, 900]);
+      const cant = randInt(4, 12);
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `En un quiosco cada jugo cuesta ${formatCLP(precio)} sin cargo fijo, modelado por f(x) = ${precio}x. ¿Cuánto pagará un grupo por ${cant} jugos?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: (precio * cant).toString(),
+          explanation: `f(${cant}) = ${precio} × ${cant} = ${formatCLP(precio * cant)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Modelamiento Lineal',
+        };
+      } else if (sub === 1) {
+        const vel = randChoice([60, 75, 80, 90]);
+        const dist = vel * cant;
+        return {
+          id: qId,
+          prompt: `Un tren viaja a rapidez constante siguiendo f(t) = ${vel}t (km en t horas). ¿Cuántas horas "t" tarda en recorrer ${dist} km?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(cant),
+          explanation: `${vel}t = ${dist} ➔ t = ${dist} ÷ ${vel} = ${cant} horas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Tiempo en Función Lineal',
+        };
+      } else {
+        const rate = randInt(12, 35);
+        const correct = `f(t) = ${rate}t`;
+        return {
+          id: qId,
+          prompt: `Una impresora rápida imprime exactamente ${rate} páginas por minuto, partiendo desde 0 páginas. ¿Qué función lineal modela las páginas impresas en "t" minutos?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`f(t) = t + ${rate}`, `f(t) = ${rate}t + ${rate}`, `f(t) = ${rate}`]),
+          correctAnswer: correct,
+          explanation: `Como es proporcional sin valor inicial distinto de 0, el modelo es ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Construir Modelo Lineal',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 8° BÁSICO OA 10: Función afín f(x) = mx + n (n ≠ 0)
+  // =========================================================
+  '8_basico::OA 10': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const sub = absV % 3;
+    const m = randInt(2, 8);
+    const n = randInt(2, 15);
+    const xVal = randInt(2, 9);
+    if (level === 'facil') {
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `En la función afín f(x) = ${m}x + ${n}, ¿cuál es el valor de la PENDIENTE (m)?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: m.toString(),
+          explanation: `En f(x) = mx + n, la pendiente m es el número que multiplica a x: ${m}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Pendiente de Función Afín',
+        };
+      } else if (sub === 1) {
+        return {
+          id: qId,
+          prompt: `¿Cuál es el coeficiente de posición o intercepto "n" en la función afín f(x) = ${m}x + ${n}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: n.toString(),
+          explanation: `El término independiente n = ${n} indica dónde corta al eje Y: (0, ${n}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Intercepto en Y',
+        };
+      } else {
+        const ans = m * xVal + n;
+        return {
+          id: qId,
+          prompt: `Evalúa la función afín f(x) = ${m}x + ${n} para x = ${xVal}:`,
+          context: `f(${xVal}) = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `f(${xVal}) = (${m} × ${xVal}) + ${n} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Evaluar Función Afín',
+        };
+      }
+    } else if (level === 'medio') {
+      if (sub === 0) {
+        const yOut = m * xVal + n;
+        return {
+          id: qId,
+          prompt: `Dada la función afín f(x) = ${m}x + ${n}, ¿qué valor debe ir en "?" en la tabla?`,
+          visualType: 'table_data',
+          visualData: {
+            title: `Función Afín f(x) = ${m}x + ${n}`,
+            headers: ['x', '0', '1', '2', String(xVal)],
+            rows: [['f(x)', String(n), String(m + n), String(2 * m + n), '?']],
+          },
+          questionType: 'numeric',
+          correctAnswer: yOut.toString(),
+          explanation: `f(${xVal}) = ${m}(${xVal}) + ${n} = ${yOut}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Evaluación Función Afín',
+        };
+      } else if (sub === 1) {
+        const yOut = m * xVal + n;
+        return {
+          id: qId,
+          prompt: `Para la función afín f(x) = ${m}x + ${n}, ¿qué valor de x produce f(x) = ${yOut}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: xVal.toString(),
+          explanation: `${m}x + ${n} = ${yOut} ➔ ${m}x = ${m * xVal} ➔ x = ${xVal}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Preimagen Función Afín',
+        };
+      } else {
+        const correct = `f(x) = ${m}x + ${n}`;
+        return {
+          id: qId,
+          prompt: `Observa los valores de la tabla. ¿Qué expresión algebraica corresponde a esta función afín?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Identificar Función Afín',
+            headers: ['x', '0', '1', '2', '3'],
+            rows: [['f(x)', String(n), String(m + n), String(2 * m + n), String(3 * m + n)]],
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`f(x) = ${n}x + ${m}`, `f(x) = ${m}x`, `f(x) = ${m + n}x`]),
+          correctAnswer: correct,
+          explanation: `En x = 0 vale ${n} (intercepto) y avanza de ${m} en ${m} por cada unidad de x (pendiente): ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Regla desde Tabla',
+        };
+      }
+    } else {
+      const fijo = randChoice([800, 1000, 1200, 1500]);
+      const varKm = randChoice([400, 500, 600]);
+      const km = randInt(4, 12);
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `Un servicio de reparto cobra una tarifa fija de ${formatCLP(fijo)} más ${formatCLP(varKm)} por kilómetro recorrido (f(x) = ${varKm}x + ${fijo}). ¿Cuánto cuesta un envío de ${km} km?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: (varKm * km + fijo).toString(),
+          explanation: `f(${km}) = ${varKm}×${km} + ${fijo} = ${formatCLP(varKm * km + fijo)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas Función Afín',
+        };
+      } else if (sub === 1) {
+        const total = varKm * km + fijo;
+        return {
+          id: qId,
+          prompt: `Con la tarifa f(x) = ${varKm}x + ${fijo} (donde x son los kilómetros), un cliente pagó ${formatCLP(total)}. ¿Cuántos kilómetros recorrió el envío?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(km),
+          explanation: `(${total} − ${fijo}) ÷ ${varKm} = ${total - fijo} ÷ ${varKm} = ${km} km.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Despejar en Función Afín',
+        };
+      } else {
+        const ini = randChoice([120, 200, 350]);
+        const rate = randInt(5, 15);
+        const correct = `f(t) = ${ini} - ${rate}t`;
+        return {
+          id: qId,
+          prompt: `Un estanque comienza con ${ini} litros de agua y pierde ${rate} litros cada minuto "t". ¿Qué función afín representa los litros restantes tras t minutos?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`f(t) = ${ini} + ${rate}t`, `f(t) = ${rate}t - ${ini}`, `f(t) = ${rate}t`]),
+          correctAnswer: correct,
+          explanation: `Parte en ${ini} (término fijo) y disminuye en ${rate} por cada minuto t: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Modelar Decrecimiento Afín',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 8° BÁSICO OA 08 & OA 09: Ecuaciones e Inecuaciones en Z/Q
+  // =========================================================
+  '8_basico::OA 08': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const sub = absV % 3;
+    const x = randInt(2, 12);
+    if (level === 'facil') {
+      const a = randInt(2, 5);
+      const b = randInt(3, 12);
+      if (sub === 0) {
+        const c = a * x + b;
+        return {
+          id: qId,
+          prompt: `Resuelve la ecuación lineal de primer grado:`,
+          context: `${a}x + ${b} = ${c}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: x.toString(),
+          explanation: `${a}x = ${c} - ${b} = ${a * x} ➔ x = ${x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Ecuaciones Lineales',
+        };
+      } else if (sub === 1) {
+        const c = a * x - b;
+        return {
+          id: qId,
+          prompt: `Despeja la incógnita x en la ecuación con sustracción:`,
+          context: `${a}x - ${b} = ${c}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: x.toString(),
+          explanation: `${a}x = ${c} + ${b} = ${a * x} ➔ x = ${x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Ecuación ax - b = c',
+        };
+      } else {
+        const c = a * x + b;
+        return {
+          id: qId,
+          prompt: `¿Cuál de los siguientes valores de x satisface la ecuación ${a}x + ${b} = ${c}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(x), [String(x + 2), String(Math.max(1, x - 1)), String(x + 4)]),
+          correctAnswer: String(x),
+          explanation: `Al sustituir x = ${x}: ${a}(${x}) + ${b} = ${c}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Comprobar Solución',
+        };
+      }
+    } else if (level === 'medio') {
+      if (sub === 0) {
+        const c = randInt(2, 5);
+        const a = c + randInt(1, 4);
+        const b = randInt(2, 10);
+        const d = (a - c) * x + b;
+        return {
+          id: qId,
+          prompt: `Resuelve la ecuación con incógnita en ambos lados (ax + b = cx + d):`,
+          context: `${a}x + ${b} = ${c}x + ${d}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: x.toString(),
+          explanation: `${a}x - ${c}x = ${d} - ${b} ➔ ${a - c}x = ${d - b} ➔ x = ${x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Ecuaciones ax + b = cx + d',
+        };
+      } else if (sub === 1) {
+        const a = randInt(2, 5);
+        const b = randInt(2, 7);
+        const rhs = a * (x + b);
+        return {
+          id: qId,
+          prompt: `Resuelve la ecuación aplicando propiedad distributiva:`,
+          context: `${a}(x + ${b}) = ${rhs}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: x.toString(),
+          explanation: `Dividiendo por ${a}: x + ${b} = ${x + b} ➔ x = ${x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Ecuaciones con Paréntesis',
+        };
+      } else {
+        const den = randChoice([2, 3, 4, 5]);
+        const mult = randInt(2, 7);
+        const xSol = den * mult;
+        const b = randInt(3, 10);
+        const rhs = mult + b;
+        return {
+          id: qId,
+          prompt: `Encuentra el valor de x en la ecuación con coeficiente fraccionario:`,
+          context: `x/${den} + ${b} = ${rhs}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(xSol),
+          explanation: `x/${den} = ${rhs} − ${b} = ${mult} ➔ x = ${mult} × ${den} = ${xSol}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Ecuaciones en Q',
+        };
+      }
+    } else {
+      const name = randChoice(CHILEAN_NAMES);
+      if (sub === 0) {
+        const den = randChoice([2, 3, 4, 5]);
+        const xMult = randInt(2, 6) * den;
+        const extra = randInt(3, 12);
+        const total = xMult / den + extra;
+        return {
+          id: qId,
+          prompt: `La ${den === 2 ? 'mitad' : den === 3 ? 'tercera parte' : den === 4 ? 'cuarta parte' : 'quinta parte'} de un número racional "x" aumentada en ${extra} equivale a ${total} (x/${den} + ${extra} = ${total}). ¿Cuál es el valor de x?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: xMult.toString(),
+          explanation: `x/${den} = ${total} - ${extra} = ${xMult / den} ➔ x = ${xMult / den} × ${den} = ${xMult}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Ecuaciones Fraccionarias',
+        };
+      } else if (sub === 1) {
+        const ancho = randInt(4, 10);
+        const extraLargo = randInt(2, 6);
+        const perim = 2 * (ancho + (ancho + extraLargo));
+        return {
+          id: qId,
+          prompt: `El largo de un rectángulo mide ${extraLargo} cm más que su ancho x. Si el perímetro total es ${perim} cm (2x + 2(x + ${extraLargo}) = ${perim}), ¿cuántos centímetros mide el ancho x?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ancho.toString(),
+          explanation: `4x + ${2 * extraLargo} = ${perim} ➔ 4x = ${perim - 2 * extraLargo} ➔ x = ${ancho} cm.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Ecuación Geométrica',
+        };
+      } else {
+        const coefA = randInt(3, 6);
+        const coefB = randInt(1, coefA - 1);
+        const diffX = randInt(3, 9);
+        const constR = (coefA - coefB) * diffX - 4;
+        return {
+          id: qId,
+          prompt: `${name} plantea el acertijo: "${coefA} veces mi número x, menos 4, da lo mismo que ${coefB} veces mi número más ${constR}". ¿Cuál es el número x?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: diffX.toString(),
+          explanation: `${coefA}x − 4 = ${coefB}x + ${constR} ➔ (${coefA} − ${coefB})x = ${constR + 4} ➔ x = ${diffX}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Modelado Ecuación Lineal',
+        };
+      }
+    }
+  },
+
+  '8_basico::OA 09': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const sub = absV % 3;
+    const a = randInt(2, 5);
+    const threshold = randInt(3, 11);
+    const b = randInt(2, 9);
+    const isLt = absV % 2 === 0;
+    const op = isLt ? '<' : '>';
+    const otherOp = isLt ? '>' : '<';
+    if (level === 'facil') {
+      if (sub === 0) {
+        const rhs = a * threshold + b;
+        const correct = `x ${op} ${threshold}`;
+        return {
+          id: qId,
+          prompt: `Resuelve la inecuación lineal:`,
+          context: `${a}x + ${b} ${op} ${rhs}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`x ${otherOp} ${threshold}`, `x ${op} ${threshold + 2}`, `x = ${threshold}`]),
+          correctAnswer: correct,
+          explanation: `${a}x ${op} ${rhs - b} ➔ x ${op} ${threshold}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Inecuaciones Lineales',
+        };
+      } else if (sub === 1) {
+        const rhs = a * threshold - b;
+        const valid = isLt ? threshold - randInt(1, 2) : threshold + randInt(1, 3);
+        const bad1 = threshold;
+        const bad2 = isLt ? threshold + 2 : Math.max(0, threshold - 2);
+        const bad3 = isLt ? threshold + 4 : Math.max(-2, threshold - 4);
+        return {
+          id: qId,
+          prompt: `¿Cuál de estos valores de x pertenece al conjunto solución de ${a}x - ${b} ${op} ${rhs}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(valid), [String(bad1), String(bad2), String(bad3)]),
+          correctAnswer: String(valid),
+          explanation: `La solución es x ${op} ${threshold}; solo ${valid} la cumple.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Comprobar Inecuación',
+        };
+      } else {
+        const ans = isLt ? threshold - 1 : threshold + 1;
+        return {
+          id: qId,
+          prompt: `Si ${a}x ${op} ${a * threshold}, ¿cuál es el ${isLt ? 'MAYOR' : 'MENOR'} número entero que cumple la desigualdad?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `x ${op} ${threshold} tiene como entero ${isLt ? 'inmediatamente menor' : 'inmediatamente mayor'} al número ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Enteros en Inecuación',
+        };
+      }
+    } else if (level === 'medio') {
+      if (sub === 0) {
+        const negA = -a;
+        const rhs = negA * threshold;
+        const correct = `x ${otherOp} ${threshold}`;
+        return {
+          id: qId,
+          prompt: `Resuelve la inecuación (recuerda invertir el sentido de la desigualdad al dividir por un número negativo):`,
+          context: `${negA}x ${op} ${rhs}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`x ${op} ${threshold}`, `x ${otherOp} -${threshold}`, `x ${op} -${threshold}`]),
+          correctAnswer: correct,
+          explanation: `Al dividir ambos lados por ${negA} (negativo), el signo ${op} se invierte a ${otherOp}: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Signo Negativo en Inecuaciones',
+        };
+      } else if (sub === 1) {
+        const c = randInt(2, 4);
+        const bigA = c + randInt(2, 4);
+        const rhs = (bigA - c) * threshold + b;
+        const correct = `x ${op} ${threshold}`;
+        return {
+          id: qId,
+          prompt: `Despeja x reduciendo la inecuación con incógnita a ambos lados (${bigA}x + ${b} ${op} ${c}x + ${rhs}):`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`x ${otherOp} ${threshold}`, `x ${op} ${threshold + 2}`, `x = ${threshold}`]),
+          correctAnswer: correct,
+          explanation: `${bigA - c}x ${op} ${rhs - b} ➔ x ${op} ${threshold}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Incógnita en Ambos Lados',
+        };
+      } else {
+        const rhs = a * (threshold + 2);
+        const correct = `x ${op} ${threshold}`;
+        return {
+          id: qId,
+          prompt: `Resuelve la inecuación con paréntesis ${a}(x + 2) ${op} ${rhs}:`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`x ${op} ${threshold + 2}`, `x ${otherOp} ${threshold}`, `x ${op} ${threshold - 2}`]),
+          correctAnswer: correct,
+          explanation: `x + 2 ${op} ${threshold + 2} ➔ x ${op} ${threshold}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Inecuación con Paréntesis',
+        };
+      }
+    } else {
+      const name = randChoice(CHILEAN_NAMES);
+      if (sub === 0) {
+        const precio = randChoice([800, 1200, 1500]);
+        const base = randChoice([1000, 2000]);
+        const maxK = randInt(4, 9);
+        const tope = precio * maxK + base + 300;
+        return {
+          id: qId,
+          prompt: `${name} tiene menos de ${formatCLP(tope)} para comprar "x" entradas de ${formatCLP(precio)} cada una, más ${formatCLP(base)} de colación (${precio}x + ${base} < ${tope}). ¿Cuál es el MAYOR número entero de entradas que puede comprar?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: maxK.toString(),
+          explanation: `${precio}x < ${tope - base} ➔ la mayor cantidad entera de entradas es ${maxK}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas con Inecuaciones',
+        };
+      } else if (sub === 1) {
+        const minK = randInt(5, 12);
+        const fijo = randChoice([3000, 4000, 5000]);
+        const bono = randChoice([500, 1000]);
+        const meta = fijo + bono * (minK - 1) + 200;
+        return {
+          id: qId,
+          prompt: `Un repartidor recibe ${formatCLP(fijo)} base más ${formatCLP(bono)} por cada paquete entregado "x". Si quiere ganar MÁS de ${formatCLP(meta)} (${bono}x + ${fijo} > ${meta}), ¿cuántos paquetes como MÍNIMO debe entregar?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(minK),
+          explanation: `${bono}x > ${meta - fijo} ➔ necesita al menos ${minK} paquetes.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Mínimo en Inecuaciones',
+        };
+      } else {
+        const pesoCaja = randChoice([15, 20, 25]);
+        const cargaFija = randChoice([120, 150, 200]);
+        const maxPeso = randChoice([450, 500, 600]);
+        const correct = `${pesoCaja}x + ${cargaFija} < ${maxPeso}`;
+        return {
+          id: qId,
+          prompt: `Un ascensor admite estrictamente menos de ${maxPeso} kg. Si ya lleva ${cargaFija} kg y se cargarán "x" cajas de ${pesoCaja} kg cada una, ¿qué inecuación modela la situación?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${pesoCaja}x + ${cargaFija} > ${maxPeso}`,
+            `${cargaFija}x + ${pesoCaja} < ${maxPeso}`,
+            `${pesoCaja}x - ${cargaFija} < ${maxPeso}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Peso total = ${pesoCaja}x + ${cargaFija}, que debe ser menor que (<) ${maxPeso}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Modelar Inecuaciones',
+        };
+      }
+    }
+  },
+};
+
+// =========================================================================
+// Shared specialized builders used above
+// =========================================================================
+function makeMoneyQuestion(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number,
+  isFourthGrade: boolean
+): Question {
+  const absV = Math.abs(v);
+  const name = randChoice(CHILEAN_NAMES);
+  const items = [
+    { item: 'cuaderno', price: randChoice([850, 950, 1200, 1450]) },
+    { item: 'lápiz pasta', price: randChoice([350, 450, 500, 650]) },
+    { item: 'jugo natural', price: randChoice([600, 750, 800, 900]) },
+    { item: 'colación escolar', price: randChoice([1100, 1300, 1500, 1800]) },
+  ];
+  const it1 = items[absV % items.length];
+  const it2 = items[(absV + 1) % items.length];
+
+  if (level === 'facil') {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const qty = randInt(2, 5);
+      const total = it1.price * qty;
+      return {
+        id: qId,
+        prompt: `En el quiosco escolar, un(a) ${it1.item} cuesta ${formatCLP(it1.price)}. ¿Cuánto cuestan ${qty} unidades iguales?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: total.toString(),
+        explanation: `${qty} × ${formatCLP(it1.price)} = ${formatCLP(total)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Compras con Pesos ($)',
+      };
+    } else if (sub === 1) {
+      const total = it1.price + it2.price;
+      return {
+        id: qId,
+        prompt: `${name} compró un(a) ${it1.item} a ${formatCLP(it1.price)} y un(a) ${it2.item} a ${formatCLP(it2.price)}. ¿Cuánto pagó en total?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: total.toString(),
+        explanation: `${formatCLP(it1.price)} + ${formatCLP(it2.price)} = ${formatCLP(total)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Total de Compra ($)',
+      };
+    } else {
+      const n500 = randInt(1, 5);
+      const n100 = randInt(2, 9);
+      const totalMonedas = n500 * 500 + n100 * 100;
+      return {
+        id: qId,
+        prompt: `${name} juntó ${n500} moneda(s) de $500 y ${n100} monedas de $100 en su alcancía. ¿Cuánto dinero tiene en total?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: totalMonedas.toString(),
+        explanation: `(${n500} × $500) + (${n100} × $100) = ${formatCLP(n500 * 500)} + ${formatCLP(n100 * 100)} = ${formatCLP(totalMonedas)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Conteo de Monedas ($)',
+      };
+    }
+  } else if (level === 'medio') {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const paid = isFourthGrade ? 10000 : 5000;
+      const gasto = it1.price + it2.price;
+      const vuelto = paid - gasto;
+      return {
+        id: qId,
+        prompt: `${name} compró un(a) ${it1.item} de ${formatCLP(it1.price)} y un(a) ${it2.item} de ${formatCLP(it2.price)}. Si pagó con un billete de ${formatCLP(paid)}, ¿cuánto dinero recibió de vuelto?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: vuelto.toString(),
+        explanation: `Total compra: ${formatCLP(gasto)}. Vuelto: ${formatCLP(paid)} - ${formatCLP(gasto)} = ${formatCLP(vuelto)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Cálculo de Vuelto ($)',
+      };
+    } else if (sub === 1) {
+      const caro = it1.price >= it2.price ? it1 : it2;
+      const barato = it1.price >= it2.price ? it2 : it1;
+      const dif = caro.price - barato.price;
+      return {
+        id: qId,
+        prompt: `En la lista de útiles, un(a) ${caro.item} cuesta ${formatCLP(caro.price)} y un(a) ${barato.item} cuesta ${formatCLP(barato.price)}. ¿Cuál es la diferencia de precio entre ambos?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: dif.toString(),
+        explanation: `${formatCLP(caro.price)} − ${formatCLP(barato.price)} = ${formatCLP(dif)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Diferencia de Precios ($)',
+      };
+    } else {
+      const qty = randInt(2, 4);
+      const subtotal = qty * it1.price;
+      const falta = randChoice([400, 500, 600, 800]);
+      const tiene = subtotal - falta;
+      return {
+        id: qId,
+        prompt: `${name} quiere comprar ${qty} ${it1.item}s de ${formatCLP(it1.price)} cada uno, pero solo tiene ${formatCLP(tiene)}. ¿Cuánto dinero le falta para completar la compra?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: falta.toString(),
+        explanation: `La compra cuesta ${qty} × ${formatCLP(it1.price)} = ${formatCLP(subtotal)}. Faltan ${formatCLP(subtotal)} − ${formatCLP(tiene)} = ${formatCLP(falta)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Dinero Faltante ($)',
+      };
+    }
+  } else {
+    const sub = absV % 3;
+    const qty = randInt(2, 4);
+    const billetes = isFourthGrade ? randChoice([10000, 20000]) : 5000;
+    const total = qty * it1.price + it2.price;
+    const diff = billetes - total;
+    if (sub === 0) {
+      return {
+        id: qId,
+        prompt: `${name} fue a ${randChoice(CHILEAN_PLACES)} con ${formatCLP(billetes)}. Compró ${qty} ${it1.item}s a ${formatCLP(it1.price)} cada uno y un(a) ${it2.item} de ${formatCLP(it2.price)}. ¿Cuánto dinero le quedó al final?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: diff.toString(),
+        explanation: `Gasto: (${qty} × ${formatCLP(it1.price)}) + ${formatCLP(it2.price)} = ${formatCLP(total)}. Saldo: ${formatCLP(billetes)} - ${formatCLP(total)} = ${formatCLP(diff)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Presupuestos con Pesos ($)',
+      };
+    } else if (sub === 1) {
+      const amigos = randChoice([2, 3, 4]);
+      const porPersona = randChoice([450, 600, 750, 900]);
+      const cuentaTotal = amigos * porPersona;
+      return {
+        id: qId,
+        prompt: `${amigos} compañeros reunieron en partes iguales el dinero necesario para comprar un regalo escolar de ${formatCLP(cuentaTotal)}. ¿Cuánto dinero aportó cada uno?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: porPersona.toString(),
+        explanation: `${formatCLP(cuentaTotal)} ÷ ${amigos} = ${formatCLP(porPersona)} por persona.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Reparto de Gastos ($)',
+      };
+    } else {
+      const cuota = randChoice([500, 600, 800, 1000]);
+      const semanas = randInt(4, 7);
+      const precioMeta = cuota * semanas + randChoice([300, 500, 700]);
+      const ahorrado = cuota * semanas;
+      const restante = precioMeta - ahorrado;
+      return {
+        id: qId,
+        prompt: `Para comprar un juego didáctico de ${formatCLP(precioMeta)}, ${name} ahorró ${formatCLP(cuota)} por semana durante ${semanas} semanas. ¿Cuánto dinero le falta aún por reunir?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: restante.toString(),
+        explanation: `Ahorró ${semanas} × ${formatCLP(cuota)} = ${formatCLP(ahorrado)}. Le faltan ${formatCLP(precioMeta)} − ${formatCLP(ahorrado)} = ${formatCLP(restante)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Ahorro y Metas ($)',
+      };
+    }
+  }
+}
+
+function makeMixedImproperQuestion(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number
+): Question {
+  const absV = Math.abs(v);
+  const den = randChoice([2, 3, 4, 5, 6, 8]);
+  const whole = randInt(1, 4);
+  const rem = randInt(1, den - 1);
+  const imp = whole * den + rem;
+
+  const sub = absV % 3;
+  if (level === 'facil') {
+    if (sub === 0) {
+      const correct = `${imp}/${den}`;
+      return {
+        id: qId,
+        prompt: `Convierte el número mixto ${whole} ${rem}/${den} a fracción impropia:`,
+        context: `${whole} ${rem}/${den} = ?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, [`${whole + rem}/${den}`, `${imp + 1}/${den}`, `${whole * rem}/${den}`, `${imp}/${den + 1}`]),
+        correctAnswer: correct,
+        explanation: `(${whole} × ${den}) + ${rem} = ${imp}, manteniendo denominador ${den}: ${correct}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Mixto a Impropia',
+      };
+    } else if (sub === 1) {
+      return {
+        id: qId,
+        prompt: `Al transformar ${whole} ${rem}/${den} a fracción impropia (?/${den}), ¿qué número va en el numerador?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(imp),
+        explanation: `(${whole} × ${den}) + ${rem} = ${imp}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Numerador Impropio',
+      };
+    } else {
+      const correct = `${imp}/${den}`;
+      return {
+        id: qId,
+        prompt: `¿Cuál de las siguientes fracciones es IMPROPIA (numerador mayor que denominador, mayor a 1 entero)?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, [`1/${den}`, `${den - 1}/${den}`, `${Math.max(1, rem)}/${den + 3}`]),
+        correctAnswer: correct,
+        explanation: `${imp}/${den} tiene numerador ${imp} > denominador ${den}, por lo tanto supera 1 entero.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Identificar Fracción Impropia',
+      };
+    }
+  } else if (level === 'medio') {
+    if (sub === 0) {
+      const correct = `${whole} ${rem}/${den}`;
+      return {
+        id: qId,
+        prompt: `Expresa la fracción impropia ${imp}/${den} como número mixto:`,
+        context: `${imp}/${den} = ?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(
+          correct,
+          [`${whole + 1} ${rem}/${den}`, `${whole} ${Math.max(1, rem - 1)}/${den}`, `${rem} ${whole}/${den}`],
+          [`${whole + 2} ${rem}/${den}`, `${whole} ${rem}/${den + 1}`, `${whole + 1} ${rem}/${den + 2}`]
+        ),
+        correctAnswer: correct,
+        explanation: `${imp} ÷ ${den} = ${whole} enteros y sobran ${rem}, por lo tanto es ${correct}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Impropia a Número Mixto',
+      };
+    } else if (sub === 1) {
+      const correct = `Entre ${whole} y ${whole + 1}`;
+      return {
+        id: qId,
+        prompt: `En la recta numérica, ¿entre qué dos números naturales consecutivos se ubica la fracción impropia ${imp}/${den}?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, [
+          `Entre ${Math.max(0, whole - 1)} y ${whole}`,
+          `Entre ${whole + 1} y ${whole + 2}`,
+          `Entre ${whole + 2} y ${whole + 3}`,
+        ]),
+        correctAnswer: correct,
+        explanation: `${imp}/${den} = ${whole} ${rem}/${den}, que es mayor que ${whole} y menor que ${whole + 1}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Recta Numérica',
+      };
+    } else {
+      const altImp = imp + 2;
+      const correct = `${altImp}/${den}`;
+      return {
+        id: qId,
+        prompt: `Compara el número mixto ${whole} ${rem}/${den} con la fracción impropia ${altImp}/${den}. ¿Cuál representa la cantidad MAYOR?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, [`${whole} ${rem}/${den}`, 'Valen exactamente lo mismo', 'No se pueden comparar']),
+        correctAnswer: correct,
+        explanation: `${whole} ${rem}/${den} equivale a ${imp}/${den}, que es menor que ${altImp}/${den}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Comparar Mixto e Impropia',
+      };
+    }
+  } else {
+    const name = randChoice(CHILEAN_NAMES);
+    if (sub === 0) {
+      const correct = `${whole} ${rem}/${den}`;
+      return {
+        id: qId,
+        prompt: `${name} compró ${imp}/${den} kg de queso en el almacén. ¿Cómo se expresa esa cantidad como número mixto (enteros y fracción propia)?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(
+          correct,
+          [`${whole + 1} ${rem}/${den}`, `${whole} ${rem}/${den + 1}`, `${rem} ${whole}/${den}`],
+          [`${whole + 2} ${rem}/${den}`, `${whole + 1} ${rem}/${den + 2}`, `${whole} 1/${den + 3}`]
+        ),
+        correctAnswer: correct,
+        explanation: `${imp} ÷ ${den} da ${whole} kg enteros y ${rem}/${den} kg adicionales: ${correct}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Mixtos en Contexto',
+      };
+    } else if (sub === 1) {
+      return {
+        id: qId,
+        prompt: `Una receta de pan pide ${whole} ${rem}/${den} tazas de harina. Si la taza medidora es de 1/${den} de taza, ¿cuántas medidas de 1/${den} necesita llenar ${name} en total?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(imp),
+        explanation: `${whole} ${rem}/${den} = ${imp}/${den}, así que necesita ${imp} medidas de 1/${den}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Mixto en Fracciones Unitarias',
+      };
+    } else {
+      const correct = `${whole} ${rem}/${den}`;
+      return {
+        id: qId,
+        prompt: `Para una convivencia se cortaron tortas en ${den} trozos iguales cada una y se repartieron ${imp} trozos en total. ¿Cuántas tortas completas y fracción extra se repartieron?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, [
+          `${whole + 1} ${rem}/${den}`,
+          `${whole} ${Math.max(1, rem)}/${den + 1}`,
+          `${rem} ${whole}/${den}`,
+        ], [`${whole + 2} 1/${den}`]),
+        correctAnswer: correct,
+        explanation: `${imp} ÷ ${den} = ${whole} tortas completas y ${rem}/${den} de otra torta.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Reparto con Números Mixtos',
+      };
+    }
+  }
+}
+
+function makeDecimalConceptQuestion(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number,
+  includeThousandths: boolean
+): Question {
+  const absV = Math.abs(v);
+  if (level === 'facil') {
+    const sub = absV % 3;
+    const isCent = absV % 2 === 1;
+    const val = includeThousandths && absV % 3 === 2
+      ? randInt(105, 985) / 1000
+      : isCent
+        ? randInt(11, 98) / 100
+        : randInt(1, 9) / 10;
+    const denom = includeThousandths && absV % 3 === 2 ? 1000 : isCent ? 100 : 10;
+    const numer = Math.round(val * denom);
+    if (sub === 0) {
+      return {
+        id: qId,
+        prompt: `¿Qué número decimal corresponde a la fracción decimal ${numer}/${denom}?`,
+        context: `${numer}/${denom} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(val),
+        explanation: `${numer} dividido en ${denom} da ${formatDec(val)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Lectura de Decimales',
+      };
+    } else if (sub === 1) {
+      const whole = randInt(1, 9);
+      const fracPart = isCent ? randInt(12, 89) : randInt(2, 9);
+      const unitWord = isCent ? 'centésimos' : 'décimos';
+      const decVal = isCent ? Number(`${whole}.${fracPart}`) : Number(`${whole}.${fracPart}`);
+      return {
+        id: qId,
+        prompt: `¿Cómo se escribe en cifras el número decimal "${whole} enteros y ${fracPart} ${unitWord}"?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(decVal),
+        explanation: `${whole} antes de la coma y ${fracPart} en el lugar de los ${unitWord}: ${formatDec(decVal)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Escritura de Decimales',
+      };
+    } else {
+      const correct = `${numer}/${denom}`;
+      const wrongDen = denom === 10 ? 100 : 10;
+      return {
+        id: qId,
+        prompt: `Selecciona la fracción decimal equivalente al número ${formatDec(val)}:`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, [`${numer}/${wrongDen}`, `${denom}/${numer}`, `${numer + 1}/${denom}`]),
+        correctAnswer: correct,
+        explanation: `La última cifra decimal marca el denominador (${denom}), por lo que ${formatDec(val)} = ${correct}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Decimal a Fracción Decimal',
+      };
+    }
+  } else if (level === 'medio') {
+    const sub = absV % 4;
+    const base = randInt(1, 14);
+    if (sub === 0 || sub === 1) {
+      const c1 = Math.round((base + randInt(2, 9) / 100) * 100) / 100;
+      const c2 = Math.round((base + randInt(11, 39) / 100) * 100) / 100;
+      const c3 = Math.round((base + randInt(41, 69) / 100) * 100) / 100;
+      const c4 = includeThousandths
+        ? Math.round((base + randInt(715, 955) / 1000) * 1000) / 1000
+        : Math.round((base + randInt(71, 98) / 100) * 100) / 100;
+      const cand = [c1, c2, c3, c4];
+      const askMax = sub === 0;
+      const ans = askMax ? c4 : c1;
+      const listTxt = [...cand].sort(() => Math.random() - 0.5).map(formatDec).join(' — ');
+      return {
+        id: qId,
+        prompt: `Al comparar los números decimales (${listTxt}), ¿cuál tiene el valor ${askMax ? 'MAYOR' : 'MENOR'}?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(formatDec(ans), cand.filter(x => x !== ans).map(formatDec)),
+        correctAnswer: formatDec(ans),
+        explanation: `Comparando dígito a dígito (enteros, décimos, centésimos${includeThousandths ? ', milésimos' : ''}), el ${askMax ? 'mayor' : 'menor'} es ${formatDec(ans)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Comparación y Orden Decimal',
+      };
+    } else if (sub === 2) {
+      const d = randInt(1, 8);
+      const c = randInt(1, 9);
+      const m = randInt(2, 9);
+      const val = includeThousandths ? Number(`${base}.${d}${c}${m}`) : Number(`${base}.${d}${c}`);
+      const askPlace = includeThousandths ? randChoice(['décimos', 'centésimos', 'milésimos']) : randChoice(['décimos', 'centésimos']);
+      const ans = askPlace === 'décimos' ? d : askPlace === 'centésimos' ? c : m;
+      return {
+        id: qId,
+        prompt: `En el número decimal ${formatDec(val)}, ¿qué dígito ocupa el lugar de los ${askPlace.toUpperCase()}?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(ans),
+        explanation: `Después de la coma: el 1° dígito son los décimos (${d}), el 2° los centésimos (${c})${includeThousandths ? ` y el 3° los milésimos (${m})` : ''}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Valor Posicional Decimal',
+      };
+    } else {
+      const dec1 = randInt(1, 7) / 10;
+      const mid = Math.round((base + dec1 + 0.05) * 100) / 100;
+      const lo = Math.round((base + dec1) * 100) / 100;
+      const hi = Math.round((base + dec1 + 0.1) * 100) / 100;
+      return {
+        id: qId,
+        prompt: `¿Qué número decimal se ubica EXACTAMENTE entre ${formatDec(lo)} y ${formatDec(hi)} en la recta numérica?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(formatDec(mid), [
+          formatDec(Math.round((lo - 0.05) * 100) / 100),
+          formatDec(Math.round((hi + 0.05) * 100) / 100),
+          formatDec(Math.round((hi + 0.15) * 100) / 100),
+        ]),
+        correctAnswer: formatDec(mid),
+        explanation: `${formatDec(lo)} = ${formatDec(lo)}0 y ${formatDec(hi)} = ${formatDec(hi)}0; justo al centro está ${formatDec(mid)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Recta Numérica Decimal',
+      };
+    }
+  } else {
+    const sub = absV % 3;
+    const d1 = randInt(12, 35) / 10;
+    const d2 = Math.round((d1 + 0.08) * 100) / 100;
+    const d3 = Math.round((d1 + 0.15) * 100) / 100;
+    if (sub === 0) {
+      const ans = formatDec(d3);
+      return {
+        id: qId,
+        prompt: `En salto largo escolar, Camila saltó ${formatDec(d1)} m, Tomás ${formatDec(d3)} m y Diego ${formatDec(d2)} m. ¿Cuál fue la mayor marca lograda?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(ans, [formatDec(d1), formatDec(d2), formatDec(Math.round((d1 - 0.1) * 100) / 100)]),
+        correctAnswer: ans,
+        explanation: `Ordenando de menor a mayor: ${formatDec(d1)} < ${formatDec(d2)} < ${formatDec(d3)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Orden en Contexto',
+      };
+    } else if (sub === 1) {
+      const tBase = randInt(12, 16);
+      const t1 = Math.round((tBase + randInt(11, 29) / 100) * 100) / 100;
+      const t2 = Math.round((t1 + 0.14) * 100) / 100;
+      const t3 = Math.round((t1 + 0.35) * 100) / 100;
+      const ans = formatDec(t1);
+      return {
+        id: qId,
+        prompt: `En la carrera de 100 metros planos, Mateo tardó ${formatDec(t2)} s, Sofía ${formatDec(t1)} s y Lucas ${formatDec(t3)} s. ¿Qué tiempo logró el PRIMER lugar (menor tiempo)?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(ans, [formatDec(t2), formatDec(t3), formatDec(Math.round((t3 + 0.1) * 100) / 100)]),
+        correctAnswer: ans,
+        explanation: `El corredor más rápido hace el menor tiempo: ${formatDec(t1)} s < ${formatDec(t2)} s < ${formatDec(t3)} s.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Comparar Tiempos Decimales',
+      };
+    } else {
+      const p1 = Math.round((d1) * 100) / 100;
+      const p2 = Math.round((d1 + 0.09) * 100) / 100;
+      const p3 = Math.round((d1 + 0.24) * 100) / 100;
+      const correct = `${formatDec(p1)} < ${formatDec(p2)} < ${formatDec(p3)}`;
+      return {
+        id: qId,
+        prompt: `Ordena de MENOR a MAYOR las siguientes masas registradas en kg: ${formatDec(p3)}, ${formatDec(p1)} y ${formatDec(p2)}.`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, [
+          `${formatDec(p3)} < ${formatDec(p2)} < ${formatDec(p1)}`,
+          `${formatDec(p2)} < ${formatDec(p1)} < ${formatDec(p3)}`,
+          `${formatDec(p1)} < ${formatDec(p3)} < ${formatDec(p2)}`,
+        ]),
+        correctAnswer: correct,
+        explanation: `Comparando primero los décimos y luego los centésimos: ${correct}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Ordenar Decimales',
+      };
+    }
+  }
+}
+
+function makeDecimalAddSubQuestion(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number,
+  includeThousandths: boolean
+): Question {
+  const absV = Math.abs(v);
+  const scale = includeThousandths ? 1000 : 100;
+  const a = randInt(120, 650) / (includeThousandths ? 1000 : 100) + randInt(1, 5);
+  const b = randInt(110, 480) / (includeThousandths ? 1000 : 100) + randInt(0, 3);
+  const ra = Math.round(a * scale) / scale;
+  const rb = Math.round(b * scale) / scale;
+  const sum = Math.round((ra + rb) * scale) / scale;
+  const big = Math.max(ra, rb);
+  const small = Math.min(ra, rb);
+  const diff = Math.round((big - small) * scale) / scale;
+  const sub = absV % 3;
+
+  if (level === 'facil') {
+    if (sub === 0) {
+      return {
+        id: qId,
+        prompt: `Resuelve la adición de números decimales:`,
+        context: `${formatDec(ra)} + ${formatDec(rb)} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(sum),
+        explanation: `Alineando la coma decimal: ${formatDec(ra)} + ${formatDec(rb)} = ${formatDec(sum)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Adición Decimal',
+      };
+    } else if (sub === 1) {
+      return {
+        id: qId,
+        prompt: `Calcula la sustracción de números decimales alineando la coma:`,
+        context: `${formatDec(big)} - ${formatDec(small)} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(diff),
+        explanation: `Alineando la coma decimal: ${formatDec(big)} - ${formatDec(small)} = ${formatDec(diff)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Sustracción Decimal',
+      };
+    } else {
+      const correct = formatDec(sum);
+      const d1 = formatDec(Math.round((sum + 0.1) * scale) / scale);
+      const d2 = formatDec(Math.round((sum + 1) * scale) / scale);
+      const d3 = formatDec(Math.max(0.1, Math.round((sum - 0.1) * scale) / scale));
+      return {
+        id: qId,
+        prompt: `¿Cuál es el resultado correcto de sumar ${formatDec(ra)} + ${formatDec(rb)}?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, [d1, d2, d3]),
+        correctAnswer: correct,
+        explanation: `Al alinear las comas y sumar décimos y centésimos se obtiene ${correct}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Selección Adición Decimal',
+      };
+    }
+  } else if (level === 'medio') {
+    if (sub === 0) {
+      return {
+        id: qId,
+        prompt: `Encuentra el número decimal que falta para completar la igualdad:`,
+        context: `${formatDec(small)} + [ ? ] = ${formatDec(big)}`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(diff),
+        explanation: `${formatDec(big)} - ${formatDec(small)} = ${formatDec(diff)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Sumando Faltante Decimal',
+      };
+    } else if (sub === 1) {
+      return {
+        id: qId,
+        prompt: `¿Qué sustraendo decimal falta en [ ? ] para que se cumpla la resta?`,
+        context: `${formatDec(big)} - [ ? ] = ${formatDec(small)}`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(diff),
+        explanation: `${formatDec(big)} - ${formatDec(small)} = ${formatDec(diff)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Sustraendo Faltante Decimal',
+      };
+    } else {
+      const rc = Math.round((randInt(25, 95) / 100) * scale) / scale;
+      const comb = Math.round((sum - rc) * scale) / scale;
+      return {
+        id: qId,
+        prompt: `Calcula la operación combinada de adición y sustracción decimal:`,
+        context: `${formatDec(ra)} + ${formatDec(rb)} - ${formatDec(rc)} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(comb),
+        explanation: `${formatDec(ra)} + ${formatDec(rb)} = ${formatDec(sum)}, y ${formatDec(sum)} - ${formatDec(rc)} = ${formatDec(comb)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Suma y Resta Combinada',
+      };
+    }
+  } else {
+    const name = randChoice(CHILEAN_NAMES);
+    if (sub === 0) {
+      return {
+        id: qId,
+        prompt: `Una cinta medía ${formatDec(big)} m y ${name} cortó ${formatDec(small)} m para una maqueta. ¿Cuántos metros de cinta quedaron?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(diff),
+        explanation: `${formatDec(big)} - ${formatDec(small)} = ${formatDec(diff)} m.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Problemas de Sustracción Decimal',
+      };
+    } else if (sub === 1) {
+      return {
+        id: qId,
+        prompt: `${name} compró ${formatDec(ra)} kg de manzanas y ${formatDec(rb)} kg de naranjas. ¿Cuántos kilogramos de fruta compró en total?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(sum),
+        explanation: `${formatDec(ra)} + ${formatDec(rb)} = ${formatDec(sum)} kg.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Problemas de Adición Decimal',
+      };
+    } else {
+      const initCap = Math.round((randInt(450, 850) / 100) * scale) / scale;
+      const p1 = Math.round((randInt(110, 210) / 100) * scale) / scale;
+      const p2 = Math.round((randInt(90, 180) / 100) * scale) / scale;
+      const rem = Math.round((initCap - p1 - p2) * scale) / scale;
+      return {
+        id: qId,
+        prompt: `Un bidón tenía ${formatDec(initCap)} litros de agua. ${name} usó ${formatDec(p1)} litros en la mañana y ${formatDec(p2)} litros en la tarde. ¿Cuántos litros quedaron en el bidón?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(rem),
+        explanation: `Se usaron ${formatDec(p1)} + ${formatDec(p2)} = ${formatDec(Math.round((p1 + p2) * scale) / scale)} L. Quedan ${formatDec(initCap)} - ${formatDec(Math.round((p1 + p2) * scale) / scale)} = ${formatDec(rem)} L.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Problemas Multi-paso Decimal',
+      };
+    }
+  }
+}
+
+function makeUnlikeFractionAddSub(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number,
+  includeMixed: boolean
+): Question {
+  const absV = Math.abs(v);
+  const pairs = [
+    { n1: 1, d1: 2, n2: 1, d2: 4 },
+    { n1: 1, d1: 3, n2: 1, d2: 6 },
+    { n1: 2, d1: 3, n2: 1, d2: 6 },
+    { n1: 1, d1: 2, n2: 1, d2: 3 },
+    { n1: 3, d1: 4, n2: 1, d2: 8 },
+    { n1: 2, d1: 5, n2: 3, d2: 10 },
+    { n1: 5, d1: 6, n2: 1, d2: 3 },
+    { n1: 3, d1: 4, n2: 1, d2: 6 },
+    { n1: 1, d1: 2, n2: 3, d2: 8 },
+    { n1: 1, d1: 4, n2: 1, d2: 5 },
+    { n1: 2, d1: 3, n2: 1, d2: 4 },
+    { n1: 3, d1: 5, n2: 1, d2: 2 },
+    { n1: 5, d1: 8, n2: 1, d2: 4 },
+    { n1: 3, d1: 10, n2: 2, d2: 5 },
+    { n1: 7, d1: 12, n2: 1, d2: 4 },
+    { n1: 5, d1: 6, n2: 1, d2: 4 },
+    { n1: 2, d1: 3, n2: 1, d2: 9 },
+    { n1: 4, d1: 5, n2: 1, d2: 10 },
+    { n1: 3, d1: 8, n2: 1, d2: 6 },
+    { n1: 1, d1: 3, n2: 1, d2: 5 },
+    { n1: 3, d1: 4, n2: 2, d2: 5 },
+    { n1: 5, d1: 12, n2: 1, d2: 3 },
+    { n1: 7, d1: 8, n2: 1, d2: 4 },
+    { n1: 4, d1: 9, n2: 1, d2: 3 },
+  ];
+  const p = pairs[absV % pairs.length];
+  const numSum = p.n1 * p.d2 + p.n2 * p.d1;
+  const numDiff = p.n1 * p.d2 - p.n2 * p.d1;
+  const den = p.d1 * p.d2;
+
+  const sub = absV % 3;
+  const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
+  const lcm = (p.d1 * p.d2) / gcd(p.d1, p.d2);
+
+  if (level === 'facil') {
+    if (sub === 0) {
+      const res = simplifyFrac(numSum, den);
+      return {
+        id: qId,
+        prompt: `Calcula la suma de fracciones con distinto denominador igualando denominadores (simplifica el resultado si es posible):`,
+        context: `${p.n1}/${p.d1} + ${p.n2}/${p.d2} = ?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(res.str, [
+          `${p.n1 + p.n2}/${p.d1 + p.d2}`,
+          `${res.n + 1}/${res.d}`,
+          `${res.n}/${res.d + 2}`,
+        ]),
+        correctAnswer: res.str,
+        explanation: `Amplificamos al denominador común para sumar: ${p.n1}/${p.d1} + ${p.n2}/${p.d2} = ${res.str}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Suma Distinto Denominador',
+      };
+    } else if (sub === 1) {
+      return {
+        id: qId,
+        prompt: `Para sumar ${p.n1}/${p.d1} y ${p.n2}/${p.d2}, ¿cuál es el mínimo común denominador (m.c.m. entre ${p.d1} y ${p.d2})?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(lcm),
+        explanation: `El mínimo común múltiplo entre ${p.d1} y ${p.d2} es ${lcm}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Mínimo Común Denominador',
+      };
+    } else {
+      const dLow = randChoice([2, 3, 4, 5]);
+      const dHigh = dLow * 2;
+      const nHigh = randInt(3, dHigh - 1);
+      const safeNum = nHigh > 2 ? nHigh : dHigh - 1;
+      const safeRes = simplifyFrac(safeNum - 2, dHigh);
+      return {
+        id: qId,
+        prompt: `Resta las fracciones amplificando primero a denominador común ${dHigh}:`,
+        context: `${safeNum}/${dHigh} - 1/${dLow} = ?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(safeRes.str, [
+          `${Math.max(1, safeNum - 1)}/${dHigh - dLow}`,
+          `${safeRes.n + 1}/${safeRes.d + 1}`,
+          `${safeNum + 2}/${dHigh}`,
+        ], ['1/8', '3/8', '1/6', '5/12']),
+        correctAnswer: safeRes.str,
+        explanation: `1/${dLow} = 2/${dHigh}. Entonces ${safeNum}/${dHigh} − 2/${dHigh} = ${safeRes.str}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Resta Distinto Denominador',
+      };
+    }
+  } else if (level === 'medio') {
+    if (sub === 0) {
+      const res = simplifyFrac(numSum, den);
+      return {
+        id: qId,
+        prompt: `Calcula la adición y simplifica al máximo:`,
+        context: `${p.n1}/${p.d1} + ${p.n2}/${p.d2} = ?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(res.str, [
+          `${p.n1 + p.n2}/${p.d1 + p.d2}`,
+          `${res.n + 1}/${res.d}`,
+          `${res.n}/${res.d + 1}`,
+        ]),
+        correctAnswer: res.str,
+        explanation: `Usando el mínimo común múltiplo de los denominadores se obtiene ${res.str}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Suma Distinto Denominador',
+      };
+    } else if (sub === 1) {
+      const res = simplifyFrac(Math.abs(numDiff), den);
+      return {
+        id: qId,
+        prompt: `Calcula la sustracción igualando denominadores:`,
+        context: numDiff < 0 ? `${p.n2}/${p.d2} - ${p.n1}/${p.d1} = ?` : `${p.n1}/${p.d1} - ${p.n2}/${p.d2} = ?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(res.str, [
+          `${Math.abs(p.n1 - p.n2) + 1}/${p.d1 + p.d2}`,
+          `${res.n + 1}/${res.d}`,
+          `${res.n}/${res.d + 1}`,
+        ]),
+        correctAnswer: res.str,
+        explanation: `Igualando denominadores a ${lcm} y restando los numeradores resulta ${res.str}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Resta Distinto Denominador',
+      };
+    } else {
+      const sumRes = simplifyFrac(numSum, den);
+      const ansFrac = simplifyFrac(p.n2, p.d2).str;
+      return {
+        id: qId,
+        prompt: `¿Qué fracción falta en [ ? ] para que se cumpla la adición ${p.n1}/${p.d1} + [ ? ] = ${sumRes.str}?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(ansFrac, [
+          `${p.n2 + 1}/${p.d2 + 1}`,
+          `${p.n1}/${p.d1}`,
+          `${sumRes.n}/${sumRes.d}`,
+        ], ['1/3', '1/5', '2/7']),
+        correctAnswer: ansFrac,
+        explanation: `${sumRes.str} − ${p.n1}/${p.d1} = ${ansFrac}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Fracción Faltante',
+      };
+    }
+  } else {
+    const name = randChoice(CHILEAN_NAMES);
+    if (sub === 0) {
+      if (includeMixed) {
+        const e1 = randInt(1, 3);
+        const e2 = randInt(1, 2);
+        const sumFrac = simplifyFrac(numSum, den);
+        const totalE = e1 + e2 + (sumFrac.n > sumFrac.d ? 1 : 0);
+        const remN = sumFrac.n > sumFrac.d ? sumFrac.n - sumFrac.d : sumFrac.n;
+        const ans = remN === 0 ? `${totalE}` : `${totalE} ${remN}/${sumFrac.d}`;
+        return {
+          id: qId,
+          prompt: `${name} mezcló ${e1} ${p.n1}/${p.d1} L de agua con ${e2} ${p.n2}/${p.d2} L de jugo concentrado. ¿Cuántos litros de mezcla preparó en total?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [
+            `${e1 + e2} ${p.n1 + p.n2}/${p.d1 + p.d2}`,
+            `${totalE + 1} ${Math.max(1, remN)}/${sumFrac.d}`,
+            `${totalE} ${Math.max(1, remN)}/${sumFrac.d + 1}`,
+          ]),
+          correctAnswer: ans,
+          explanation: `Sumamos enteros (${e1} + ${e2}) y fracciones (${p.n1}/${p.d1} + ${p.n2}/${p.d2}) = ${ans} L.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas con Números Mixtos',
+        };
+      }
+      const res = simplifyFrac(numSum, den);
+      return {
+        id: qId,
+        prompt: `${name} caminó ${p.n1}/${p.d1} km en la mañana y ${p.n2}/${p.d2} km en la tarde. ¿Qué fracción de kilómetro recorrió en total?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(res.str, [
+          `${p.n1 + p.n2}/${p.d1 + p.d2}`,
+          `${res.n + 1}/${res.d}`,
+          `${res.n}/${res.d + 1}`,
+        ]),
+        correctAnswer: res.str,
+        explanation: `${p.n1}/${p.d1} + ${p.n2}/${p.d2} = ${res.str} km.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Problemas con Fracciones',
+      };
+    } else if (sub === 1) {
+      const f1 = numDiff >= 0 ? `${p.n1}/${p.d1}` : `${p.n2}/${p.d2}`;
+      const f2 = numDiff >= 0 ? `${p.n2}/${p.d2}` : `${p.n1}/${p.d1}`;
+      const diffRes = simplifyFrac(Math.abs(numDiff), den);
+      return {
+        id: qId,
+        prompt: `De un rollo con ${f1} m de cinta, ${name} cortó ${f2} m para envolver un regalo. ¿Cuántos metros de cinta quedaron en el rollo?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(diffRes.str, [
+          `${Math.abs(p.n1 - p.n2) + 1}/${p.d1 + p.d2}`,
+          `${diffRes.n + 1}/${diffRes.d}`,
+          `${diffRes.n}/${diffRes.d + 2}`,
+        ], ['1/6', '1/8', '1/12']),
+        correctAnswer: diffRes.str,
+        explanation: `${f1} − ${f2} = ${diffRes.str} m.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Resta en Problemas',
+      };
+    } else {
+      const remNum = den - numSum;
+      if (remNum > 0) {
+        const remRes = simplifyFrac(remNum, den);
+        return {
+          id: qId,
+          prompt: `En una jornada de estudio, ${name} dedicó ${p.n1}/${p.d1} del tiempo a Matemática y ${p.n2}/${p.d2} a Lenguaje. ¿Qué fracción del tiempo restante dedicó a Ciencias?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(remRes.str, [
+            simplifyFrac(numSum, den).str,
+            `${remRes.n + 1}/${remRes.d}`,
+            `${remRes.n}/${remRes.d + 2}`,
+          ], ['1/3', '1/4', '1/6']),
+          correctAnswer: remRes.str,
+          explanation: `1 − (${p.n1}/${p.d1} + ${p.n2}/${p.d2}) = ${remRes.str}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Fracción Restante del Entero',
+        };
+      }
+      const res = simplifyFrac(numSum, den);
+      return {
+        id: qId,
+        prompt: `En un paseo, un grupo recorrió ${p.n1}/${p.d1} del sendero antes de almorzar y ${p.n2}/${p.d2} después. ¿Cuánto recorrieron en total?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(res.str, [
+          `${p.n1 + p.n2}/${p.d1 + p.d2}`,
+          `${res.n + 1}/${res.d}`,
+          `${res.n}/${res.d + 1}`,
+        ]),
+        correctAnswer: res.str,
+        explanation: `${p.n1}/${p.d1} + ${p.n2}/${p.d2} = ${res.str}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Recorridos Fraccionarios',
+      };
+    }
+  }
+}
+
+function makeFracDecAddSubProblems(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number,
+  allowMixed: boolean
+): Question {
+  const absV = Math.abs(v);
+  const name = randChoice(CHILEAN_NAMES);
+  if (level === 'facil') {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const a = randInt(125, 485) / 100;
+      const b = randInt(105, 345) / 100;
+      const res = Math.round((a + b) * 100) / 100;
+      return {
+        id: qId,
+        prompt: `${name} compró ${formatDec(a)} kg de tomates y ${formatDec(b)} kg de paltas en ${randChoice(CHILEAN_PLACES)}. ¿Cuántos kilogramos compró en total?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(res),
+        explanation: `${formatDec(a)} + ${formatDec(b)} = ${formatDec(res)} kg.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Suma de Decimales en Contexto',
+      };
+    } else if (sub === 1) {
+      const big = randInt(320, 650) / 100;
+      const small = randInt(105, 290) / 100;
+      const res = Math.round((big - small) * 100) / 100;
+      return {
+        id: qId,
+        prompt: `${name} tenía una botella con ${formatDec(big)} L de jugo y sirvió ${formatDec(small)} L. ¿Cuántos litros quedaron en la botella?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(res),
+        explanation: `${formatDec(big)} - ${formatDec(small)} = ${formatDec(res)} L.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Resta de Decimales en Contexto',
+      };
+    } else {
+      return makeUnlikeFractionAddSub(level, oa, qId, v, allowMixed);
+    }
+  }
+  if (absV % 2 === 0) {
+    const a = randInt(125, 485) / 100;
+    const b = randInt(105, 345) / 100;
+    const isSub = absV % 4 === 2;
+    const big = Math.max(a, b);
+    const small = Math.min(a, b);
+    const res = isSub ? Math.round((big - small) * 100) / 100 : Math.round((a + b) * 100) / 100;
+    return {
+      id: qId,
+      prompt: isSub
+        ? `${name} tenía una botella con ${formatDec(big)} L de jugo y sirvió ${formatDec(small)} L. ¿Cuántos litros quedaron en la botella?`
+        : `${name} compró ${formatDec(a)} kg de tomates y ${formatDec(b)} kg de paltas en ${randChoice(CHILEAN_PLACES)}. ¿Cuántos kilogramos compró en total?`,
+      visualType: 'none',
+      questionType: 'numeric',
+      correctAnswer: formatDec(res),
+      explanation: isSub
+        ? `${formatDec(big)} - ${formatDec(small)} = ${formatDec(res)} L.`
+        : `${formatDec(a)} + ${formatDec(b)} = ${formatDec(res)} kg.`,
+      oaCode: oa.code,
+      difficulty: level,
+      categoryLabel: isSub ? 'Nivel 2: Sustracción Decimal en Contexto' : 'Nivel 2: Adición Decimal en Contexto',
+    };
+  } else {
+    return makeUnlikeFractionAddSub(level, oa, qId, v, allowMixed);
+  }
+}
+
+function makeAlgebraicLanguageQuestion(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number,
+  is7th: boolean
+): Question {
+  const absV = Math.abs(v);
+  const x = randInt(2, 12);
+  const m = randInt(2, 7);
+  const n = randInt(1, 14);
+
+  if (level === 'facil') {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const phrases = [
+        { desc: `El doble de un número x aumentado en ${n}`, ans: `2x + ${n}`, w: [`x + ${n + 2}`, `2(x - ${n})`, `x² + ${n}`] },
+        { desc: `El triple de un número x disminuido en ${n}`, ans: `3x - ${n}`, w: [`3x + ${n}`, `${n} - 3x`, `x - ${3 * n}`] },
+        { desc: `La mitad de un número x más ${n}`, ans: `x/2 + ${n}`, w: [`2x + ${n}`, `x + ${n}/2`, `x/2 - ${n}`] },
+        { desc: `${m} veces un número n disminuido en ${n}`, ans: `${m}n - ${n}`, w: [`${m}n + ${n}`, `${n}n - ${m}`, `${m}(n + ${n})`] },
+      ];
+      const p = phrases[Math.floor(absV / 3) % phrases.length];
+      return {
+        id: qId,
+        prompt: `¿Qué expresión algebraica traduce correctamente la frase "${p.desc}"?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(p.ans, p.w, ['2n + 5', '5n - 3', 'n/2 + 1']),
+        correctAnswer: p.ans,
+        explanation: `Traducimos paso a paso cada operación indicada: ${p.ans}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Traducción Algebraica',
+      };
+    } else if (sub === 1) {
+      const sideVar = randChoice(['a', 'x', 'L']);
+      const perimType = absV % 2 === 0;
+      const ans = perimType ? `4${sideVar}` : `3${sideVar}`;
+      return {
+        id: qId,
+        prompt: perimType
+          ? `Si la medida de cada lado de un cuadrado se representa con la letra "${sideVar}", ¿qué expresión algebraica generaliza su perímetro?`
+          : `Un triángulo equilátero tiene sus tres lados de igual medida "${sideVar}". ¿Qué expresión representa su perímetro?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(ans, [`${sideVar} + 4`, `2${sideVar}`, `${sideVar}²`, `6${sideVar}`]),
+        correctAnswer: ans,
+        explanation: perimType
+          ? `Un cuadrado tiene 4 lados iguales: ${sideVar} + ${sideVar} + ${sideVar} + ${sideVar} = 4${sideVar}.`
+          : `Un triángulo equilátero tiene 3 lados iguales: ${sideVar} + ${sideVar} + ${sideVar} = 3${sideVar}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Generalización Geométrica',
+      };
+    } else {
+      const phrasesInv = [
+        { expr: `x + ${n}`, ans: `Un número aumentado en ${n}`, w: [`${n} veces un número`, `Un número disminuido en ${n}`, `La mitad de ${n}`] },
+        { expr: `${m}n`, ans: `${m} veces un número n`, w: [`Un número n aumentado en ${m}`, `Un número disminuido en ${m}`, `La ${m}-ésima parte de n`] },
+        { expr: `2x − 1`, ans: `El doble de un número disminuido en 1`, w: [`El doble de 1 menos x`, `La mitad de x menos 1`, `x aumentado en 2`] },
+      ];
+      const pi = phrasesInv[Math.floor(absV / 3) % phrasesInv.length];
+      return {
+        id: qId,
+        prompt: `¿Qué enunciado verbal corresponde a la expresión algebraica "${pi.expr}"?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(pi.ans, pi.w),
+        correctAnswer: pi.ans,
+        explanation: `La expresión ${pi.expr} se lee: "${pi.ans}".`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Lectura de Expresiones',
+      };
+    }
+  } else if (level === 'medio') {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const ans = m * x + n;
+      return {
+        id: qId,
+        prompt: `Calcula el valor numérico de la expresión algebraica ${m}x + ${n} cuando x = ${x}:`,
+        context: `Si x = ${x}, entonces ${m}x + ${n} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: ans.toString(),
+        explanation: `Reemplazamos x por ${x}: (${m} × ${x}) + ${n} = ${ans}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Valorización Algebraica',
+      };
+    } else if (sub === 1) {
+      const bigX = Math.max(x, Math.ceil((n + 3) / m));
+      const ans = m * bigX - n;
+      return {
+        id: qId,
+        prompt: `Evalúa la expresión ${m}n − ${n} reemplazando la letra n por ${bigX}:`,
+        context: `Si n = ${bigX}, entonces ${m}n - ${n} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: ans.toString(),
+        explanation: `(${m} × ${bigX}) − ${n} = ${m * bigX} − ${n} = ${ans}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Evaluar con Sustracción',
+      };
+    } else {
+      const target = m * x + n;
+      return {
+        id: qId,
+        prompt: `Si la expresión ${m}x + ${n} toma el valor ${target}, ¿qué número natural representa "x"?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(x),
+        explanation: `Probando o despejando: (${target} − ${n}) ÷ ${m} = ${x}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Valor Faltante Algebraico',
+      };
+    }
+  } else {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const correct = is7th ? '2(a + b)' : '4a';
+      return {
+        id: qId,
+        prompt: is7th
+          ? `¿Qué expresión algebraica generaliza el PERÍMETRO de cualquier rectángulo de largo "a" y ancho "b"?`
+          : `¿Qué expresión algebraica generaliza el PERÍMETRO de cualquier cuadrado de lado "a"?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(correct, is7th ? ['a · b', 'a + b', '4ab'] : ['a²', '2a', 'a + 4']),
+        correctAnswer: correct,
+        explanation: is7th
+          ? `Un rectángulo tiene 2 largos y 2 anchos: 2a + 2b = 2(a + b).`
+          : `Un cuadrado tiene 4 lados iguales de longitud a: a + a + a + a = 4a.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Generalización Geométrica',
+      };
+    } else if (sub === 1) {
+      const valY = randInt(2, 6);
+      const ans = 2 * x + 3 * valY;
+      return {
+        id: qId,
+        prompt: `El costo de comprar "x" cuadernos a $2.000 y "y" lápices a $3.000 (en miles de pesos) se expresa como 2x + 3y. Si x = ${x} e y = ${valY}, ¿cuál es el valor numérico de la expresión?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: ans.toString(),
+        explanation: `(2 × ${x}) + (3 × ${valY}) = ${2 * x} + ${3 * valY} = ${ans}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Valorización en Contexto',
+      };
+    } else {
+      const ageAdd = randInt(3, 9);
+      const correct = is7th ? `2(x + ${ageAdd})` : `x + ${ageAdd}`;
+      return {
+        id: qId,
+        prompt: is7th
+          ? `Si la edad actual de Sofía es "x" años, ¿qué expresión representa el DOBLE de la edad que tendrá en ${ageAdd} años más?`
+          : `Si hoy Camila tiene "x" años, ¿qué expresión representa la edad que tendrá dentro de ${ageAdd} años?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(
+          correct,
+          is7th
+            ? [`2x + ${ageAdd}`, `x + ${2 * ageAdd}`, `2x - ${ageAdd}`]
+            : [`${ageAdd}x`, `x - ${ageAdd}`, `2x + ${ageAdd}`]
+        ),
+        correctAnswer: correct,
+        explanation: is7th
+          ? `En ${ageAdd} años tendrá (x + ${ageAdd}); su doble es 2(x + ${ageAdd}).`
+          : `Sumamos ${ageAdd} años a su edad actual x: ${correct}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Modelar en Lenguaje Algebraico',
+      };
+    }
+  }
+}
+
+function make7thFracDecMultDiv(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number,
+  isProblemFocus: boolean
+): Question {
+  const absV = Math.abs(v);
+  const name = randChoice(CHILEAN_NAMES);
+  if (level === 'facil' && !isProblemFocus) {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const n1 = randInt(1, 5);
+      const d1 = randChoice([2, 3, 4, 5, 6]);
+      const n2 = randInt(1, 5);
+      const d2 = randChoice([2, 3, 5, 7]);
+      const res = simplifyFrac(n1 * n2, d1 * d2);
+      return {
+        id: qId,
+        prompt: `Calcula la multiplicación de fracciones positivas y simplifica si corresponde:`,
+        context: `${n1}/${d1} × ${n2}/${d2} = ?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(
+          res.str,
+          [`${n1 * n2}/${d1 + d2}`, `${n1 + n2}/${d1 * d2}`, `${res.n + 1}/${res.d + 2}`],
+          ['1/2', '2/3', '3/4', '3/5', '5/6']
+        ),
+        correctAnswer: res.str,
+        explanation: `Multiplicamos numerador por numerador (${n1}×${n2}) y denominador por denominador (${d1}×${d2}) y simplificamos: ${res.str}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Multiplicación de Fracciones',
+      };
+    } else if (sub === 1) {
+      const a = randInt(12, 48) / 10;
+      const b = randChoice([0.5, 1.5, 2.5, 0.2, 0.4]);
+      const prod = Math.round(a * b * 100) / 100;
+      return {
+        id: qId,
+        prompt: `Calcula la multiplicación de decimales positivos:`,
+        context: `${formatDec(a)} × ${formatDec(b)} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(prod),
+        explanation: `${formatDec(a)} × ${formatDec(b)} = ${formatDec(prod)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Multiplicación Decimal Positiva',
+      };
+    } else {
+      const n1 = randInt(1, 4);
+      const d1 = randChoice([2, 3, 5]);
+      const ent = d1 * randInt(2, 6);
+      const ans = (n1 * ent) / d1;
+      return {
+        id: qId,
+        prompt: `Calcula el producto de una fracción por un número natural:`,
+        context: `${n1}/${d1} × ${ent} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: ans.toString(),
+        explanation: `(${n1} × ${ent}) ÷ ${d1} = ${ans}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Fracción × Natural',
+      };
+    }
+  } else if (level === 'medio' && !isProblemFocus) {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const n1 = randInt(1, 5);
+      const d1 = randChoice([2, 3, 4, 5]);
+      const n2 = randInt(1, 4);
+      const d2 = randChoice([2, 3, 5]);
+      const res = simplifyFrac(n1 * d2, d1 * n2);
+      return {
+        id: qId,
+        prompt: `Calcula la división de fracciones usando el inverso multiplicativo (da vuelta la segunda fracción):`,
+        context: `${n1}/${d1} ÷ ${n2}/${d2} = ?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(
+          res.str,
+          [
+            simplifyFrac(n1 * n2, d1 * d2).str,
+            simplifyFrac(d1 * n2, n1 * d2).str,
+            `${res.n + 1}/${res.d + 2}`,
+          ],
+          ['1/2', '2/3', '3/4', '5/6', '4/3']
+        ),
+        correctAnswer: res.str,
+        explanation: `${n1}/${d1} × ${d2}/${n2} = ${res.str}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: División de Fracciones',
+      };
+    } else if (sub === 1) {
+      const q = randInt(4, 18);
+      const div = randChoice([0.2, 0.25, 0.4, 0.5, 0.8]);
+      const dividend = Math.round(q * div * 100) / 100;
+      return {
+        id: qId,
+        prompt: `Calcula la división de decimales positivos:`,
+        context: `${formatDec(dividend)} ÷ ${formatDec(div)} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: q.toString(),
+        explanation: `${formatDec(dividend)} ÷ ${formatDec(div)} = ${q}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: División de Decimales',
+      };
+    } else {
+      const frac = randChoice([
+        { str: '1/2', dec: 0.5 },
+        { str: '1/4', dec: 0.25 },
+        { str: '3/4', dec: 0.75 },
+        { str: '2/5', dec: 0.4 },
+      ]);
+      const mult = randChoice([0.4, 0.8, 1.2, 1.6, 2.4]);
+      const ans = Math.round(frac.dec * mult * 100) / 100;
+      return {
+        id: qId,
+        prompt: `Multiplica la fracción y el número decimal expresando el resultado como decimal:`,
+        context: `${frac.str} × ${formatDec(mult)} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(ans),
+        explanation: `${frac.str} = ${formatDec(frac.dec)}, y ${formatDec(frac.dec)} × ${formatDec(mult)} = ${formatDec(ans)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Producto Mixto Fracción y Decimal',
+      };
+    }
+  } else {
+    const sub = absV % 3;
+    if (sub === 0) {
+      const porcion = randChoice([
+        { str: '1/4', d: 4 },
+        { str: '1/2', d: 2 },
+        { str: '3/4', d: 4, n: 3 },
+      ]);
+      if (porcion.str === '3/4') {
+        const litros = 3 * randInt(2, 5);
+        const vasos = (litros * 4) / 3;
+        return {
+          id: qId,
+          prompt: `${name} tiene ${litros} litros de jugo natural y los reparte en botellas de 3/4 de litro cada una. ¿Cuántas botellas completas llena (${litros} ÷ 3/4)?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: vasos.toString(),
+          explanation: `${litros} ÷ (3/4) = ${litros} × (4/3) = ${vasos} botellas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas División en Q+',
+        };
+      }
+      const litros = randInt(2, 6);
+      const vasos = litros * porcion.d;
+      return {
+        id: qId,
+        prompt: `¿Cuántos vasos de ${porcion.str} de litro se pueden llenar exactamente con ${litros} litros de agua?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: vasos.toString(),
+        explanation: `${litros} ÷ (${porcion.str}) = ${litros} × ${porcion.d} = ${vasos} vasos.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Problemas División en Q+',
+      };
+    } else if (sub === 1) {
+      const kg = randChoice([0.5, 1.5, 2.5, 3.5]);
+      const precioKg = randChoice([1200, 1600, 2000, 2400]);
+      const total = Math.round(kg * precioKg);
+      return {
+        id: qId,
+        prompt: `En ${randChoice(CHILEAN_PLACES)}, el kilogramo de tomates de Azapa cuesta ${formatCLP(precioKg)}. ¿Cuánto pagará ${name} por ${formatDec(kg)} kg?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: total.toString(),
+        explanation: `${formatDec(kg)} × ${formatCLP(precioKg)} = ${formatCLP(total)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Problemas Multiplicación en Q+',
+      };
+    } else {
+      const d1 = randChoice([2, 4, 5]);
+      const n1 = randInt(1, d1 - 1);
+      const d2 = randChoice([3, 4]);
+      const n2 = randInt(1, d2 - 1);
+      const res = simplifyFrac(n1 * n2, d1 * d2);
+      return {
+        id: qId,
+        prompt: `${name} pintó ${n1}/${d1} de un mural rectangular, pero ${n2}/${d2} de esa parte pintada corresponde a cielo azul. ¿Qué fracción del mural total representa el cielo azul?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(res.str, [`${n1 + n2}/${d1 + d2}`, simplifyFrac(n1 * d2, d1 * n2).str, `${res.n + 1}/${res.d + 1}`]),
+        correctAnswer: res.str,
+        explanation: `Calculamos una fracción de otra multiplicando: (${n1}/${d1}) × (${n2}/${d2}) = ${res.str}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Fracción de una Fracción',
+      };
+    }
+  }
+}
+
+function make7thPercentages(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number
+): Question {
+  const absV = Math.abs(v);
+  const sub = absV % 3;
+  if (level === 'facil') {
+    if (sub === 0) {
+      const pct = randChoice([10, 15, 20, 25, 30, 40, 50, 75]);
+      const base = randInt(2, 30) * 1000;
+      const ans = (base * pct) / 100;
+      return {
+        id: qId,
+        prompt: `Calcula el ${pct}% de ${formatCLP(base)}:`,
+        context: `${pct}% de ${formatCLP(base)} = ?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: ans.toString(),
+        explanation: `(${pct} × ${base}) ÷ 100 = ${formatCLP(ans)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Cálculo de Porcentajes',
+      };
+    } else if (sub === 1) {
+      const eq = [
+        { p: '25%', f: '1/4', w: ['1/2', '1/5', '2/5'] },
+        { p: '50%', f: '1/2', w: ['1/4', '1/5', '3/4'] },
+        { p: '75%', f: '3/4', w: ['2/3', '1/4', '4/5'] },
+        { p: '20%', f: '1/5', w: ['1/4', '1/10', '2/5'] },
+        { p: '10%', f: '1/10', w: ['1/5', '1/2', '1/20'] },
+        { p: '40%', f: '2/5', w: ['1/4', '3/5', '1/5'] },
+      ][Math.floor(absV / 3) % 6];
+      return {
+        id: qId,
+        prompt: `¿Qué fracción irreductible representa exactamente el porcentaje ${eq.p}?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(eq.f, eq.w),
+        correctAnswer: eq.f,
+        explanation: `${eq.p} = ${eq.p.replace('%', '')}/100, que al simplificar equivale a ${eq.f}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Porcentaje como Fracción',
+      };
+    } else {
+      const tot = randChoice([20, 25, 40, 50]);
+      const pct = randChoice([20, 40, 60, 80]);
+      const part = (tot * pct) / 100;
+      return {
+        id: qId,
+        prompt: `En un cuestionario de ${tot} preguntas, un estudiante respondió correctamente ${part}. ¿Qué porcentaje de acierto obtuvo (solo el número sin %)?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(pct),
+        explanation: `(${part} ÷ ${tot}) × 100 = ${pct}%.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Hallar el Porcentaje',
+      };
+    }
+  } else if (level === 'medio') {
+    if (sub === 0) {
+      const neto = randInt(2, 20) * 1000;
+      const iva = Math.round(neto * 0.19);
+      return {
+        id: qId,
+        prompt: `Un producto tiene un valor neto de ${formatCLP(neto)}. Si en Chile el IVA corresponde al 19%, ¿cuánto dinero corresponde solo al IVA?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(iva),
+        explanation: `19% de ${formatCLP(neto)} = ${formatCLP(iva)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Cálculo de IVA (19%)',
+      };
+    } else if (sub === 1) {
+      const neto = randInt(2, 20) * 1000;
+      const iva = Math.round(neto * 0.19);
+      const total = neto + iva;
+      return {
+        id: qId,
+        prompt: `Un teclado cuesta ${formatCLP(neto)} valor neto más 19% de IVA. ¿Cuál es el precio final con IVA incluido?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(total),
+        explanation: `IVA = ${formatCLP(iva)}. Precio final = ${formatCLP(neto)} + ${formatCLP(iva)} = ${formatCLP(total)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Precio Final con IVA',
+      };
+    } else {
+      const pct = randChoice([15, 20, 25, 30, 40]);
+      const base = randInt(4, 25) * 1000;
+      const desc = (base * pct) / 100;
+      return {
+        id: qId,
+        prompt: `Una chaqueta de ${formatCLP(base)} tiene un ${pct}% de descuento. ¿Cuál es su precio final con el descuento aplicado?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: (base - desc).toString(),
+        explanation: `Descuento: ${formatCLP(desc)}. Precio final: ${formatCLP(base - desc)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Descuentos',
+      };
+    }
+  } else {
+    if (sub === 0) {
+      const cap = randInt(2, 10) * 10000;
+      const tasa = randChoice([4, 5, 6, 8, 10]);
+      const anos = randInt(2, 4);
+      const interes = Math.round((cap * tasa * anos) / 100);
+      return {
+        id: qId,
+        prompt: `Una cuenta de ahorro deposita ${formatCLP(cap)} con un interés simple anual del ${tasa}%. ¿Cuánto dinero ganará solo por concepto de intereses en ${anos} años?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: interes.toString(),
+        explanation: `Interés simple = Capital × tasa × años = ${cap} × ${tasa}% × ${anos} = ${formatCLP(interes)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Interés Simple',
+      };
+    } else if (sub === 1) {
+      const totalAlumnos = randInt(3, 9) * 100;
+      const pct = randChoice([20, 25, 30, 40]);
+      const part = (totalAlumnos * pct) / 100;
+      return {
+        id: qId,
+        prompt: `El ${pct}% de los estudiantes de un liceo corresponde a ${part} alumnos que participan en talleres deportivos. ¿Cuántos estudiantes tiene el liceo en total (100%)?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(totalAlumnos),
+        explanation: `(${part} × 100) ÷ ${pct} = ${totalAlumnos} estudiantes.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Hallar el 100%',
+      };
+    } else {
+      const base = randInt(4, 15) * 1000;
+      const pct = randChoice([15, 20, 25, 30, 40]);
+      const finalPrice = base - (base * pct) / 100;
+      return {
+        id: qId,
+        prompt: `Unas zapatillas tenían un precio normal de ${formatCLP(base)} y en liquidación quedaron en ${formatCLP(finalPrice)}. ¿Qué porcentaje de descuento se aplicó (solo número sin %)?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(pct),
+        explanation: `Rebaja = ${formatCLP(base - finalPrice)}. (${base - finalPrice} ÷ ${base}) × 100 = ${pct}%.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Porcentaje de Descuento',
+      };
+    }
+  }
+}
+
+function make8thPercentVariations(
+  level: 'facil' | 'medio' | 'dificil',
+  oa: LearningObjective,
+  qId: string,
+  v: number
+): Question {
+  const absV = Math.abs(v);
+  const sub = absV % 3;
+  if (level === 'facil') {
+    const pct = randChoice([10, 15, 20, 25, 30]);
+    const base = randInt(4, 25) * 1000;
+    if (sub === 0) {
+      const ans = base * (1 + pct / 100);
+      return {
+        id: qId,
+        prompt: `El precio de ${formatCLP(base)} sube un ${pct}%. ¿Cuál es el nuevo precio aplicando el factor ${formatDec(1 + pct / 100)}?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: Math.round(ans).toString(),
+        explanation: `${formatCLP(base)} × ${formatDec(1 + pct / 100)} = ${formatCLP(ans)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Aumento Porcentual',
+      };
+    } else if (sub === 1) {
+      const ans = base * (1 - pct / 100);
+      return {
+        id: qId,
+        prompt: `El monto inicial de ${formatCLP(base)} disminuye en un ${pct}%. ¿Cuál es el valor resultante usando el índice ${formatDec(1 - pct / 100)}?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: Math.round(ans).toString(),
+        explanation: `${formatCLP(base)} × ${formatDec(1 - pct / 100)} = ${formatCLP(ans)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Disminución Porcentual',
+      };
+    } else {
+      const isUp = absV % 2 === 0;
+      const factor = formatDec(isUp ? 1 + pct / 100 : 1 - pct / 100);
+      return {
+        id: qId,
+        prompt: `¿Por qué factor decimal se debe multiplicar un valor inicial para calcular directamente ${isUp ? `un aumento del ${pct}%` : `un descuento del ${pct}%`}?`,
+        visualType: 'none',
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(factor, [
+          formatDec(isUp ? 1 - pct / 100 : 1 + pct / 100),
+          formatDec(pct / 100),
+          formatDec(1 + pct / 10),
+        ]),
+        correctAnswer: factor,
+        explanation: `${isUp ? `1 + ${formatDec(pct / 100)}` : `1 − ${formatDec(pct / 100)}`} = ${factor}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Factor de Variación',
+      };
+    }
+  } else if (level === 'medio') {
+    const base = randInt(5, 20) * 1000;
+    const pctVar = randChoice([10, 20, 25, 30, 50]);
+    if (sub === 0) {
+      const nuevo = base + (base * pctVar) / 100;
+      return {
+        id: qId,
+        prompt: `Un producto costaba ${formatCLP(base)} y subió a ${formatCLP(nuevo)}. ¿De cuánto fue el porcentaje de aumento (solo número sin %)?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: pctVar.toString(),
+        explanation: `Aumento = ${formatCLP(nuevo - base)}. (${nuevo - base} ÷ ${base}) × 100 = ${pctVar}%.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Cálculo de Aumento %',
+      };
+    } else if (sub === 1) {
+      const nuevo = base - (base * pctVar) / 100;
+      return {
+        id: qId,
+        prompt: `El precio original de ${formatCLP(base)} bajó en oferta a ${formatCLP(nuevo)}. ¿Qué porcentaje de descuento se aplicó (solo número sin %)?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: pctVar.toString(),
+        explanation: `Rebaja = ${formatCLP(base - nuevo)}. (${base - nuevo} ÷ ${base}) × 100 = ${pctVar}%.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Cálculo de Descuento %',
+      };
+    } else {
+      const orig = randInt(4, 18) * 1000;
+      const pct = randChoice([20, 25, 50]);
+      const finalVal = Math.round(orig * (1 + pct / 100));
+      return {
+        id: qId,
+        prompt: `Después de aplicar un reajuste del +${pct}%, el precio final quedó en ${formatCLP(finalVal)}. ¿Cuál era el precio original antes del alza?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(orig),
+        explanation: `${formatCLP(finalVal)} ÷ ${formatDec(1 + pct / 100)} = ${formatCLP(orig)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Precio Original Previo',
+      };
+    }
+  } else {
+    const base = 10000 * randInt(1, 5);
+    const p1 = randChoice([10, 20]);
+    const p2 = randChoice([10, 25]);
+    if (sub === 0) {
+      const paso1 = base * (1 + p1 / 100);
+      const paso2 = Math.round(paso1 * (1 - p2 / 100));
+      return {
+        id: qId,
+        prompt: `El precio de una bicicleta era ${formatCLP(base)}. Primero subió un ${p1}% en temporada alta y luego bajó un ${p2}% en liquidación. ¿Cuál fue su precio final en pesos?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: paso2.toString(),
+        explanation: `Tras +${p1}% queda en ${formatCLP(paso1)}. Luego aplicando -${p2}% sobre ${formatCLP(paso1)} resulta ${formatCLP(paso2)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Variaciones Sucesivas',
+      };
+    } else if (sub === 1) {
+      const pctNeto = p1 + p2 + (p1 * p2) / 100;
+      return {
+        id: qId,
+        prompt: `Un servicio sube un ${p1}% en enero y vuelve a subir otro ${p2}% en julio sobre el nuevo valor. ¿Cuál fue el porcentaje TOTAL de aumento acumulado (ejemplo: 32 o 32,5)?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: formatDec(pctNeto),
+        explanation: `Factor total: ${formatDec(1 + p1 / 100)} × ${formatDec(1 + p2 / 100)} = ${formatDec((1 + p1 / 100) * (1 + p2 / 100))}, es decir un aumento acumulado de ${formatDec(pctNeto)}%.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Alzas Sucesivas Acumuladas',
+      };
+    } else {
+      const neto = randInt(2, 10) * 10000;
+      const conIva = Math.round(neto * 1.19);
+      const desc = randChoice([10, 20]);
+      const finalP = Math.round(conIva * (1 - desc / 100));
+      return {
+        id: qId,
+        prompt: `Una compra tiene valor neto de ${formatCLP(neto)}. Primero se le recarga el 19% de IVA y luego se aplica un ${desc}% de descuento al total con IVA. ¿Cuánto se paga finalmente?`,
+        visualType: 'none',
+        questionType: 'numeric',
+        correctAnswer: String(finalP),
+        explanation: `Con IVA: ${formatCLP(neto)} × 1,19 = ${formatCLP(conIva)}. Con ${desc}% de descuento: ${formatCLP(conIva)} × ${formatDec(1 - desc / 100)} = ${formatCLP(finalP)}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: IVA y Descuento Encadenado',
+      };
+    }
+  }
+}
+
+export function generateSpecializedNumbersAlgebraQuestion(
+  level: 'facil' | 'medio' | 'dificil',
+  grade: GradeLevel,
+  oa: LearningObjective,
+  qId: string,
+  variant: number
+): Question | null {
+  const fn = GENERATORS[makeKey(grade, oa.code)];
+  return fn ? fn(level, oa, qId, variant) : null;
+}

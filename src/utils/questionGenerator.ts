@@ -1,5 +1,9 @@
 import { Question, GradeLevel, DifficultyLevel, VisualType, ThematicAxis, LearningObjective } from '../types';
 import { MINEDUC_OBJECTIVES } from '../data/mineducCurriculum';
+import { generateSpecializedNumbersAlgebraQuestion } from './oaGeneratorsNumbersAlgebra';
+import { generateSpecializedGeometryQuestion } from './oaGeneratorsGeometry';
+import { generateSpecializedMeasurementQuestion } from './oaGeneratorsMeasurement';
+import { generateSpecializedDataProbQuestion } from './oaGeneratorsDataProb';
 
 export interface GenerationParams {
   grade: GradeLevel;
@@ -471,31 +475,36 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           prompt: `${name} ordena sus stickers coleccionables contando de ${step} en ${step}. Si ya anotó ${seq.join(', ')}, ¿cuál es el siguiente total que anotará?`,
           ctx: `${seq.join(' ➔ ')} ➔ ___`,
           ans: finalCount,
-          exp: `Sumamos ${step} al último término: ${seq[3]} + ${step} = ${finalCount}.`
+          exp: `Sumamos ${step} al último término: ${seq[3]} + ${step} = ${finalCount}.`,
+          cat: 'Nivel 3: Secuencia Progresiva'
         },
         {
           prompt: `Para el proyecto de reciclaje, el curso junta botellas de ${step} en ${step} cada semana. Llevan ${seq.join(', ')} botellas acumuladas. ¿Cuántas tendrán en la quinta semana?`,
           ctx: `${seq.join(', ')}, ___`,
           ans: finalCount,
-          exp: `Siguiendo la secuencia (+${step}), ${seq[3]} + ${step} = ${finalCount} botellas.`
+          exp: `Siguiendo la secuencia (+${step}), ${seq[3]} + ${step} = ${finalCount} botellas.`,
+          cat: 'Nivel 3: Conteo por Grupos'
         },
         {
-          prompt: `${name} ahorra monedas en su alcancía. Al contar de ${step} en ${step} obtuvo ${seq.join(', ')} pesos. ¿Cuánto dinero tendrá al agregar un grupo más de ${step}?`,
-          ctx: `${seq.join(', ')}, ?`,
-          ans: finalCount,
-          exp: `${seq[3]} + ${step} = ${finalCount}.`
+          prompt: `${name} ahorra monedas en su alcancía. Al contar de ${step} en ${step} obtuvo ${seq.join(', ')} pesos. ¿Cuánto dinero tendrá al agregar dos grupos más de ${step}?`,
+          ctx: `${seq.join(', ')}, ___, ?`,
+          ans: finalCount + step,
+          exp: `${seq[3]} + ${step} + ${step} = ${finalCount + step}.`,
+          cat: 'Nivel 3: Conteo con Dinero'
         },
         {
           prompt: `En un juego de saltos sobre la recta numérica, una rana parte en ${start + step * 5} y retrocede de ${step} en ${step}: ${start + step * 5}, ${start + step * 4}, ${start + step * 3}. ¿En qué número cae en el cuarto salto?`,
           ctx: `${start + step * 5}, ${start + step * 4}, ${start + step * 3}, ?`,
           ans: start + step * 2,
-          exp: `Restamos ${step} cada vez: ${start + step * 3} - ${step} = ${start + step * 2}.`
+          exp: `Restamos ${step} cada vez: ${start + step * 3} - ${step} = ${start + step * 2}.`,
+          cat: 'Nivel 3: Retroceso en Recta'
         },
         {
-          prompt: `Un libro tiene capítulos cada ${step} páginas. Si un capítulo comienza en la página ${start}, los siguientes comienzan en ${start + step} y ${start + step * 2}. ¿En qué página inicia el quinto capítulo?`,
+          prompt: `Un libro tiene capítulos cada ${step} páginas. Si el primer capítulo parte en la página ${start} y el tercero en la ${start + step * 2}, ¿en qué página inicia el quinto capítulo?`,
           ctx: `${start}, ${start + step}, ${start + step * 2}, ..., ?`,
           ans: finalCount,
-          exp: `Avanzando 4 intervalos de ${step}: ${start} + 4 × ${step} = ${finalCount}.`
+          exp: `Avanzando 4 intervalos de ${step}: ${start} + ${4 * step} = ${finalCount}.`,
+          cat: 'Nivel 3: Patrón de Intervalos'
         }
       ];
       const chosen = stories[v % stories.length];
@@ -509,7 +518,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -700,43 +709,67 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const before = v % 2 === 0;
       const ansPos = before ? refPos - 1 : refPos + 1;
       const ansOrd = pool.find(o => o.pos === ansPos)!;
-      const stories = [
-        {
-          prompt: `En la carrera escolar del colegio compitieron ${total} estudiantes. ${name} llegó a la meta justo ${before ? 'antes' : 'después'} del ${refOrd.word} (${refOrd.num}) lugar. ¿En qué lugar llegó ${name}?`,
-          ans: ansOrd.word,
-          exp: `El lugar inmediatamente ${before ? 'anterior' : 'posterior'} al ${refOrd.word} (${refOrd.num}) es el ${ansOrd.word} (${ansOrd.num}).`
-        },
-        {
-          prompt: `En un edificio de ${total} pisos, la sala de música está justo ${before ? 'un piso abajo' : 'un piso arriba'} del ${refOrd.word} (${refOrd.num}) piso. ¿En qué piso queda la sala de música?`,
-          ans: ansOrd.word,
-          exp: `${before ? 'Debajo' : 'Arriba'} del ${refOrd.num} piso está el ${ansOrd.num} (${ansOrd.word}) piso.`
-        },
-        {
-          prompt: `${name} subió ${refPos - 1} vagones desde la locomotora y luego avanzó ${before ? '0' : '2'} — espera: en un tren de ${total} vagones, el vagón comedor está justo ${before ? 'antes' : 'después'} del ${refOrd.word} (${refOrd.num}) vagón. ¿Cuál es su número ordinal?`,
-          ans: ansOrd.word,
-          exp: `Inmediatamente ${before ? 'antes' : 'después'} del ${refOrd.word} (${refOrd.num}) está el ${ansOrd.word} (${ansOrd.num}).`
-        },
-        {
-          prompt: `En la premiación de lectura escolar se entregaron ${total} diplomas en orden. ${name} subió al escenario inmediatamente ${before ? 'antes' : 'después'} de quien recibió el ${refOrd.word} (${refOrd.num}) diploma. ¿Qué lugar ordinal tuvo ${name}?`,
-          ans: ansOrd.word,
-          exp: `Corresponde al ${ansOrd.word} (${ansOrd.num}) diploma.`
-        }
-      ];
-      // Clean phrasing for vagón story
-      stories[2].prompt = `En un tren de ${total} vagones numerados desde la locomotora, el vagón comedor está justo ${before ? 'antes' : 'después'} del ${refOrd.word} (${refOrd.num}) vagón. ¿Qué posición ocupa el vagón comedor?`;
-      const chosen = stories[v % stories.length];
-      return {
-        id: qId,
-        prompt: chosen.prompt,
-        visualType: 'none',
-        questionType: 'multiple_choice',
-        options: uniqueMcOptions(chosen.ans, [refOrd.word, ...shuffle(allWords)]),
-        correctAnswer: chosen.ans,
-        explanation: chosen.exp,
-        oaCode: oa.code,
-        difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
-      };
+      const mode = v % 4;
+      if (mode === 0) {
+        return {
+          id: qId,
+          prompt: `En la carrera escolar compitieron ${total} estudiantes. ${name} llegó a la meta justo ${before ? 'antes' : 'después'} del ${refOrd.word} (${refOrd.num}) lugar. ¿En qué lugar llegó ${name}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ansOrd.word, [refOrd.word, ...shuffle(allWords)]),
+          correctAnswer: ansOrd.word,
+          explanation: `El lugar inmediatamente ${before ? 'anterior' : 'posterior'} al ${refOrd.word} (${refOrd.num}) es el ${ansOrd.word} (${ansOrd.num}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Posición Relativa en Carrera'
+        };
+      } else if (mode === 1) {
+        const puestosDetras = total - refPos;
+        return {
+          id: qId,
+          prompt: `En la fila del quiosco escolar hay ${total} estudiantes. Si ${name} ocupa el ${refOrd.word} (${refOrd.num}) lugar desde adelante, ¿cuántos estudiantes están DETRÁS de ${name}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: puestosDetras.toString(),
+          explanation: `De ${total} estudiantes en total, los primeros ${refPos} incluyen a ${name}, así que quedan ${total} - ${refPos} = ${puestosDetras} detrás.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Conteo en una Fila'
+        };
+      } else if (mode === 2) {
+        const jump = randInt(2, 3);
+        const startPos = before ? Math.min(total, refPos + jump) : Math.max(1, refPos - jump);
+        const startOrd = pool.find(o => o.pos === startPos)!;
+        return {
+          id: qId,
+          prompt: `Un tren tiene ${total} vagones numerados desde la locomotora. El vagón comedor está ${jump} vagones ${before ? 'más adelante' : 'más atrás'} que el ${startOrd.word} (${startOrd.num}) vagón. ¿Cuál es su posición ordinal?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(refOrd.word, [startOrd.word, ...shuffle(allWords)]),
+          correctAnswer: refOrd.word,
+          explanation: `${startPos} ${before ? '-' : '+'} ${jump} = ${refPos}, correspondiente al ${refOrd.word} (${refOrd.num}) vagón.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Desplazamiento Ordinal'
+        };
+      } else {
+        const posA = randInt(1, total - 3);
+        const posB = randInt(posA + 2, total);
+        const ordA = pool.find(o => o.pos === posA)!;
+        const ordB = pool.find(o => o.pos === posB)!;
+        const between = posB - posA - 1;
+        return {
+          id: qId,
+          prompt: `En un edificio de ${total} pisos, la biblioteca está en el ${ordA.word} (${ordA.num}) piso y el laboratorio en el ${ordB.word} (${ordB.num}) piso. ¿Cuántos pisos completos hay ENTRE ambos?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: between.toString(),
+          explanation: `Entre el piso ${posA} y el piso ${posB} hay ${posB} - ${posA} - 1 = ${between} pisos intermedios.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Pisos Intermedios'
+        };
+      }
     }
   },
 
@@ -907,22 +940,26 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `${name} anotó en su libreta que reunió "${safeWords}" pesos y luego recibió ${formatCLP(extra)} más. ¿Cuánto dinero tiene ahora en total?`,
           ans: safeN + extra,
-          exp: `"${safeWords}" equivale a ${safeN}. Sumando ${extra}: ${safeN} + ${extra} = ${safeN + extra}.`
+          exp: `"${safeWords}" equivale a ${safeN}. Sumando ${extra}: ${safeN} + ${extra} = ${safeN + extra}.`,
+          cat: 'Nivel 3: Lectura y Adición en Contexto'
         },
         {
           prompt: `En un cheque simbólico de la kermesse escolar dice: Páguese la cantidad de "${safeWords} pesos". ¿Qué número en cifras debe registrar la tesorera?`,
           ans: safeN,
-          exp: `"${safeWords}" escrito en cifras es ${safeN}.`
+          exp: `"${safeWords}" escrito en cifras es ${safeN}.`,
+          cat: 'Nivel 3: Traducción Palabras a Cifras'
         },
         {
           prompt: `El número de entrada para la rifa de la escuela de ${name} es el sucesor de "${safeWords}". ¿Cuál es el número de su boleto en cifras?`,
           ans: safeN + 1,
-          exp: `"${safeWords}" es ${safeN}, y su sucesor es ${safeN} + 1 = ${safeN + 1}.`
+          exp: `"${safeWords}" es ${safeN}, y su sucesor es ${safeN} + 1 = ${safeN + 1}.`,
+          cat: 'Nivel 3: Sucesor en Contexto'
         },
         {
-          prompt: `El letrero de kilometraje de la carretera marca "${safeWords}" km. Si el bus avanza ${extra} km más, ¿qué número marcará el letrero?`,
+          prompt: `El letrero de kilometraje de la carretera marca "${safeWords}" km. Si ya avanzaron ${Math.min(extra, safeN - 1)} km menos desde el origen, ¿cuántos km faltan si la meta está ${extra} km más adelante? (Indica la marca de la meta)`,
           ans: safeN + extra,
-          exp: `${safeN} + ${extra} = ${safeN + extra} km.`
+          exp: `${safeN} + ${extra} = ${safeN + extra} km.`,
+          cat: 'Nivel 3: Kilometraje y Registro'
         }
       ];
       const chosen = stories[v % stories.length];
@@ -935,7 +972,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -1111,22 +1148,26 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `En una colecta escolar, ${name1} reunió ${formatCLP(a)} y ${name2} reunió ${formatCLP(b)}. ¿Cuánto dinero más reunió quien juntó la mayor cantidad?`,
           ans: diff.toString(),
-          exp: `La diferencia es ${formatCLP(maxVal)} - ${formatCLP(minVal)} = ${formatCLP(diff)}.`
+          exp: `La diferencia es ${formatCLP(maxVal)} - ${formatCLP(minVal)} = ${formatCLP(diff)}.`,
+          cat: 'Nivel 3: Diferencia Monetaria'
         },
         {
           prompt: `En el campeonato matemático, ${name1} obtuvo ${a} puntos y ${name2} obtuvo ${b} puntos. ¿Cuántos puntos de diferencia hubo entre ambos?`,
           ans: diff.toString(),
-          exp: `${maxVal} - ${minVal} = ${diff} puntos de diferencia.`
+          exp: `${maxVal} - ${minVal} = ${diff} puntos de diferencia.`,
+          cat: 'Nivel 3: Comparación de Puntajes'
         },
         {
           prompt: `Tres amigos comparan sus pasos diarios: ${name1} dio ${a} pasos, ${name2} dio ${b} pasos y Lucas dio ${minVal + 1 === maxVal ? maxVal + 3 : Math.floor((a + b) / 2)} pasos. ¿Cuál fue la cantidad MENOR de pasos?`,
           ans: minVal.toString(),
-          exp: `El menor registro de pasos es ${minVal}.`
+          exp: `El menor registro de pasos es ${minVal}.`,
+          cat: 'Nivel 3: Mínimo en Datos Reales'
         },
         {
           prompt: `En la feria libre, una malla de limones cuesta ${formatCLP(a)} y una bandeja de frutillas cuesta ${formatCLP(b)}. ¿Cuál es el precio del producto MÁS CARO?`,
           ans: maxVal.toString(),
-          exp: `Al comparar ${formatCLP(a)} y ${formatCLP(b)}, el mayor precio es ${formatCLP(maxVal)}.`
+          exp: `Al comparar ${formatCLP(a)} y ${formatCLP(b)}, el mayor precio es ${formatCLP(maxVal)}.`,
+          cat: 'Nivel 3: Máximo en Compras'
         }
       ];
       const chosen = stories[v % stories.length];
@@ -1139,7 +1180,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -1210,7 +1251,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `La mitad de ${total} es ${ans} lápices.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Estimación con Referente'
+            categoryLabel: 'Nivel 1: Estimación de Mitad'
           };
         }
       } else {
@@ -1222,7 +1263,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             return {
               prompt: `${name} tiene ${ref} ${item} en una mano y un grupo casi igual, pero con ${delta} más, en la otra. ¿Cuántas ${item} tiene en el segundo grupo?`,
               ans: (ref + delta).toString(),
-              exp: `${ref} + ${delta} = ${ref + delta}.`
+              exp: `${ref} + ${delta} = ${ref + delta}.`,
+              cat: level === 'medio' ? 'Nivel 2: Referente con Diferencia' : 'Nivel 3: Comparación con Referente'
             };
           },
           () => {
@@ -1232,7 +1274,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             return {
               prompt: `En una bolsa hay cerca de ${c1} dulces y en otra cerca de ${c2} dulces. ¿Cuántos dulces estimas que hay en total?`,
               ans: total.toString(),
-              exp: `Sumamos los referentes: ${c1} + ${c2} = ${total} dulces.`
+              exp: `Sumamos los referentes: ${c1} + ${c2} = ${total} dulces.`,
+              cat: level === 'medio' ? 'Nivel 2: Suma Estimada hasta 20' : 'Nivel 3: Adición de Referentes'
             };
           },
           () => {
@@ -1241,7 +1284,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             return {
               prompt: `Un estuche lleno guarda ${full} gomas. Si ${name} sacó ${less} gomas, ¿cuántas gomas aproximadamente quedan dentro?`,
               ans: (full - less).toString(),
-              exp: `${full} − ${less} = ${full - less} gomas.`
+              exp: `${full} − ${less} = ${full - less} gomas.`,
+              cat: level === 'medio' ? 'Nivel 2: Resta Estimada hasta 20' : 'Nivel 3: Sustracción con Referente'
             };
           },
           () => {
@@ -1250,7 +1294,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             return {
               prompt: `${name} contó ${n} semillas para plantar en el huerto. ¿A cuál número referente está más cercano: 0, 10 o 20?`,
               ans: ans.toString(),
-              exp: `${n} está más cerca de ${ans}.`
+              exp: `${n} está más cerca de ${ans}.`,
+              cat: level === 'medio' ? 'Nivel 2: Cercanía a la Decena' : 'Nivel 3: Decena Referente'
             };
           }
         ];
@@ -1264,7 +1309,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: s.exp,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: level === 'medio' ? 'Nivel 2: Aplicación hasta 20' : 'Nivel 3: Resolución hasta 20'
+          categoryLabel: s.cat
         };
       }
     }
@@ -1276,7 +1321,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
     const roundedCen = Math.round(nCen / 100) * 100;
 
     if (level === 'facil') {
-      const arch = grade === '2_basico' ? v % 2 : v % 4;
+      const arch = grade === '2_basico' ? v % 4 : v % 4;
       if (arch === 0) {
         return {
           id: qId,
@@ -1308,6 +1353,34 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           difficulty: level,
           categoryLabel: 'Nivel 1: Identificar Redondeo'
         };
+      } else if (arch === 2 && grade === '2_basico') {
+        const ref = randChoice([10, 20, 30, 40, 50]);
+        const doubleRef = ref * 2;
+        return {
+          id: qId,
+          prompt: `Si un frasco tiene ${ref} bolitas y el otro tiene aproximadamente el DOBLE, ¿cuántas bolitas estimas que hay en el segundo frasco?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: doubleRef.toString(),
+          explanation: `Usando ${ref} como referente, el doble corresponde a ${doubleRef}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Estimación con Referente'
+        };
+      } else if (arch === 3 && grade === '2_basico') {
+        const refTotal = randChoice([20, 30, 40, 60, 80, 100]);
+        const halfRef = refTotal / 2;
+        return {
+          id: qId,
+          prompt: `Una caja llena tiene ${refTotal} lápices. Si se ha ocupado la MITAD, ¿cuántos lápices estimas que quedan en la caja?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: halfRef.toString(),
+          explanation: `La mitad de ${refTotal} es ${halfRef}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Estimación de Mitad'
+        };
       } else if (arch === 2) {
         return {
           id: qId,
@@ -1338,6 +1411,72 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         };
       }
     } else if (level === 'medio') {
+      if (grade === '2_basico') {
+        const arch = v % 4;
+        if (arch === 0) {
+          const a = randInt(12, 48);
+          const b = randInt(12, 48);
+          const rA = Math.round(a / 10) * 10;
+          const rB = Math.round(b / 10) * 10;
+          return {
+            id: qId,
+            prompt: `Redondea cada cantidad a la decena más cercana y estima la suma: ${a} + ${b}`,
+            context: `(${rA} + ${rB}) = ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: (rA + rB).toString(),
+            explanation: `${a} ≈ ${rA} y ${b} ≈ ${rB}. Suma estimada = ${rA + rB}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Estimar Adición hasta 100'
+          };
+        } else if (arch === 1) {
+          const big = randInt(52, 98);
+          const small = randInt(12, 44);
+          const rBig = Math.round(big / 10) * 10;
+          const rSmall = Math.round(small / 10) * 10;
+          return {
+            id: qId,
+            prompt: `Redondea ambos números a la decena más cercana para estimar la resta: ${big} - ${small}`,
+            context: `(${rBig} - ${rSmall}) = ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: (rBig - rSmall).toString(),
+            explanation: `${big} ≈ ${rBig} y ${small} ≈ ${rSmall}. Diferencia estimada = ${rBig - rSmall}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Estimar Sustracción hasta 100'
+          };
+        } else if (arch === 2) {
+          const half = 10 + ((v * 7 + randInt(0, 2)) % 41);
+          const ref = half * 2;
+          return {
+            id: qId,
+            prompt: `Un vaso referente contiene ${ref} porotos. Si otro vaso tiene aproximadamente la MITAD de esa cantidad, ¿cuántos porotos estimas que hay?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: half.toString(),
+            explanation: `Usando ${ref} como referente, la mitad es ${half} porotos.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Estimación con Referente'
+          };
+        } else {
+          const ref = 10 + ((v * 5 + randInt(0, 2)) % 41);
+          const dbl = ref * 2;
+          return {
+            id: qId,
+            prompt: `Una bolsa referente tiene ${ref} fichas. Una caja llena equivale aproximadamente al DOBLE de esa bolsa. ¿Cuántas fichas estimas en la caja?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: dbl.toString(),
+            explanation: `El doble del referente (${ref}) es ${dbl} fichas.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Estimación con Referente'
+          };
+        }
+      }
       const arch = v % 4;
       const a = randInt(21, 78);
       const b = randInt(18, 69);
@@ -1410,6 +1549,71 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         };
       }
     } else {
+      if (grade === '2_basico') {
+        const name = randChoice(CHILEAN_NAMES);
+        const arch = v % 4;
+        if (arch === 0) {
+          const ref = 10 + ((v * 5 + randInt(0, 2)) % 41);
+          const ans = ref * 2;
+          return {
+            id: qId,
+            prompt: `${name} tiene un frasco referente con ${ref} chapitas. En otro frasco más grande caben aproximadamente el DOBLE. ¿Cuántas chapitas estima en el frasco grande?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: ans.toString(),
+            explanation: `El doble del referente ${ref} es ${ans} chapitas.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Problemas con Referentes'
+          };
+        } else if (arch === 1) {
+          const c1 = randInt(18, 47);
+          const c2 = randInt(14, 46);
+          const r1 = Math.round(c1 / 10) * 10;
+          const r2 = Math.round(c2 / 10) * 10;
+          return {
+            id: qId,
+            prompt: `En el recreo, ${name} juntó ${c1} cartas y su amiga ${c2} cartas. Aproximando cada cantidad a la decena más cercana, ¿cuántas cartas estiman que tienen entre los dos?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: (r1 + r2).toString(),
+            explanation: `${c1} ≈ ${r1} y ${c2} ≈ ${r2}. Suma estimada = ${r1 + r2} cartas.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Estimar Sumas hasta 100'
+          };
+        } else if (arch === 2) {
+          const full = randInt(62, 98);
+          const less = randInt(18, 44);
+          const rFull = Math.round(full / 10) * 10;
+          const rLess = Math.round(less / 10) * 10;
+          return {
+            id: qId,
+            prompt: `Una caja tiene ${full} lápices y ${name} repartió ${less} lápices en su curso. Redondeando ambas cantidades a la decena más cercana, ¿cuántos lápices estima que quedan?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: (rFull - rLess).toString(),
+            explanation: `${full} ≈ ${rFull} y ${less} ≈ ${rLess}. Restan aproximadamente ${rFull - rLess} lápices.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Estimar Restas hasta 100'
+          };
+        } else {
+          const ans = 15 + ((v * 3 + randInt(0, 2)) % 36);
+          const cap = ans * 2;
+          return {
+            id: qId,
+            prompt: `Un álbum completo tiene espacio para ${cap} láminas. Si ${name} nota que lleva pegada aproximadamente la MITAD del álbum, ¿cuántas láminas estima que ya pegó?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: ans.toString(),
+            explanation: `La mitad del referente ${cap} es ${ans} láminas.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Problemas con Referentes'
+          };
+        }
+      }
       const price1 = randInt(160, 440);
       const price2 = randInt(210, 580);
       const rc1 = Math.round(price1 / 100) * 100;
@@ -1428,22 +1632,26 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `En el almacén escolar Don Pedro, un jugo cuesta ${formatCLP(price1)} y una barra de cereal cuesta ${formatCLP(price2)}. Si redondeas ambos precios a la centena más cercana, ¿cuál es el costo estimado total?`,
           ans: estTotal,
-          exp: `${price1} ≈ ${rc1} y ${price2} ≈ ${rc2}. Total estimado: ${formatCLP(estTotal)}.`
+          exp: `${price1} ≈ ${rc1} y ${price2} ≈ ${rc2}. Total estimado: ${formatCLP(estTotal)}.`,
+          cat: 'Nivel 3: Estimar Compras'
         },
         {
           prompt: `Al festival de la escuela asistieron ${asistentes1} apoderados en la mañana y ${asistentes2} en la tarde. Estimando cada número a la centena más cercana, ¿cuántas personas asistieron aproximadamente en total?`,
           ans: ra1 + ra2,
-          exp: `${asistentes1} ≈ ${ra1} y ${asistentes2} ≈ ${ra2}. Total aproximado: ${ra1 + ra2}.`
+          exp: `${asistentes1} ≈ ${ra1} y ${asistentes2} ≈ ${ra2}. Total aproximado: ${ra1 + ra2}.`,
+          cat: 'Nivel 3: Estimar Asistencia'
         },
         {
           prompt: `En su viaje por el norte de Chile, ${name} recorrió ${kmDia1} km el sábado y ${kmDia2} km el domingo. Si redondea ambos trayectos a la DECENA más cercana, ¿cuántos kilómetros estima que recorrió?`,
           ans: rk1 + rk2,
-          exp: `${kmDia1} ≈ ${rk1} y ${kmDia2} ≈ ${rk2}. Suma estimada: ${rk1 + rk2} km.`
+          exp: `${kmDia1} ≈ ${rk1} y ${kmDia2} ≈ ${rk2}. Suma estimada: ${rk1 + rk2} km.`,
+          cat: 'Nivel 3: Estimar Recorrido'
         },
         {
           prompt: `${name} lleva ${formatCLP(1000)} para comprar un cuaderno de ${formatCLP(price1 + 200)}. Redondeando el precio a la centena más cercana, ¿cuánto dinero estima que le quedará de vuelto?`,
           ans: 1000 - Math.round((price1 + 200) / 100) * 100,
-          exp: `${price1 + 200} ≈ ${Math.round((price1 + 200) / 100) * 100}. Vuelto estimado: ${1000 - Math.round((price1 + 200) / 100) * 100}.`
+          exp: `${price1 + 200} ≈ ${Math.round((price1 + 200) / 100) * 100}. Vuelto estimado: ${1000 - Math.round((price1 + 200) / 100) * 100}.`,
+          cat: 'Nivel 3: Estimar Vuelto'
         }
       ];
       const chosen = stories[v % stories.length];
@@ -1456,14 +1664,321 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
 
-  // 6. Valor Posicional y Descomposición
+  // 6. Valor Posicional y Descomposición (incluye 5° Básico OA 01 Grandes Números hasta 1.000.000.000)
   valor_posicional_descomposicion: (level, grade, oa, qId, variant) => {
     const v = Math.abs(variant);
+
+    // 5° Básico OA 01: Grandes números de más de 6 dígitos y menores que 1.000.000.000
+    if (grade === '5_basico') {
+      const cmi = randInt(1, 8);
+      const dmi = randInt(1, 9);
+      const umi = randInt(1, 9);
+      const cm = randInt(1, 9);
+      const dm = randInt(1, 9);
+      const um = randInt(1, 9);
+      const c = randInt(1, 9);
+      const d = randInt(1, 9);
+      const u = randInt(1, 9);
+      const bigN =
+        cmi * 100_000_000 +
+        dmi * 10_000_000 +
+        umi * 1_000_000 +
+        cm * 100_000 +
+        dm * 10_000 +
+        um * 1_000 +
+        c * 100 +
+        d * 10 +
+        u;
+      const fmtBig = bigN.toLocaleString('es-CL');
+
+      if (level === 'facil') {
+        const arch = v % 5;
+        if (arch === 0) {
+          const askCMi = v % 10 < 5;
+          const targetDigit = askCMi ? cmi : dmi;
+          const mult = askCMi ? 100_000_000 : 10_000_000;
+          const posName = askCMi ? 'CENTENAS DE MILLÓN (CMi)' : 'DECENAS DE MILLÓN (DMi)';
+          return {
+            id: qId,
+            prompt: `En el número ${fmtBig}, ¿cuál es el VALOR POSICIONAL del dígito ubicado en las ${posName}?`,
+            context: fmtBig,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: (targetDigit * mult).toString(),
+            explanation: `El dígito ${targetDigit} ocupa las ${posName.toLowerCase()}, por lo que vale ${targetDigit} × ${mult.toLocaleString('es-CL')} = ${(targetDigit * mult).toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Valor Posicional en Millones'
+          };
+        } else if (arch === 1) {
+          const posPool = [
+            { label: 'Unidades de Millón (UMi)', digit: umi },
+            { label: 'Decenas de Millón (DMi)', digit: dmi },
+            { label: 'Centenas de Mil (CM)', digit: cm },
+            { label: 'Decenas de Mil (DM)', digit: dm }
+          ];
+          const chosen = posPool[Math.floor(v / 5) % posPool.length];
+          return {
+            id: qId,
+            prompt: `Observa el gran número ${fmtBig}. ¿Qué dígito ocupa exactamente la posición de las ${chosen.label}?`,
+            context: fmtBig,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: chosen.digit.toString(),
+            explanation: `Contando de derecha a izquierda (U, D, C, UM, DM, CM, UMi, DMi, CMi), en ${chosen.label} está el dígito ${chosen.digit}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Identificar Posición'
+          };
+        } else if (arch === 2) {
+          const m = randInt(2, 49);
+          const mil = randInt(105, 890);
+          const un = randInt(10, 95);
+          const num = m * 1_000_000 + mil * 1_000 + un;
+          const exactStr = num.toString();
+          const numText = `${m} millones ${mil} mil ${un}`;
+          return {
+            id: qId,
+            prompt: `¿Cómo se escribe en cifras la cantidad "${numText}"?`,
+            context: numText,
+            visualType: 'multiple_choice' === 'multiple_choice' ? 'none' : 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(
+              num.toLocaleString('es-CL'),
+              [
+                (m * 100_000 + mil * 1_000 + un).toLocaleString('es-CL'),
+                (m * 1_000_000 + mil * 100 + un).toLocaleString('es-CL'),
+                (m * 1_000_000 + un * 1_000 + mil).toLocaleString('es-CL')
+              ]
+            ),
+            correctAnswer: num.toLocaleString('es-CL'),
+            explanation: `${m} millones aporta ${m} cifras en el período de los millones, seguido de ${mil} mil y ${exactStr.slice(-3)} unidades: ${num.toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Escritura de Millones'
+          };
+        } else if (arch === 3) {
+          const baseM = randInt(12, 95) * 1_000_000;
+          const d1 = baseM + randInt(150, 950) * 1_000;
+          const d2 = d1 + randInt(10_000, 90_000);
+          const d3 = d2 + randInt(500_000, 3_000_000);
+          const d4 = Math.max(1_000_000, d1 - randInt(500_000, 2_000_000));
+          const askMax = v % 10 < 5;
+          const ans = askMax ? d3 : d4;
+          return {
+            id: qId,
+            prompt: `¿Cuál de las siguientes cantidades de millones es ${askMax ? 'MAYOR' : 'MENOR'}?`,
+            visualType: 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(ans.toLocaleString('es-CL'), [
+              d1.toLocaleString('es-CL'),
+              d2.toLocaleString('es-CL'),
+              (askMax ? d4 : d3).toLocaleString('es-CL')
+            ]),
+            correctAnswer: ans.toLocaleString('es-CL'),
+            explanation: `Comparando primero los millones y luego las centenas de mil, ${ans.toLocaleString('es-CL')} es el ${askMax ? 'mayor' : 'menor'}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Comparación de Millones'
+          };
+        } else {
+          const factorCMi = randInt(2, 9);
+          const factorUMi = randInt(1, 8);
+          const factorCM = randInt(2, 9);
+          const composed = factorCMi * 100_000_000 + factorUMi * 1_000_000 + factorCM * 100_000;
+          return {
+            id: qId,
+            prompt: `¿Qué gran número se forma al componer ${factorCMi}00.000.000 + ${factorUMi}.000.000 + ${factorCM}00.000?`,
+            context: `${factorCMi} CMi + ${factorUMi} UMi + ${factorCM} CM`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: composed.toString(),
+            explanation: `Sumando según valor posicional obtenemos ${composed.toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Composición Estándar'
+          };
+        }
+      } else if (level === 'medio') {
+        const arch = v % 5;
+        if (arch === 0) {
+          const dA = randInt(2, 9);
+          const dB = randInt(1, 9);
+          const dC = randInt(1, 9);
+          const dD = randInt(1, 9);
+          const val = dA * 10_000_000 + dB * 1_000_000 + dC * 100_000 + dD * 1_000;
+          const correctExp = `${dA} × 10.000.000 + ${dB} × 1.000.000 + ${dC} × 100.000 + ${dD} × 1.000`;
+          return {
+            id: qId,
+            prompt: `¿Cuál es la descomposición EXPANDIDA (multiplicativa) correcta de ${val.toLocaleString('es-CL')}?`,
+            context: val.toLocaleString('es-CL'),
+            visualType: 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(correctExp, [
+              `${dA} × 1.000.000 + ${dB} × 100.000 + ${dC} × 10.000 + ${dD} × 1.000`,
+              `${dA} × 100.000.000 + ${dB} × 1.000.000 + ${dC} × 100.000 + ${dD} × 1.000`,
+              `${dA} × 10.000.000 + ${dB} × 1.000.000 + ${dC} × 10.000 + ${dD} × 100`
+            ]),
+            correctAnswer: correctExp,
+            explanation: `Cada dígito distinto de 0 se multiplica por su potencia de 10 posicional: ${correctExp}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Descomposición Expandida'
+          };
+        } else if (arch === 1) {
+          const roundUnit = v % 10 < 5 ? 1_000_000 : 10_000_000;
+          const targetRound = Math.round(bigN / roundUnit) * roundUnit;
+          return {
+            id: qId,
+            prompt: `Redondea el gran número ${fmtBig} a la ${roundUnit === 1_000_000 ? 'UNIDAD DE MILLÓN' : 'DECENA DE MILLÓN'} más cercana:`,
+            context: `${fmtBig} ≈ [ ? ]`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: targetRound.toString(),
+            explanation: `Observando la cifra inmediatamente a la derecha, se aproxima a ${targetRound.toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Redondeo de Millones'
+          };
+        } else if (arch === 2) {
+          const deltaPow = randChoice([100_000, 1_000_000, 10_000_000]);
+          const qty = randInt(1, 4);
+          const delta = deltaPow * qty;
+          const isAdd = v % 2 === 0;
+          const result = isAdd ? bigN + delta : bigN - delta;
+          const unitTxt = deltaPow === 100_000 ? 'centenas de mil' : deltaPow === 1_000_000 ? 'unidades de millón' : 'decenas de millón';
+          return {
+            id: qId,
+            prompt: `Si al número ${fmtBig} le ${isAdd ? 'sumas' : 'restas'} ${qty} ${unitTxt} (${delta.toLocaleString('es-CL')}), ¿qué número obtienes?`,
+            context: `${fmtBig} ${isAdd ? '+' : '-'} ${delta.toLocaleString('es-CL')}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: result.toString(),
+            explanation: `Solo varía la posición correspondiente en ${qty}: ${result.toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Variación Posicional'
+          };
+        } else if (arch === 3) {
+          const partHigh = cmi * 100_000_000 + dmi * 10_000_000 + umi * 1_000_000;
+          const rest = bigN - partHigh;
+          return {
+            id: qId,
+            prompt: `Completa la descomposición estándar encontrando el término faltante: ${fmtBig} = ${partHigh.toLocaleString('es-CL')} + [ ? ]`,
+            context: `${fmtBig} = ${partHigh.toLocaleString('es-CL')} + ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: rest.toString(),
+            explanation: `Restando la parte de los millones queda ${rest.toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Descomposición Aditiva'
+          };
+        } else {
+          const m = randInt(2, 9);
+          const equivUnits = m * 10;
+          return {
+            id: qId,
+            prompt: `¿A cuántas CENTENAS DE MIL (100.000) equivalen exactamente ${m} UNIDADES DE MILLÓN (${(m * 1_000_000).toLocaleString('es-CL')})?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: equivUnits.toString(),
+            explanation: `1 millón contiene 10 centenas de mil, por lo que ${m} millones = ${m} × 10 = ${equivUnits} centenas de mil.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Equivalencias de Orden'
+          };
+        }
+      } else {
+        const name = randChoice(CHILEAN_NAMES);
+        const pobA = randInt(12, 85) * 100_000 + randInt(1, 9) * 10_000;
+        const pobB = randInt(10, 75) * 100_000 + randInt(1, 9) * 10_000;
+        const arch = v % 5;
+        if (arch === 0) {
+          const mEscuelas = randInt(2, 7);
+          const presM = randInt(15, 65) * 1_000_000;
+          const totalPres = mEscuelas * 100_000_000 + presM;
+          return {
+            id: qId,
+            prompt: `El presupuesto regional anual para educación suma ${mEscuelas} centenas de millón y ${presM / 1_000_000} millones de pesos. ¿Cómo se escribe esa cifra total de pesos?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: totalPres.toString(),
+            explanation: `${mEscuelas}00.000.000 + ${presM.toLocaleString('es-CL')} = ${totalPres.toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Presupuesto en Millones'
+          };
+        } else if (arch === 1) {
+          const exactKm = randInt(12, 89) * 1_000_000 + randInt(210, 890) * 1_000;
+          const rounded = Math.round(exactKm / 1_000_000) * 1_000_000;
+          return {
+            id: qId,
+            prompt: `Un satélite orbital se encuentra a ${exactKm.toLocaleString('es-CL')} metros de cierta estación espacial. Para un informe científico, redondea esta distancia a la UNIDAD DE MILLÓN de metros más cercana:`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: rounded.toString(),
+            explanation: `El dígito de las centenas de mil define el redondeo a ${rounded.toLocaleString('es-CL')} m.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Redondeo Científico'
+          };
+        } else if (arch === 2) {
+          const mayor = Math.max(pobA, pobB);
+          const menor = Math.min(pobA, pobB);
+          const diff = mayor - menor;
+          return {
+            id: qId,
+            prompt: `En un censo regional, la Zona Norte registró ${mayor.toLocaleString('es-CL')} habitantes y la Zona Austral registró ${menor.toLocaleString('es-CL')} habitantes. ¿Cuál es la diferencia de población entre ambas zonas?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: diff.toString(),
+            explanation: `${mayor.toLocaleString('es-CL')} − ${menor.toLocaleString('es-CL')} = ${diff.toLocaleString('es-CL')} habitantes.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Censos y Diferencias'
+          };
+        } else if (arch === 3) {
+          const cmiVal = randInt(2, 6);
+          const dmiVal = randInt(1, 8);
+          const cmVal = randInt(3, 9);
+          const totalHab = cmiVal * 100_000_000 + dmiVal * 10_000_000 + cmVal * 100_000;
+          return {
+            id: qId,
+            prompt: `${name} lee en un atlas que un continente tiene (${cmiVal} × 100.000.000) + (${dmiVal} × 10.000.000) + (${cmVal} × 100.000) habitantes. ¿Cuál es el número total de habitantes?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: totalHab.toString(),
+            explanation: `${cmiVal}00.000.000 + ${dmiVal}0.000.000 + ${cmVal}00.000 = ${totalHab.toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Notación Expandida Real'
+          };
+        } else {
+          const dSet = shuffle([1, 2, 3, 5, 7, 8, 9]).slice(0, 7);
+          const maxN = Number([...dSet].sort((x, y) => y - x).join(''));
+          const minN = Number([...dSet].sort((x, y) => x - y).join(''));
+          const askMax = v % 2 === 0;
+          return {
+            id: qId,
+            prompt: `Con las 7 tarjetas numéricas [ ${dSet.join(' ] [ ')} ], sin repetir dígitos, ¿cuál es el ${askMax ? 'MAYOR' : 'MENOR'} número de 7 cifras (millones) que puedes formar?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: (askMax ? maxN : minN).toString(),
+            explanation: `Ordenando las cifras de ${askMax ? 'mayor a menor' : 'menor a mayor'} se forma ${(askMax ? maxN : minN).toLocaleString('es-CL')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Construcción de Millones'
+          };
+        }
+      }
+    }
+
     const scope = getGradeScope(grade);
     const n =
       grade === '1_basico'
@@ -1540,7 +2055,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         }
       }
 
-      const arch = grade === '2_basico' ? v % 3 : v % 4;
+      const arch = v % 4;
       if (arch === 0) {
         return {
           id: qId,
@@ -1581,6 +2096,19 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           difficulty: level,
           categoryLabel: 'Nivel 1: Valor Posicional'
         };
+      } else if (grade === '2_basico') {
+        return {
+          id: qId,
+          prompt: `¿Qué número se forma al juntar ${dDigit} decena${dDigit === 1 ? '' : 's'} y ${u} unidad${u === 1 ? '' : 'es'}?`,
+          context: `${dDigit * 10} + ${u} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: n.toString(),
+          explanation: `${dDigit} decenas (${dDigit * 10}) + ${u} unidades = ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Composición Numérica'
+        };
       } else {
         const askCen = umDigit === 0 || v % 2 === 0;
         const digit = askCen ? cDigit : umDigit;
@@ -1595,7 +2123,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `El dígito es ${digit} en las ${askCen ? 'centenas' : 'unidades de mil'}, por lo que vale ${digit * mult}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Valor Posicional'
+          categoryLabel: 'Nivel 1: Composición y Centenas'
         };
       }
     } else if (level === 'medio') {
@@ -1661,6 +2189,50 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         };
       }
     } else {
+      const name = randChoice(CHILEAN_NAMES);
+      if (grade === '1_basico' || grade === '2_basico') {
+        const decC = grade === '1_basico' ? 1 : randInt(2, 8);
+        const uniC = randInt(1, 9);
+        const tot = decC * 10 + uniC;
+        const stories = [
+          {
+            prompt: `${name} tiene ${decC} monedas de $10 y ${uniC} monedas de $1. ¿Cuánto dinero tiene en total?`,
+            ans: tot,
+            exp: `(${decC} × 10) + ${uniC} = $${tot}.`,
+            cat: 'Nivel 3: Monedas de $10 y $1'
+          },
+          {
+            prompt: `En la sala hay ${decC} cajas con 10 lápices cada una y ${uniC} lápices sueltos. ¿Cuántos lápices hay en total?`,
+            ans: tot,
+            exp: `${decC * 10} + ${uniC} = ${tot} lápices.`,
+            cat: 'Nivel 3: Agrupación en Decenas'
+          },
+          {
+            prompt: `Se reunieron ${tot} chapitas para reciclar y se guardaron en bolsas de a 10 chapitas. ¿Cuántas bolsas completas de 10 se llenaron?`,
+            ans: decC,
+            exp: `En ${tot}, el dígito de las decenas (${decC}) indica ${decC} bolsas completas.`,
+            cat: 'Nivel 3: Bolsas de 10'
+          },
+          {
+            prompt: `${name} obtuvo ${decC} fichas azules (valen 10 puntos) y ${uniC} fichas verdes (valen 1 punto). ¿Cuál fue su puntaje total?`,
+            ans: tot,
+            exp: `${decC * 10} + ${uniC} = ${tot} puntos.`,
+            cat: 'Nivel 3: Puntajes Posicionales'
+          }
+        ];
+        const chosen = stories[v % stories.length];
+        return {
+          id: qId,
+          prompt: chosen.prompt,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: chosen.ans.toString(),
+          explanation: chosen.exp,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: chosen.cat
+        };
+      }
       const billetes1000 = randInt(1, 8);
       const monedas100 = randInt(2, 9);
       const monedas10 = randInt(1, 9);
@@ -1668,27 +2240,30 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const cajas100 = randInt(2, 9);
       const bolsas10 = randInt(1, 9);
       const sueltos = randInt(1, 9);
-      const name = randChoice(CHILEAN_NAMES);
       const stories = [
         {
           prompt: `${name} tiene ${billetes1000} billetes de $1.000, ${monedas100} monedas de $100 y ${monedas10} monedas de $10. ¿Cuánto dinero tiene en total?`,
           ans: totalDinero,
-          exp: `(${billetes1000} × 1.000) + (${monedas100} × 100) + (${monedas10} × 10) = ${formatCLP(totalDinero)}.`
+          exp: `(${billetes1000} × 1.000) + (${monedas100} × 100) + (${monedas10} × 10) = ${formatCLP(totalDinero)}.`,
+          cat: 'Nivel 3: Conteo con Dinero'
         },
         {
           prompt: `En la bodega escolar hay ${cajas100} cajas de 100 lápices, ${bolsas10} estuches de 10 lápices y ${sueltos} lápices sueltos. ¿Cuántos lápices hay en total?`,
           ans: cajas100 * 100 + bolsas10 * 10 + sueltos,
-          exp: `${cajas100 * 100} + ${bolsas10 * 10} + ${sueltos} = ${cajas100 * 100 + bolsas10 * 10 + sueltos} lápices.`
+          exp: `${cajas100 * 100} + ${bolsas10 * 10} + ${sueltos} = ${cajas100 * 100 + bolsas10 * 10 + sueltos} lápices.`,
+          cat: 'Nivel 3: Composición en Contexto'
         },
         {
           prompt: `En un juego de puntería, cada ficha azul vale 100 puntos, cada ficha roja vale 10 puntos y cada ficha verde vale 1 punto. Si ${name} obtuvo ${monedas100} azules, ${monedas10} rojas y ${sueltos} verdes, ¿cuál fue su puntaje total?`,
           ans: monedas100 * 100 + monedas10 * 10 + sueltos,
-          exp: `${monedas100 * 100} + ${monedas10 * 10} + ${sueltos} = ${monedas100 * 100 + monedas10 * 10 + sueltos} puntos.`
+          exp: `${monedas100 * 100} + ${monedas10 * 10} + ${sueltos} = ${monedas100 * 100 + monedas10 * 10 + sueltos} puntos.`,
+          cat: 'Nivel 3: Valor Posicional en Juego'
         },
         {
           prompt: `El curso imprimió ${cajas100 * 100 + bolsas10 * 10 + sueltos} entradas para la peña folclórica y las guardó en talonarios de 100 entradas cada uno. ¿Cuántos talonarios completos de 100 lograron llenar?`,
           ans: cajas100,
-          exp: `La cifra de las centenas indica ${cajas100} talonarios completos de 100.`
+          exp: `La cifra de las centenas indica ${cajas100} talonarios completos de 100.`,
+          cat: 'Nivel 3: Agrupación en Centenas'
         }
       ];
       const chosen = stories[v % stories.length];
@@ -1701,7 +2276,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -1756,17 +2331,18 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
               explanation: `0 veces ${n} es siempre 0.`,
               oaCode: oa.code,
               difficulty: level,
-              categoryLabel: 'Nivel 1: Propiedad del 0'
+              categoryLabel: 'Nivel 1: Multiplicación con 0'
             };
           } else {
             return {
               id: qId,
-              prompt: `Calcula aplicando la propiedad del 1:`,
-              context: `1 × ${n} = ?`,
+              prompt: `¿Cuál propiedad explica que ${n} × 1 sea igual a ${n}?`,
+              context: `${n} × 1 = ${n}`,
               visualType: 'none',
-              questionType: 'numeric',
-              correctAnswer: n.toString(),
-              explanation: `1 × ${n} = ${n}.`,
+              questionType: 'multiple_choice',
+              options: ['Elemento neutro (del 1)', 'Propiedad absorbente (del 0)', 'Propiedad distributiva', 'División por cero'],
+              correctAnswer: 'Elemento neutro (del 1)',
+              explanation: `El 1 es el elemento neutro de la multiplicación porque todo número multiplicado por 1 se mantiene igual.`,
               oaCode: oa.code,
               difficulty: level,
               categoryLabel: 'Nivel 1: Propiedad del 1'
@@ -1785,7 +2361,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
               explanation: `Todo número dividido por 1 es igual al mismo número: ${n}.`,
               oaCode: oa.code,
               difficulty: level,
-              categoryLabel: 'Nivel 2: Aplicación Intermedia'
+              categoryLabel: 'Nivel 2: División por 1'
             };
           } else if (arch === 1) {
             return {
@@ -1820,17 +2396,20 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             {
               prompt: `${name} tiene ${cajas} cajas vacías, cada una con 0 lápices en su interior. ¿Cuántos lápices tiene en total?`,
               ans: 0,
-              exp: `${cajas} × 0 = 0 lápices.`
+              exp: `${cajas} × 0 = 0 lápices.`,
+              cat: 'Nivel 3: Multiplicación por 0'
             },
             {
               prompt: `${name} compró 1 estuche que trae ${n} lápices de colores. ¿Cuántos lápices compró en total?`,
               ans: n,
-              exp: `1 × ${n} = ${n} lápices.`
+              exp: `1 × ${n} = ${n} lápices.`,
+              cat: 'Nivel 3: Elemento Neutro (1)'
             },
             {
               prompt: `Hay ${n} chocolates para repartir por igual en 1 sola bandeja grande. ¿Cuántos chocolates quedan en esa bandeja?`,
               ans: n,
-              exp: `${n} ÷ 1 = ${n} chocolates.`
+              exp: `${n} ÷ 1 = ${n} chocolates.`,
+              cat: 'Nivel 3: División entre 1'
             }
           ];
           const chosen = stories[v % stories.length];
@@ -1843,7 +2422,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: chosen.exp,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 3: Resolución de Problemas'
+            categoryLabel: chosen.cat
           };
         }
       } else {
@@ -1851,48 +2430,107 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const n = randInt(5, 85);
         if (level === 'facil') {
           const arch = v % 3;
-          return {
-            id: qId,
-            prompt: arch === 0 ? `Aplica la propiedad del cero sumando:` : arch === 1 ? `Aplica la propiedad del cero restando:` : `Calcula mentalmente:`,
-            context: arch === 0 ? `${n} + 0 = ?` : arch === 1 ? `${n} - 0 = ?` : `0 + ${n} = ?`,
-            visualType: 'none',
-            questionType: 'numeric',
-            correctAnswer: n.toString(),
-            explanation: `Sumar o restar 0 no cambia el número: el resultado es ${n}.`,
-            oaCode: oa.code,
-            difficulty: level,
-            categoryLabel: 'Nivel 1: Ejercitación Básica'
-          };
+          if (arch === 0) {
+            return {
+              id: qId,
+              prompt: `Aplica la propiedad del cero sumando:`,
+              context: `${n} + 0 = ?`,
+              visualType: 'none',
+              questionType: 'numeric',
+              correctAnswer: n.toString(),
+              explanation: `Sumar 0 no cambia el número: ${n} + 0 = ${n}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 1: Propiedad en Adición'
+            };
+          } else if (arch === 1) {
+            return {
+              id: qId,
+              prompt: `Aplica la propiedad del cero restando:`,
+              context: `${n} - 0 = ?`,
+              visualType: 'none',
+              questionType: 'numeric',
+              correctAnswer: n.toString(),
+              explanation: `Restar 0 mantiene igual la cantidad: ${n} - 0 = ${n}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 1: Propiedad en Sustracción'
+            };
+          } else {
+            return {
+              id: qId,
+              prompt: `Calcula mentalmente con el cero al inicio:`,
+              context: `0 + ${n} = ?`,
+              visualType: 'none',
+              questionType: 'numeric',
+              correctAnswer: n.toString(),
+              explanation: `0 + ${n} = ${n}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 1: Elemento Neutro (0)'
+            };
+          }
         } else if (level === 'medio') {
           const arch = v % 3;
-          return {
-            id: qId,
-            prompt: `¿Qué número falta para que se cumpla la propiedad del cero?`,
-            context: arch === 0 ? `${n} + [ ? ] = ${n}` : arch === 1 ? `${n} - [ ? ] = ${n}` : `[ ? ] + 0 = ${n}`,
-            visualType: 'none',
-            questionType: 'numeric',
-            correctAnswer: (arch === 2 ? n : 0).toString(),
-            explanation: arch === 2 ? `${n} + 0 = ${n}.` : `El único número neutro aditivo es el 0.`,
-            oaCode: oa.code,
-            difficulty: level,
-            categoryLabel: 'Nivel 2: Aplicación Intermedia'
-          };
+          if (arch === 0) {
+            return {
+              id: qId,
+              prompt: `Completa la adición aplicando la propiedad del elemento neutro (0):`,
+              context: `${n} + [ ? ] = ${n}`,
+              visualType: 'none',
+              questionType: 'numeric',
+              correctAnswer: '0',
+              explanation: `El único número que sumado no cambia la cantidad es el 0.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 2: Incógnita en Adición'
+            };
+          } else if (arch === 1) {
+            return {
+              id: qId,
+              prompt: `¿Qué número debes restar a ${n} para que el resultado siga siendo ${n}?`,
+              context: `${n} - [ ? ] = ${n}`,
+              visualType: 'none',
+              questionType: 'numeric',
+              correctAnswer: '0',
+              explanation: `${n} - 0 = ${n}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 2: Incógnita en Resta'
+            };
+          } else {
+            return {
+              id: qId,
+              prompt: `Encuentra el número inicial que hace verdadera la suma con cero:`,
+              context: `[ ? ] + 0 = ${n}`,
+              visualType: 'none',
+              questionType: 'numeric',
+              correctAnswer: n.toString(),
+              explanation: `${n} + 0 = ${n}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 2: Igualdad con Cero'
+            };
+          }
         } else {
           const stories = [
             {
               prompt: `${name} juntó ${n} fichas en su estuche y no agregó ni perdió ninguna durante el recreo. ¿Con cuántas fichas terminó?`,
               ans: n,
-              exp: `${n} + 0 = ${n} fichas.`
+              exp: `${n} + 0 = ${n} fichas.`,
+              cat: 'Nivel 3: Adición con Cero'
             },
             {
               prompt: `En una bandeja había ${n} empanadas y nadie compró ninguna todavía (0 vendidas). ¿Cuántas empanadas quedan?`,
               ans: n,
-              exp: `${n} - 0 = ${n} empanadas.`
+              exp: `${n} - 0 = ${n} empanadas.`,
+              cat: 'Nivel 3: Sustracción con Cero'
             },
             {
               prompt: `${name} anotó ${n} puntos en el primer turno y 0 puntos en el segundo. ¿Cuál es su puntaje total?`,
               ans: n,
-              exp: `${n} + 0 = ${n} puntos.`
+              exp: `${n} + 0 = ${n} puntos.`,
+              cat: 'Nivel 3: Conteo sin Variación'
             }
           ];
           const chosen = stories[v % stories.length];
@@ -1905,7 +2543,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: chosen.exp,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 3: Resolución de Problemas'
+            categoryLabel: chosen.cat
           };
         }
       }
@@ -2031,17 +2669,20 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           {
             prompt: `${name} repartió ${total} dulces en partes iguales entre ${friends} amigos. ¿Cuántos dulces recibió cada amigo?`,
             ans: perFriend,
-            exp: `${total} ÷ ${friends} = ${perFriend} dulces.`
+            exp: `${total} ÷ ${friends} = ${perFriend} dulces.`,
+            cat: 'Nivel 3: Reparto Mental'
           },
           {
             prompt: `${name} compró ${friends} jugos a ${formatCLP(unit)} cada uno calculando mentalmente. ¿Cuánto pagó en total?`,
             ans: friends * unit,
-            exp: `${friends} × ${unit} = ${formatCLP(friends * unit)}.`
+            exp: `${friends} × ${unit} = ${formatCLP(friends * unit)}.`,
+            cat: 'Nivel 3: Cálculo Mental con Dinero'
           },
           {
             prompt: `En 10 bolsas iguales hay ${a} bolitas en cada bolsa. ¿Cuántas bolitas hay en total?`,
             ans: a * 10,
-            exp: `${a} × 10 = ${a * 10} bolitas.`
+            exp: `${a} × 10 = ${a * 10} bolitas.`,
+            cat: 'Nivel 3: Multiplicación por 10'
           }
         ];
         const chosen = stories[v % stories.length];
@@ -2054,7 +2695,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: chosen.exp,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Resolución de Problemas'
+          categoryLabel: chosen.cat
         };
       }
     }
@@ -2180,17 +2821,20 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           {
             prompt: `${name} tenía ${start} fichas en su mesa. Guardó ${lost} en su estuche y luego su compañera le prestó ${won} más. ¿Cuántas fichas tiene ahora sobre la mesa?`,
             ans: finalCount,
-            exp: `${start} - ${lost} = ${start - lost}, y luego + ${won} = ${finalCount}.`
+            exp: `${start} - ${lost} = ${start - lost}, y luego + ${won} = ${finalCount}.`,
+            cat: 'Nivel 3: Estrategia Dos Pasos'
           },
           {
             prompt: `En una caja hay ${lost + 5} lápices rojos y ${lost + 5} lápices azules. Usando dobles mentalmente, ¿cuántos lápices hay?`,
             ans: (lost + 5) * 2,
-            exp: `${lost + 5} + ${lost + 5} = ${(lost + 5) * 2} lápices.`
+            exp: `${lost + 5} + ${lost + 5} = ${(lost + 5) * 2} lápices.`,
+            cat: 'Nivel 3: Dobles en Contexto'
           },
           {
             prompt: `${name} quiere juntar 20 láminas y ya tiene ${start - lost}. ¿Cuántas láminas le faltan?`,
             ans: 20 - (start - lost),
-            exp: `20 - ${start - lost} = ${20 - (start - lost)} láminas.`
+            exp: `20 - ${start - lost} = ${20 - (start - lost)} láminas.`,
+            cat: 'Nivel 3: Completar hasta 20'
           }
         ];
         const chosen = stories[v % stories.length];
@@ -2203,7 +2847,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: chosen.exp,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Resolución de Problemas'
+          categoryLabel: chosen.cat
         };
       }
     }
@@ -2307,17 +2951,20 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `${name} tenía ${ini} láminas. En el recreo intercambió y entregó ${rest}, pero después consiguió ${gain} nuevas. ¿Cuántas láminas tiene ahora?`,
           ans: ini - rest + gain,
-          exp: `${ini} - ${rest} = ${ini - rest}. Luego ${ini - rest} + ${gain} = ${ini - rest + gain}.`
+          exp: `${ini} - ${rest} = ${ini - rest}. Luego ${ini - rest} + ${gain} = ${ini - rest + gain}.`,
+          cat: 'Nivel 3: Estrategia Dos Pasos'
         },
         {
           prompt: `En una caja hay ${a} bolitas verdes y ${a} bolitas rojas. Calcula mentalmente con dobles: ¿cuántas bolitas hay en total?`,
           ans: a * 2,
-          exp: `${a} + ${a} = ${a * 2} bolitas.`
+          exp: `${a} + ${a} = ${a * 2} bolitas.`,
+          cat: 'Nivel 3: Cálculo Mental con Dobles'
         },
         {
           prompt: `Para juntar 100 puntos en un juego, ${name} ya tiene ${rest + gain}. ¿Cuántos puntos le faltan?`,
           ans: 100 - (rest + gain),
-          exp: `100 - ${rest + gain} = ${100 - (rest + gain)} puntos.`
+          exp: `100 - ${rest + gain} = ${100 - (rest + gain)} puntos.`,
+          cat: 'Nivel 3: Completar Decena o Centena'
         }
       ];
       const chosen = stories[v % stories.length];
@@ -2330,7 +2977,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -2359,62 +3006,122 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
     if (titleLower.includes('inversa') || titleLower.includes('familia de operaciones')) {
       if (level === 'facil') {
         const arch = v % 3;
-        return {
-          id: qId,
-          prompt: arch === 0
-            ? `Si sabes que ${a} + ${b} = ${sum}, ¿cuánto es ${sum} - ${b}?`
-            : arch === 1
-              ? `Si sabes que ${a} + ${b} = ${sum}, ¿cuánto es ${sum} - ${a}?`
-              : `Si sabes que ${sum} - ${b} = ${a}, ¿cuánto es ${a} + ${b}?`,
-          context: arch === 0 ? `${sum} - ${b} = ?` : arch === 1 ? `${sum} - ${a} = ?` : `${a} + ${b} = ?`,
-          visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: (arch === 0 ? a : arch === 1 ? b : sum).toString(),
-          explanation: `Por familia de operaciones de ${a}, ${b} y ${sum}.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 1: Relación Inversa'
-        };
+        if (arch === 0) {
+          return {
+            id: qId,
+            prompt: `Si sabes que ${a} + ${b} = ${sum}, ¿cuánto es ${sum} - ${b}?`,
+            context: `${sum} - ${b} = ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: a.toString(),
+            explanation: `Por familia de operaciones de ${a}, ${b} y ${sum}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Relación Inversa'
+          };
+        } else if (arch === 1) {
+          return {
+            id: qId,
+            prompt: `Observa la resta ${sum} - ${b} = ${a}. ¿Qué adición inversa permite comprobarla?`,
+            visualType: 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(`${a} + ${b} = ${sum}`, [
+              `${sum} + ${b} = ${a}`,
+              `${sum} - ${a} = ${a + 1}`,
+              `${a} + ${sum} = ${b}`,
+            ]),
+            correctAnswer: `${a} + ${b} = ${sum}`,
+            explanation: `Para comprobar ${sum} - ${b} = ${a}, sumamos el sustraendo y la diferencia: ${a} + ${b} = ${sum}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Comprobar Resta'
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `Con los números ${a}, ${b} y ${sum}, completa la familia calculando ${a} + ${b} a partir de ${sum} - ${b} = ${a}:`,
+            context: `${a} + ${b} = ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: sum.toString(),
+            explanation: `Si ${sum} - ${b} = ${a}, entonces ${a} + ${b} = ${sum}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Familia de Operaciones'
+          };
+        }
       } else if (level === 'medio') {
         const arch = v % 3;
-        return {
-          id: qId,
-          prompt: `Completa la familia de operaciones usando la relación inversa:`,
-          context: arch === 0
-            ? `${sum} - ${a} = ${b}   →   ${b} + [ ? ] = ${sum}`
-            : arch === 1
-              ? `${a} + ${b} = ${sum}   →   ${sum} - [ ? ] = ${a}`
-              : `[ ? ] - ${b} = ${a}   (sabiendo que ${a} + ${b} = ${sum})`,
-          visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: (arch === 0 ? a : arch === 1 ? b : sum).toString(),
-          explanation: `Usando la operación inversa entre ${a}, ${b} y ${sum}.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 2: Familia de Operaciones'
-        };
+        if (arch === 0) {
+          return {
+            id: qId,
+            prompt: `Completa la familia de operaciones usando la relación inversa:`,
+            context: `${sum} - ${a} = ${b}   →   ${b} + [ ? ] = ${sum}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: a.toString(),
+            explanation: `Usando la operación inversa entre ${a}, ${b} y ${sum}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Familia de Operaciones'
+          };
+        } else if (arch === 1) {
+          return {
+            id: qId,
+            prompt: `¿Qué operación NO pertenece a la misma familia de operaciones de ${a} + ${b} = ${sum}?`,
+            visualType: 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(`${sum} + ${a} = ${b}`, [
+              `${b} + ${a} = ${sum}`,
+              `${sum} - ${a} = ${b}`,
+              `${sum} - ${b} = ${a}`,
+            ]),
+            correctAnswer: `${sum} + ${a} = ${b}`,
+            explanation: `Los cuatro hechos de la familia son ${a}+${b}=${sum}, ${b}+${a}=${sum}, ${sum}-${a}=${b} y ${sum}-${b}=${a}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Identificar Familia'
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `A partir de la suma ${a} + ${b} = ${sum}, encuentra el número que falta en la resta inversa:`,
+            context: `[ ? ] - ${b} = ${a}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: sum.toString(),
+            explanation: `Como ${a} + ${b} = ${sum}, el minuendo faltante es ${sum}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Minuendo Faltante'
+          };
+        }
       } else {
         const name = randChoice(CHILEAN_NAMES);
         const inverseStories = [
           {
             prompt: `${name} tenía ${a} láminas en su álbum y recibió algunas más hasta completar ${sum} en total. ¿Cuántas láminas recibió?`,
             ans: b,
-            exp: `Usando la operación inversa: ${sum} - ${a} = ${b} láminas.`
+            exp: `Usando la operación inversa: ${sum} - ${a} = ${b} láminas.`,
+            cat: 'Nivel 3: Incógnita de Adición'
           },
           {
             prompt: `Un libro tiene ${sum} páginas. Si ${name} ya leyó ${a} páginas, ¿cuántas páginas le faltan por leer?`,
             ans: b,
-            exp: `Como ${a} + ${b} = ${sum}, le faltan ${sum} - ${a} = ${b} páginas.`
+            exp: `Como ${a} + ${b} = ${sum}, le faltan ${sum} - ${a} = ${b} páginas.`,
+            cat: 'Nivel 3: Complemento Inverso'
           },
           {
             prompt: `Después de regalar ${b} bolitas, a ${name} le quedaron ${a} bolitas en su bolsa. ¿Cuántas bolitas tenía al principio?`,
             ans: sum,
-            exp: `Sumamos las que quedaron con las que regaló: ${a} + ${b} = ${sum} bolitas.`
+            exp: `Sumamos las que quedaron con las que regaló: ${a} + ${b} = ${sum} bolitas.`,
+            cat: 'Nivel 3: Cantidad Inicial'
           },
           {
             prompt: `En una caja había ${sum} lápices. Si después de repartir algunos quedaron ${a}, ¿cuántos lápices se repartieron?`,
             ans: b,
-            exp: `Comprobamos por la inversa: ${sum} - ${a} = ${b} lápices.`
+            exp: `Comprobamos por la inversa: ${sum} - ${a} = ${b} lápices.`,
+            cat: 'Nivel 3: Sustraendo en Contexto'
           }
         ];
         const chosen = inverseStories[v % inverseStories.length];
@@ -2427,7 +3134,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: chosen.exp,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Resolución de Problemas'
+          categoryLabel: chosen.cat
         };
       }
     }
@@ -2506,7 +3213,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Para encontrar el número faltante restamos: ${sum} - ${a} = ${b}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Sumando Faltante'
         };
       } else if (variantType === 1) {
         return {
@@ -2519,7 +3226,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Restamos ${sum} - ${b} = ${a}, porque ${a} + ${b} = ${sum}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Término Inicial'
         };
       } else if (variantType === 2) {
         return {
@@ -2532,7 +3239,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${sum} - ${b} = ${a}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Sustraendo Desconocido'
         };
       } else {
         return {
@@ -2545,42 +3252,39 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Sumamos el sustraendo y la diferencia: ${a} + ${b} = ${sum}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Término Desconocido'
+          categoryLabel: 'Nivel 2: Minuendo Desconocido'
         };
       }
     } else {
       const name = randChoice(CHILEAN_NAMES);
       if (grade === '1_basico' || grade === '2_basico') {
+        const mayor = Math.max(a, b);
+        const menor = Math.min(a, b);
+        const cExtra = randInt(1, Math.min(4, Math.max(1, 19 - a)));
         const grade12Stories = [
           {
             prompt: `${name} tenía ${sum} láminas repetidas y le regaló ${b} a su compañero de banco. ¿Cuántas láminas le quedaron?`,
             ans: a,
-            exp: `Restamos las láminas regaladas: ${sum} - ${b} = ${a}.`
+            exp: `Restamos las láminas regaladas: ${sum} - ${b} = ${a}.`,
+            cat: 'Nivel 3: Quitar y Restar'
           },
           {
             prompt: `En un árbol del patio había ${a} pajaritos y llegaron ${b} más a posarse en las ramas. ¿Cuántos pajaritos hay en total?`,
             ans: sum,
-            exp: `Sumamos ambas cantidades: ${a} + ${b} = ${sum} pajaritos.`
+            exp: `Sumamos ambas cantidades: ${a} + ${b} = ${sum} pajaritos.`,
+            cat: 'Nivel 3: Juntar y Sumar'
           },
           {
-            prompt: `En la biblioteca de aula hay ${sum} libros de cuentos, pero ${b} fueron prestados hoy. ¿Cuántos libros quedaron en el estante?`,
-            ans: a,
-            exp: `Calculamos la diferencia: ${sum} - ${b} = ${a} libros.`
+            prompt: `En una bandeja hay ${mayor} manzanas verdes y ${menor} manzanas rojas. ¿Cuántas manzanas verdes MÁS que rojas hay?`,
+            ans: mayor - menor,
+            exp: `Comparamos restando: ${mayor} - ${menor} = ${mayor - menor} más.`,
+            cat: 'Nivel 3: Comparación (Diferencia)'
           },
           {
-            prompt: `${name} recolectó ${a} tapitas azules y ${b} tapitas rojas para la clase de Arte. ¿Cuántas tapitas juntó en total?`,
-            ans: sum,
-            exp: `Sumamos las tapitas de ambos colores: ${a} + ${b} = ${sum}.`
-          },
-          {
-            prompt: `En un frasco hay ${sum} galletas de avena. Si entre dos hermanos se comen ${b} galletas en la once, ¿cuántas galletas quedan en el frasco?`,
-            ans: a,
-            exp: `Restamos: ${sum} - ${b} = ${a} galletas.`
-          },
-          {
-            prompt: `En una bandeja hay ${a} manzanas verdes y ${b} manzanas rojas. ¿Cuántas manzanas hay en la bandeja?`,
-            ans: sum,
-            exp: `Sumamos: ${a} + ${b} = ${sum} manzanas.`
+            prompt: `${name} tenía ${a} stickers, ganó ${cExtra} en un juego y luego perdió 1. ¿Cuántos stickers tiene ahora?`,
+            ans: a + cExtra - 1,
+            exp: `${a} + ${cExtra} = ${a + cExtra}, y luego ${a + cExtra} - 1 = ${a + cExtra - 1}.`,
+            cat: 'Nivel 3: Problema de Dos Pasos'
           }
         ];
         const chosen = grade12Stories[v % grade12Stories.length];
@@ -2593,7 +3297,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: chosen.exp,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Resolución de Problemas'
+          categoryLabel: chosen.cat
         };
       }
 
@@ -2601,31 +3305,37 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const pesoTotal = sum * 10;
       const pesoGasto = b * 10;
       const pesoVuelto = a * 10;
+      const extraStep = randInt(12, 45);
       const higherStories = [
         {
           prompt: `${name} fue a ${place} con ${formatCLP(pesoTotal)}. Si gastó ${formatCLP(pesoGasto)} en frutas y útiles, ¿cuánto dinero le quedó de vuelto?`,
           ans: pesoVuelto,
-          exp: `${formatCLP(pesoTotal)} - ${formatCLP(pesoGasto)} = ${formatCLP(pesoVuelto)}.`
+          exp: `${formatCLP(pesoTotal)} - ${formatCLP(pesoGasto)} = ${formatCLP(pesoVuelto)}.`,
+          cat: 'Nivel 3: Dinero y Vuelto'
         },
         {
           prompt: `Un camión que salió del Terminal Asoagro cargó ${a} kg de papas en la mañana y ${b} kg de zanahorias en la tarde. ¿Cuántos kilogramos transporta en total?`,
           ans: sum,
-          exp: `${a} kg + ${b} kg = ${sum} kg.`
+          exp: `${a} kg + ${b} kg = ${sum} kg.`,
+          cat: 'Nivel 3: Adición de Cantidades'
         },
         {
           prompt: `A la función de teatro escolar asistieron ${sum} personas en total. Si ${b} eran estudiantes, ¿cuántos adultos asistieron?`,
           ans: a,
-          exp: `${sum} - ${b} = ${a} adultos.`
+          exp: `${sum} - ${b} = ${a} adultos.`,
+          cat: 'Nivel 3: Parte Faltante'
         },
         {
-          prompt: `${name} ahorró ${formatCLP(pesoVuelto)} en marzo y ${formatCLP(pesoGasto)} en abril para comprar un libro. ¿Cuánto dinero ahorró entre los dos meses?`,
-          ans: pesoTotal,
-          exp: `${formatCLP(pesoVuelto)} + ${formatCLP(pesoGasto)} = ${formatCLP(pesoTotal)}.`
+          prompt: `En un estadio había ${sum} espectadores. En el descanso salieron ${b} personas pero luego entraron ${extraStep} más. ¿Cuántas personas quedaron al final?`,
+          ans: a + extraStep,
+          exp: `${sum} - ${b} = ${a}. Luego ${a} + ${extraStep} = ${a + extraStep} personas.`,
+          cat: 'Nivel 3: Problema de Dos Pasos'
         },
         {
           prompt: `La meta de lectura anual del curso es leer ${sum} páginas. Si ya han leído ${a} páginas, ¿cuántas páginas les faltan para cumplir la meta?`,
           ans: b,
-          exp: `${sum} - ${a} = ${b} páginas restantes.`
+          exp: `${sum} - ${a} = ${b} páginas restantes.`,
+          cat: 'Nivel 3: Comparación con Meta'
         }
       ];
       const chosen = higherStories[v % higherStories.length];
@@ -2638,7 +3348,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -2687,7 +3397,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${left} × ${right} = ${prod}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Ejercitación Básica'
+          categoryLabel: 'Nivel 1: Cálculo Directo'
         };
       } else if (fType === 1) {
         if (grade === '2_basico' || grade === '3_basico') {
@@ -2721,7 +3431,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${a} × ${b} = ${prod}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Ejercitación Básica'
+          categoryLabel: 'Nivel 1: Selección de Producto'
         };
       } else if (fType === 2) {
         const rows = grade === '2_basico' ? a : randInt(2, 8);
@@ -2742,20 +3452,36 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           };
         }
         const mult10 = randChoice([2, 3, 4, 5, 6, 7, 8, 9]) * 10;
-        const factor = randInt(3, 9);
+        const factor = grade === '5_basico' ? randChoice([2, 3, 4, 5, 6, 7, 8, 9]) * 10 : randInt(3, 9);
         return {
           id: qId,
-          prompt: `Calcula mentalmente el producto con múltiplo de 10:`,
+          prompt: `Calcula mentalmente anexando ceros:`,
           context: `${mult10} × ${factor} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: (mult10 * factor).toString(),
-          explanation: `Multiplicamos ${mult10 / 10} × ${factor} = ${(mult10 / 10) * factor} y agregamos un cero: ${mult10 * factor}.`,
+          explanation: `Multiplicamos ${mult10 / 10} × ${factor >= 10 ? factor / 10 : factor} y agregamos los ceros correspondientes: ${mult10 * factor}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Cálculo con Decenas'
         };
       } else {
+        if (grade === '5_basico') {
+          const tenA = Math.floor(a / 10) * 10;
+          const unitA = a % 10;
+          return {
+            id: qId,
+            prompt: `Descompone para multiplicar: (${tenA} × ${b}) + (${unitA} × ${b}) = ?`,
+            context: `${a} × ${b}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: prod.toString(),
+            explanation: `${tenA * b} + ${unitA * b} = ${prod}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Multiplicación por Descomposición'
+          };
+        }
         const vecesTxt = b === 2 ? 'el doble de' : b === 3 ? 'el triple de' : `${b} veces`;
         return {
           id: qId,
@@ -2767,7 +3493,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${b} × ${a} = ${prod}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Ejercitación Básica'
+          categoryLabel: 'Nivel 1: Doble, Triple y Múltiplos'
         };
       }
     } else if (level === 'medio') {
@@ -2783,20 +3509,22 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Dividiendo el producto entre el factor conocido: ${prod} ÷ ${b} = ${a}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Factor Desconocido'
         };
       } else if (mType === 1) {
+        const ra = Math.round(a / 10) * 10 || 10;
+        const rb = b >= 10 ? Math.round(b / 10) * 10 : b;
         return {
           id: qId,
-          prompt: `Encuentra el número faltante para que se cumpla la igualdad:`,
-          context: `${a} × [ ? ] = ${prod}`,
+          prompt: `Redondea ${b >= 10 ? 'ambos factores' : 'el primer factor'} a la decena más cercana y ESTIMA el producto de ${a} × ${b}:`,
+          context: `${ra} × ${rb} = ?`,
           visualType: 'none',
           questionType: 'numeric',
-          correctAnswer: b.toString(),
-          explanation: `El factor faltante es ${b}, ya que ${a} × ${b} = ${prod}.`,
+          correctAnswer: (ra * rb).toString(),
+          explanation: `${a} ≈ ${ra}${b >= 10 ? ` y ${b} ≈ ${rb}` : ''}. Producto estimado: ${ra} × ${rb} = ${ra * rb}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Estimación de Productos'
         };
       } else if (mType === 2) {
         const extra = randInt(12, 95);
@@ -2811,7 +3539,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Primero ${a} × ${b} = ${prod}. Luego ${prod} + ${extra} = ${total}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Multiplicación Combinada'
         };
       } else {
         const c1 = Math.floor(a / 10) * 10 || a;
@@ -2841,57 +3569,128 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${a} × ${b} = ${prod}, menos ${less} es igual a ${prod - less}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Producto y Diferencia'
         };
       }
     } else {
       const name = randChoice(CHILEAN_NAMES);
-      const scenarios = [
-        {
-          prompt: `En una librería escolar, ${name} compró ${b} cuadernos universitarios a ${formatCLP(a)} cada uno. ¿Cuánto dinero pagó en total?`,
-          exp: `${b} cuadernos × ${formatCLP(a)} = ${formatCLP(prod)}.`
-        },
-        {
-          prompt: `Un agricultor del Valle de Azapa embaló ${b} cajones con ${a} tomates en cada cajón para llevar al Terminal Asoagro. ¿Cuántos tomates embaló en total?`,
-          exp: `${b} cajones × ${a} tomates = ${prod} tomates.`
-        },
-        {
-          prompt: `Durante el entrenamiento de atletismo, ${name} dio ${b} vueltas completas a una pista que mide ${a} metros. ¿Cuántos metros recorrió en total?`,
-          exp: `${b} vueltas × ${a} metros = ${prod} metros.`
-        },
-        {
-          prompt: `En la biblioteca de la escuela hay ${b} estantes grandes, y en cada estante se ordenaron ${a} libros. ¿Cuántos libros hay en total en esos estantes?`,
-          exp: `${b} estantes × ${a} libros = ${prod} libros.`
-        },
-        {
-          prompt: `Para una jornada escolar se imprimieron ${b} cuadernillos de trabajo, cada uno con ${a} páginas. ¿Cuántas páginas se imprimieron en total?`,
-          exp: `${b} cuadernillos × ${a} páginas = ${prod} páginas.`
-        },
-        {
-          prompt: `Un camión repartidor transporta ${b} cajas cerradas de mercadería. Si cada caja contiene exactamente ${a} paquetes de galletas, ¿cuántos paquetes lleva el camión?`,
-          exp: `${b} cajas × ${a} paquetes = ${prod} paquetes.`
-        },
-        {
-          prompt: `${name} ahorró exactamente ${formatCLP(a)} cada semana durante ${b} semanas seguidas para comprar una mochila. ¿Cuánto dinero reunió en total?`,
-          exp: `${b} semanas × ${formatCLP(a)} = ${formatCLP(prod)}.`
-        },
-        {
-          prompt: `En ${b} sectores de las graderías del Estadio Carlos Dittborn de Arica se instalaron ${a} asientos por sector. ¿Cuántos asientos hay en total?`,
-          exp: `${b} sectores × ${a} asientos = ${prod} asientos.`
-        }
-      ];
-      const chosen = scenarios[v % scenarios.length];
-      return {
-        id: qId,
-        prompt: chosen.prompt,
-        visualType: 'none',
-        questionType: 'numeric',
-        correctAnswer: prod.toString(),
-        explanation: chosen.exp,
-        oaCode: oa.code,
-        difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
-      };
+      const arch = v % 6;
+      if (arch === 0) {
+        const directStories = [
+          {
+            prompt: `Un agricultor embaló ${b} cajones con ${a} tomates en cada cajón para llevar al mercado. ¿Cuántos tomates embaló en total?`,
+            exp: `${b} cajones × ${a} tomates = ${prod} tomates.`
+          },
+          {
+            prompt: `En una librería escolar, ${name} compró ${b} cuadernos a ${formatCLP(a)} cada uno. ¿Cuánto dinero pagó en total?`,
+            exp: `${b} cuadernos × ${formatCLP(a)} = ${formatCLP(prod)}.`
+          }
+        ];
+        const s = directStories[Math.floor(v / 6) % directStories.length];
+        return {
+          id: qId,
+          prompt: s.prompt,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: prod.toString(),
+          explanation: s.exp,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Multiplicación Directa'
+        };
+      } else if (arch === 1) {
+        // Dos pasos: (a * b) + extra o (a * b) - entregados
+        const useAdd = v % 2 === 0;
+        const delta = randInt(8, Math.max(10, Math.min(85, prod - 5)));
+        const ans = useAdd ? prod + delta : prod - delta;
+        return {
+          id: qId,
+          prompt: useAdd
+            ? `${name} ahorró ${formatCLP(a)} diarios durante ${b} días seguidos, y además su abuela le regaló ${formatCLP(delta)}. ¿Cuánto dinero juntó en total?`
+            : `Para una jornada escolar llegaron ${b} cajas con ${a} colaciones cada una. Si ya se entregaron ${delta} colaciones en el primer recreo, ¿cuántas colaciones quedan por entregar?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: ans.toString(),
+          explanation: useAdd
+            ? `Ahorro diario: ${b} × ${a} = ${prod}. Más ${delta} = ${ans}.`
+            : `Total inicial: ${b} × ${a} = ${prod}. Restantes: ${prod} - ${delta} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Dos Pasos'
+        };
+      } else if (arch === 2) {
+        // Comparación entre dos multiplicaciones
+        const a2 = Math.max(2, a - randInt(2, Math.min(6, a - 1)));
+        const b2 = Math.max(2, b - randInt(1, Math.min(5, b - 1)));
+        const prod2 = a2 * b2;
+        const diff = prod - prod2;
+        return {
+          id: qId,
+          prompt: `En una competencia de lectura, el curso A tiene ${b} estudiantes que leyeron ${a} páginas cada uno, y el curso B tiene ${b2} estudiantes que leyeron ${a2} páginas cada uno. ¿Cuántas páginas MÁS leyó el curso A que el curso B?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: diff.toString(),
+          explanation: `Curso A: ${b} × ${a} = ${prod}. Curso B: ${b2} × ${a2} = ${prod2}. Diferencia: ${prod} - ${prod2} = ${diff} páginas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación de Productos'
+        };
+      } else if (arch === 3) {
+        // Arreglo rectangular / superficie
+        return {
+          id: qId,
+          prompt: `Un patio rectangular de la escuela tiene ${b} filas con ${a} baldosas en cada fila. ¿Cuántas baldosas cubren todo el patio?`,
+          visualType: 'geometry_shape',
+          visualData: { shape: 'rectangulo', width: a, height: b, unit: 'baldosas' },
+          questionType: 'numeric',
+          correctAnswer: prod.toString(),
+          explanation: `Área del arreglo rectangular: ${b} filas × ${a} columnas = ${prod} baldosas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Arreglo Rectangular'
+        };
+      } else if (arch === 4) {
+        // Verificación de presupuesto / alcance
+        const hasEnough = v % 12 < 6;
+        const extraCash = randInt(5, 35) * 10;
+        const cash = hasEnough ? prod + extraCash : Math.max(10, prod - extraCash);
+        const unitLabel = grade === '5_basico' ? 'pesos' : 'pesos';
+        const correctOpt = hasEnough
+          ? `Sí alcanza y sobran $${cash - prod}`
+          : `No alcanza, faltan $${prod - cash}`;
+        return {
+          id: qId,
+          prompt: `El centro de alumnos tiene $${cash} para comprar ${b} talonarios de rifa a $${a} ${unitLabel} cada uno. ¿Le alcanza el dinero?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correctOpt, [
+            hasEnough ? `No alcanza, faltan $${extraCash}` : `Sí alcanza y sobran $${extraCash}`,
+            hasEnough ? `Sí alcanza y sobran $${extraCash + 100}` : `No alcanza, faltan $${extraCash + 100}`,
+            'Alcanza exacto sin vuelto'
+          ]),
+          correctAnswer: correctOpt,
+          explanation: `El costo total es ${b} × $${a} = $${prod}. Comparado con $${cash}, la diferencia es $${Math.abs(cash - prod)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Evaluación de Presupuesto'
+        };
+      } else {
+        // Doble producto combinado: total de dos tipos de cajas/artículos
+        const c2 = randInt(2, 6);
+        const p2 = grade === '5_basico' ? randInt(11, 25) : randInt(2, 9);
+        const totalAll = prod + c2 * p2;
+        return {
+          id: qId,
+          prompt: `Una bodega despachó ${b} cajas grandes de ${a} cuadernos cada una y ${c2} cajas chicas de ${p2} cuadernos cada una. ¿Cuántos cuadernos despachó en total?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: totalAll.toString(),
+          explanation: `Cajas grandes: ${b} × ${a} = ${prod}. Cajas chicas: ${c2} × ${p2} = ${c2 * p2}. Total: ${totalAll} cuadernos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Suma de Dos Productos'
+        };
+      }
     }
   },
 
@@ -3024,40 +3823,43 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       }
     } else {
       const name = randChoice(CHILEAN_NAMES);
-      const place = randChoice(CHILEAN_PLACES);
+      const resto = randInt(1, divisor - 1);
       const scenarios = [
         {
-          prompt: `El profesor de matemáticas de la escuela debe repartir ${dividendo} guías de ejercicios en partes iguales entre ${divisor} grupos de estudiantes. ¿Cuántas guías recibe cada grupo?`,
-          exp: `${dividendo} guías ÷ ${divisor} grupos = ${cociente} guías por grupo.`
+          prompt: `El profesor debe repartir ${dividendo} guías de ejercicios en partes iguales entre ${divisor} grupos de estudiantes. ¿Cuántas guías recibe cada grupo?`,
+          ans: cociente,
+          exp: `${dividendo} guías ÷ ${divisor} grupos = ${cociente} guías por grupo.`,
+          cat: 'Nivel 3: Reparto Equitativo'
         },
         {
-          prompt: `${name} quiere guardar ${dividendo} láminas de colección en ${divisor} sobres, poniendo la misma cantidad en cada uno. ¿Cuántas láminas irá en cada sobre?`,
-          exp: `${dividendo} ÷ ${divisor} = ${cociente} láminas en cada sobre.`
-        },
-        {
-          prompt: `Una cuerda de ${dividendo} metros de largo se cortó en ${divisor} trozos iguales para una actividad deportiva. ¿Cuánto mide cada trozo en metros?`,
-          exp: `${dividendo} m ÷ ${divisor} = ${cociente} metros por trozo.`
-        },
-        {
-          prompt: `Entre ${divisor} amigos pagaron en partes iguales una cuenta en ${place} de ${formatCLP(dividendo * 10)}. ¿Cuánto pagó cada amigo?`,
+          prompt: `Entre ${divisor} amigos pagaron en partes iguales una cuenta de ${formatCLP(dividendo * 10)}. ¿Cuánto pagó cada amigo?`,
           ans: cociente * 10,
-          exp: `${formatCLP(dividendo * 10)} ÷ ${divisor} = ${formatCLP(cociente * 10)} cada uno.`
+          exp: `${formatCLP(dividendo * 10)} ÷ ${divisor} = ${formatCLP(cociente * 10)} cada uno.`,
+          cat: 'Nivel 3: Reparto con Dinero'
         },
         {
-          prompt: `En una cosecha de naranjas en Azapa se recolectaron ${dividendo} frutas y se empacaron equitativamente en ${divisor} mallas. ¿Cuántas naranjas hay en cada malla?`,
-          exp: `${dividendo} ÷ ${divisor} = ${cociente} naranjas por malla.`
+          prompt: `En el huerto se cosecharon ${dividendo + resto} naranjas y se guardaron en bolsas de ${divisor} unidades cada una. ¿Cuántas naranjas SOBRARON sin alcanzar a llenar otra bolsa?`,
+          ans: resto,
+          exp: `${dividendo + resto} ÷ ${divisor} = ${cociente} bolsas y sobra un resto de ${resto} naranjas.`,
+          cat: 'Nivel 3: Interpretación del Resto'
+        },
+        {
+          prompt: `Se envasaron ${dividendo} litros de aceite en bidones de ${divisor} litros cada uno. ¿Cuántos bidones completos se llenaron exactamente?`,
+          ans: cociente,
+          exp: `${dividendo} ÷ ${divisor} = ${cociente} bidones.`,
+          cat: 'Nivel 3: Agrupamiento por Medida'
+        },
+        {
+          prompt: `Para trasladar a ${dividendo + resto} estudiantes en furgones con capacidad máxima de ${divisor} pasajeros cada uno, ¿cuántos furgones se necesitan como MÍNIMO para que no quede nadie abajo?`,
+          ans: cociente + 1,
+          exp: `${dividendo + resto} ÷ ${divisor} = ${cociente} y sobran ${resto}, por lo que se requiere 1 furgón adicional: ${cociente + 1} furgones.`,
+          cat: 'Nivel 3: Resto con Aproximación'
         },
         {
           prompt: `Un libro tiene ${dividendo} páginas y ${name} planea leerlo completo en ${divisor} días, avanzando la misma cantidad cada día. ¿Cuántas páginas debe leer diariamente?`,
-          exp: `${dividendo} páginas ÷ ${divisor} días = ${cociente} páginas diarias.`
-        },
-        {
-          prompt: `Se envasaron ${dividendo} litros de aceite de oliva de Azapa en bidones de ${divisor} litros cada uno. ¿Cuántos bidones se llenaron exactamente?`,
-          exp: `${dividendo} ÷ ${divisor} = ${cociente} bidones.`
-        },
-        {
-          prompt: `En una jornada deportiva participaron ${dividendo} estudiantes organizados en equipos de ${divisor} jugadores. ¿Cuántos equipos completos se formaron?`,
-          exp: `${dividendo} ÷ ${divisor} = ${cociente} equipos.`
+          ans: cociente,
+          exp: `${dividendo} páginas ÷ ${divisor} días = ${cociente} páginas diarias.`,
+          cat: 'Nivel 3: Tasa Diaria'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -3066,11 +3868,11 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         prompt: chosen.prompt,
         visualType: 'none',
         questionType: 'numeric',
-        correctAnswer: (chosen.ans ?? cociente).toString(),
+        correctAnswer: chosen.ans.toString(),
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -3224,7 +4026,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             prompt: `En la librería, ${name} compró 1 cuaderno a ${formatCLP(pCuaderno)} y ${cantLapices} lápices a ${formatCLP(pLapiz)} cada uno. ¿Cuánto pagó en total?`,
             context: `${pCuaderno} + (${cantLapices} × ${pLapiz}) = ?`,
             ans: total,
-            exp: `${cantLapices} × ${pLapiz} = ${cantLapices * pLapiz}. Sumado al cuaderno: ${formatCLP(total)}.`
+            exp: `${cantLapices} × ${pLapiz} = ${cantLapices * pLapiz}. Sumado al cuaderno: ${formatCLP(total)}.`,
+            cat: 'Nivel 3: Costo Total Combinado'
           };
         },
         () => {
@@ -3236,7 +4039,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             prompt: `${name} tenía ${cajas} cajas con ${porCaja} plumones cada una y entregó ${regalados} plumones al taller de arte. ¿Cuántos plumones le quedaron?`,
             context: `(${cajas} × ${porCaja}) - ${regalados} = ?`,
             ans: quedan,
-            exp: `${cajas} × ${porCaja} = ${cajas * porCaja} plumones. Menos ${regalados} = ${quedan} plumones.`
+            exp: `${cajas} × ${porCaja} = ${cajas * porCaja} plumones. Menos ${regalados} = ${quedan} plumones.`,
+            cat: 'Nivel 3: Producto y Resta'
           };
         },
         () => {
@@ -3248,19 +4052,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             prompt: `En el quiosco escolar, ${name} compró ${cant} jugos naturales a ${formatCLP(precio)} cada uno y pagó con un billete de ${formatCLP(billete)}. ¿Cuánto vuelto recibió?`,
             context: `${billete} - (${cant} × ${precio}) = ?`,
             ans: vuelto,
-            exp: `Gasto: ${cant} × ${precio} = ${formatCLP(cant * precio)}. Vuelto: ${formatCLP(billete)} - ${formatCLP(cant * precio)} = ${formatCLP(vuelto)}.`
-          };
-        },
-        () => {
-          const buses = randInt(2, 5);
-          const ninosPorBus = randInt(18, 28);
-          const adultos = randInt(4, 10);
-          const totalPersonas = buses * ninosPorBus + adultos;
-          return {
-            prompt: `A un paseo al Morro de Arica fueron ${buses} buses con ${ninosPorBus} estudiantes cada uno, más ${adultos} profesores acompañantes. ¿Cuántas personas viajaron en total?`,
-            context: `(${buses} × ${ninosPorBus}) + ${adultos} = ?`,
-            ans: totalPersonas,
-            exp: `Estudiantes: ${buses} × ${ninosPorBus} = ${buses * ninosPorBus}. Total con profesores: ${totalPersonas} personas.`
+            exp: `Gasto: ${cant} × ${precio} = ${formatCLP(cant * precio)}. Vuelto: ${formatCLP(billete)} - ${formatCLP(cant * precio)} = ${formatCLP(vuelto)}.`,
+            cat: 'Nivel 3: Vuelto con Billete'
           };
         },
         () => {
@@ -3274,7 +4067,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             prompt: `Se juntaron ${aTotal} libros de una campaña y ${adjExtra} libros donados por apoderados. Si el total se reparte en partes iguales entre ${grupos} cursos, ¿cuántos libros recibe cada curso?`,
             context: `(${aTotal} + ${adjExtra}) ÷ ${grupos} = ?`,
             ans: porGrupo,
-            exp: `Total de libros: ${aTotal} + ${adjExtra} = ${exactSum}. Al dividir en ${grupos} cursos: ${porGrupo} libros por curso.`
+            exp: `Total de libros: ${aTotal} + ${adjExtra} = ${exactSum}. Al dividir en ${grupos} cursos: ${porGrupo} libros por curso.`,
+            cat: 'Nivel 3: Paréntesis y Reparto'
           };
         },
         () => {
@@ -3286,7 +4080,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             prompt: `${name} compró en la feria ${cA} kg de naranjas a ${formatCLP(pA)} el kilo y ${cB} kg de manzanas a ${formatCLP(pB)} el kilo. ¿Cuánto gastó en total?`,
             context: `(${cA} × ${pA}) + (${cB} × ${pB}) = ?`,
             ans: cA * pA + cB * pB,
-            exp: `Naranjas: ${formatCLP(cA * pA)}. Manzanas: ${formatCLP(cB * pB)}. Total: ${formatCLP(cA * pA + cB * pB)}.`
+            exp: `Naranjas: ${formatCLP(cA * pA)}. Manzanas: ${formatCLP(cB * pB)}. Total: ${formatCLP(cA * pA + cB * pB)}.`,
+            cat: 'Nivel 3: Dos Productos Sumados'
           };
         }
       ];
@@ -3301,7 +4096,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -3474,32 +4269,26 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `Dos buses escolares salen de la escuela. La micro A sale cada ${a} minutos y la micro B cada ${b} minutos. Si salieron juntos a las 08:00, ¿en cuántos minutos volverán a coincidir en la salida?`,
           ans: lcm,
-          exp: `El mínimo común múltiplo de ${a} y ${b} es ${lcm} minutos.`
-        },
-        {
-          prompt: `En el patio escolar hay dos luces decorativas que parpadean: la luz verde se enciende cada ${a} segundos y la luz azul cada ${b} segundos. Si coincidieron recién, ¿en cuántos segundos volverán a encenderse al mismo tiempo?`,
-          ans: lcm,
-          exp: `mcm(${a}, ${b}) = ${lcm} segundos.`
+          exp: `El mínimo común múltiplo de ${a} y ${b} es ${lcm} minutos.`,
+          cat: 'Nivel 3: Coincidencias (mcm)'
         },
         {
           prompt: `${name} riega las plantas de la huerta cada ${a} días y abona el suelo cada ${b} días. Si hoy hizo ambas tareas, ¿en cuántos días volverán a coincidir?`,
           ans: lcm,
-          exp: `mcm(${a}, ${b}) = ${lcm} días.`
-        },
-        {
-          prompt: `En la escuela, el taller de robótica se realiza cada ${a} días y el taller de música cada ${b} días. Si hoy coincidieron ambos talleres, ¿después de cuántos días volverán a coincidir?`,
-          ans: lcm,
-          exp: `El menor múltiplo común de ${a} y ${b} es ${lcm} días.`
-        },
-        {
-          prompt: `Dos relojes de laboratorio emiten una señal sonora: uno cada ${a} minutos y otro cada ${b} minutos. Si sonaron juntos al mediodía, ¿cuántos minutos pasarán hasta que vuelvan a sonar juntos?`,
-          ans: lcm,
-          exp: `mcm(${a}, ${b}) = ${lcm} minutos.`
+          exp: `mcm(${a}, ${b}) = ${lcm} días.`,
+          cat: 'Nivel 3: Periodicidad (mcm)'
         },
         {
           prompt: `Se quieren cortar dos cintas de ${a * 4} cm y ${b * 4} cm en trozos iguales de la MAYOR longitud posible sin que sobre cinta. ¿Cuántos centímetros debe medir cada trozo?`,
           ans: gcd(a * 4, b * 4),
-          exp: `El Máximo Común Divisor entre ${a * 4} y ${b * 4} es ${gcd(a * 4, b * 4)} cm.`
+          exp: `El Máximo Común Divisor entre ${a * 4} y ${b * 4} es ${gcd(a * 4, b * 4)} cm.`,
+          cat: 'Nivel 3: Reparto Máximo (MCD)'
+        },
+        {
+          prompt: `En un salón de clases se quieren ordenar ${a * b} sillas en filas exactas de más de 1 fila y más de 1 silla. ¿Cuántas sillas irían por fila si arman exactamente ${a} filas?`,
+          ans: b,
+          exp: `${a * b} ÷ ${a} = ${b} sillas por fila (factor exacto).`,
+          cat: 'Nivel 3: Factores y Arreglos'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -3512,7 +4301,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -4073,32 +4862,32 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `Para preparar jugo en el casino escolar se usan ${a} cucharadas de concentrado por cada ${b} litros de agua. Si se quieren preparar ${bExt} litros de agua, ¿cuántas cucharadas de concentrado se necesitan?`,
           ans: aExt,
-          exp: `Como el agua aumentó ×${factor} (${b} × ${factor} = ${bExt}), se necesitan ${a} × ${factor} = ${aExt} cucharadas.`
+          exp: `Como el agua aumentó ×${factor} (${b} × ${factor} = ${bExt}), se necesitan ${a} × ${factor} = ${aExt} cucharadas.`,
+          cat: 'Nivel 3: Mezclas Proporcionales'
         },
         {
-          prompt: `En la clase de Artes, la mezcla perfecta de pintura lleva ${a} gotas de azul por cada ${b} gotas de amarillo. Si usaron ${aExt} gotas de azul, ¿cuántas gotas de amarillo deben agregar?`,
-          ans: bExt,
-          exp: `${a} × ${factor} = ${aExt}, por lo tanto de amarillo se usan ${b} × ${factor} = ${bExt} gotas.`
-        },
-        {
-          prompt: `Un ciclista avanza ${a} kilómetros cada ${b} minutos a rapidez constante. Al mantener el mismo ritmo durante ${bExt} minutos, ¿cuántos kilómetros recorrerá?`,
-          ans: aExt,
-          exp: `En ${bExt} min (${factor} veces el tiempo), recorre ${a} × ${factor} = ${aExt} km.`
-        },
-        {
-          prompt: `En una receta familiar de sopaipillas se ocupan ${a} tazas de zapallo por cada ${b} tazas de harina. Si hay ${bExt} tazas de harina, ¿cuántas tazas de zapallo corresponden?`,
-          ans: aExt,
-          exp: `La proporción es ${a}:${b}. Multiplicando por ${factor}: ${aExt} tazas de zapallo.`
+          prompt: `En un curso de ${a * factor + b * factor} estudiantes, la razón entre quienes prefieren fútbol y quienes prefieren básquetbol es ${a}:${b}. ¿Cuántos estudiantes prefieren fútbol?`,
+          ans: a * factor,
+          exp: `Total de partes = ${a} + ${b} = ${a + b}. Cada parte vale ${factor} alumnos. Fútbol = ${a} × ${factor} = ${a * factor}.`,
+          cat: 'Nivel 3: Reparto Proporcional'
         },
         {
           prompt: `Un plano a escala indica que ${a} cm en el mapa equivalen a ${b} kilómetros reales. Si dos localidades están separadas por ${aExt} cm en el mapa, ¿a cuántos kilómetros reales están?`,
           ans: bExt,
-          exp: `${aExt} es ${factor} veces ${a}. Por lo tanto, ${b} × ${factor} = ${bExt} km.`
+          exp: `${aExt} es ${factor} veces ${a}. Por lo tanto, ${b} × ${factor} = ${bExt} km.`,
+          cat: 'Nivel 3: Escalas y Mapas'
         },
         {
-          prompt: `Una impresora de la escuela imprime ${a} páginas cada ${b} segundos. ¿Cuántas páginas imprimirá en ${bExt} segundos manteniendo el ritmo?`,
+          prompt: `Si ${b} cuadernos iguales cuestan ${formatCLP(b * factor * 100)} en total, ¿cuánto costarán ${a} de esos mismos cuadernos?`,
+          ans: a * factor * 100,
+          exp: `Valor unitario: $${factor * 100}. Para ${a} cuadernos: ${a} × $${factor * 100} = $${a * factor * 100}.`,
+          cat: 'Nivel 3: Regla de Tres en Compras'
+        },
+        {
+          prompt: `Una impresora imprime ${a} páginas cada ${b} segundos. ¿Cuántas páginas imprimirá en ${bExt} segundos manteniendo el ritmo?`,
           ans: aExt,
-          exp: `En ${bExt} segundos (${factor} veces ${b}), imprime ${a} × ${factor} = ${aExt} páginas.`
+          exp: `En ${bExt} segundos (${factor} veces ${b}), imprime ${a} × ${factor} = ${aExt} páginas.`,
+          cat: 'Nivel 3: Razón de Cambio'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -4111,7 +4900,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -4267,32 +5056,32 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `En la librería escolar, ${name} vio una mochila de ${formatCLP(base)} que tenía un cartel de oferta del ${pct}% de descuento. ¿Cuánto dinero se ahorra al comprar la mochila?`,
           ans: result,
-          exp: `El ahorro corresponde al descuento: ${pct}% de ${formatCLP(base)} = ${formatCLP(result)}.`
+          exp: `El ahorro corresponde al descuento: ${pct}% de ${formatCLP(base)} = ${formatCLP(result)}.`,
+          cat: 'Nivel 3: Monto de Descuento'
         },
         {
-          prompt: `Un par de zapatillas cuesta ${formatCLP(base)} en una tienda de Arica. Si hoy tienen un ${pct}% de descuento por liquidación, ¿cuánto se pagará en caja finalmente?`,
+          prompt: `Un par de zapatillas cuesta ${formatCLP(base)} en una tienda. Si hoy tienen un ${pct}% de descuento por liquidación, ¿cuánto se pagará en caja finalmente?`,
           ans: discounted,
-          exp: `Descuento: ${formatCLP(result)}. Precio final: ${formatCLP(base)} - ${formatCLP(result)} = ${formatCLP(discounted)}.`
+          exp: `Descuento: ${formatCLP(result)}. Precio final: ${formatCLP(base)} - ${formatCLP(result)} = ${formatCLP(discounted)}.`,
+          cat: 'Nivel 3: Precio Final con Descuento'
         },
         {
           prompt: `Un balón deportivo cuesta ${formatCLP(base)} antes de aplicar un recargo del ${pct}%. ¿Cuál será su nuevo precio después del aumento?`,
           ans: increased,
-          exp: `Aumento: ${formatCLP(result)}. Nuevo valor: ${formatCLP(base)} + ${formatCLP(result)} = ${formatCLP(increased)}.`
+          exp: `Aumento: ${formatCLP(result)}. Nuevo valor: ${formatCLP(base)} + ${formatCLP(result)} = ${formatCLP(increased)}.`,
+          cat: 'Nivel 3: Precio Final con Recargo'
         },
         {
           prompt: `En una encuesta a ${smallTotal} estudiantes de la escuela, el ${pct}% eligió taller de robótica. ¿Cuántos estudiantes eligieron robótica?`,
           ans: smallPart,
-          exp: `${pct}% de ${smallTotal} = (${smallTotal} × ${pct}) ÷ 100 = ${smallPart} estudiantes.`
+          exp: `${pct}% de ${smallTotal} = (${smallTotal} × ${pct}) ÷ 100 = ${smallPart} estudiantes.`,
+          cat: 'Nivel 3: Cantidad desde Porcentaje'
         },
         {
           prompt: `Un curso de ${smallTotal} estudiantes asistió a una jornada deportiva. Si exactamente ${smallPart} estudiantes ganaron medalla, ¿qué porcentaje del curso obtuvo medalla?`,
           ans: pct,
-          exp: `(${smallPart} ÷ ${smallTotal}) × 100 = ${pct}%.`
-        },
-        {
-          prompt: `El arriendo mensual de una cancha era ${formatCLP(base)}. Si este año aumentó en un ${pct}%, ¿cuál es el monto de dinero del aumento?`,
-          ans: result,
-          exp: `${pct}% de ${formatCLP(base)} = ${formatCLP(result)}.`
+          exp: `(${smallPart} ÷ ${smallTotal}) × 100 = ${pct}%.`,
+          cat: 'Nivel 3: Porcentaje desde Razón'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -4305,7 +5094,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -4333,35 +5122,35 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const ans = negA + posB;
           return {
             id: qId,
-            prompt: `Resuelve la siguiente adición de números enteros:`,
+            prompt: `Resuelve la siguiente adición de números enteros de distinto signo:`,
             context: `(${negA}) + ${posB} = ?`,
             visualType: 'none',
             questionType: 'numeric',
             correctAnswer: ans.toString(),
-            explanation: `Signos distintos se restan sus valores absolutos (${Math.max(Math.abs(negA), posB)} - ${Math.min(Math.abs(negA), posB)}) y se conserva el signo del de mayor valor absoluto: (${negA}) + ${posB} = ${ans}.`,
+            explanation: `Signos distintos se restan sus valores absolutos (${Math.max(Math.abs(negA), posB)} - ${Math.min(Math.abs(negA), posB)}) y se conserva el signo del mayor en valor absoluto: ${ans}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Ejercitación Básica'
+            categoryLabel: 'Nivel 1: Adición Distinto Signo'
           };
         } else if (mode === 1) {
-          const ans = posB + negA;
+          const opTarget = randInt(2, 18) * (v % 2 === 0 ? -1 : 1);
           return {
             id: qId,
-            prompt: `Resuelve la siguiente adición de números enteros:`,
-            context: `${posB} + (${negA}) = ?`,
+            prompt: `¿Cuál es el INVERSO ADITIVO (opuesto) del número entero ${opTarget}?`,
+            context: `Opuesto de (${opTarget})`,
             visualType: 'none',
             questionType: 'numeric',
-            correctAnswer: ans.toString(),
-            explanation: `Sumar (${negA}) equivale a restar ${Math.abs(negA)}: ${posB} - ${Math.abs(negA)} = ${ans}.`,
+            correctAnswer: (-opTarget).toString(),
+            explanation: `Dos números son opuestos si su suma es 0: (${opTarget}) + (${-opTarget}) = 0.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Ejercitación Básica'
+            categoryLabel: 'Nivel 1: Inverso Aditivo'
           };
         } else if (mode === 2) {
           const ans = negA + negC;
           return {
             id: qId,
-            prompt: `Resuelve la siguiente adición de dos números negativos:`,
+            prompt: `Resuelve la adición de dos enteros negativos:`,
             context: `(${negA}) + (${negC}) = ?`,
             visualType: 'none',
             questionType: 'numeric',
@@ -4369,7 +5158,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Al sumar dos enteros negativos se suman sus valores absolutos y se conserva el signo negativo: -(${Math.abs(negA)} + ${Math.abs(negC)}) = ${ans}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Ejercitación Básica'
+            categoryLabel: 'Nivel 1: Suma de Negativos'
           };
         } else {
           const small = randInt(2, 10);
@@ -4385,7 +5174,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Como el sustraendo (${large}) es mayor que el minuendo (${small}), la diferencia es negativa: ${small} - ${large} = ${ans}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Ejercitación Básica'
+            categoryLabel: 'Nivel 1: Sustracción en Z'
           };
         }
       } else if (level === 'medio') {
@@ -4394,15 +5183,15 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const ans = posB - negA;
           return {
             id: qId,
-            prompt: `Resuelve la siguiente sustracción con un número negativo:`,
+            prompt: `Resuelve la sustracción restando un entero negativo:`,
             context: `${posB} - (${negA}) = ?`,
             visualType: 'none',
             questionType: 'numeric',
             correctAnswer: ans.toString(),
-            explanation: `Restar un número negativo equivale a sumar su inverso aditivo (opuesto): ${posB} + ${Math.abs(negA)} = ${ans}.`,
+            explanation: `Restar un número negativo equivale a sumar su inverso aditivo: ${posB} + ${Math.abs(negA)} = ${ans}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Aplicación Intermedia'
+            categoryLabel: 'Nivel 2: Resta de Negativo'
           };
         } else if (mode === 1) {
           const ans = negA - negC;
@@ -4416,7 +5205,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Restar (${negC}) equivale a sumar +${Math.abs(negC)}: ${negA} + ${Math.abs(negC)} = ${ans}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Aplicación Intermedia'
+            categoryLabel: 'Nivel 2: Diferencia entre Negativos'
           };
         } else if (mode === 2) {
           const target = randInt(-6, 8);
@@ -4431,14 +5220,14 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Para llegar desde ${negA} hasta ${target}, calculamos ${target} - (${negA}) = ${missing}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Aplicación Intermedia'
+            categoryLabel: 'Nivel 2: Término Faltante en Z'
           };
         } else {
           const c = randInt(2, 9);
           const ans = negA + posB - c;
           return {
             id: qId,
-            prompt: `Resuelve de izquierda a derecha esta operación de adición y sustracción en Z:`,
+            prompt: `Resuelve de izquierda a derecha esta operación combinada en Z:`,
             context: `(${negA}) + ${posB} - ${c} = ?`,
             visualType: 'none',
             questionType: 'numeric',
@@ -4446,7 +5235,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Primero (${negA}) + ${posB} = ${negA + posB}. Luego ${negA + posB} - ${c} = ${ans}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Aplicación Intermedia'
+            categoryLabel: 'Nivel 2: Sumas y Restas Combinadas'
           };
         }
       } else {
@@ -4463,27 +5252,32 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           {
             prompt: `En la madrugada, la temperatura en Putre era de ${tInicial}°C. Al mediodía, la temperatura subió ${subida}°C. ¿Qué temperatura marcó el termómetro al mediodía?`,
             ans: tFinal,
-            exp: `${tInicial}°C + ${subida}°C = ${tFinal}°C.`
+            exp: `${tInicial}°C + ${subida}°C = ${tFinal}°C.`,
+            cat: 'Nivel 3: Cambio Térmico'
           },
           {
-            prompt: `En la cordillera se registró una temperatura máxima de ${tMax}°C y una mínima de ${tMin}°C. ¿Cuál fue la variación (diferencia) de temperatura en grados entre ambos registros?`,
+            prompt: `En la cordillera se registró una temperatura máxima de ${tMax}°C y una mínima de ${tMin}°C. ¿Cuál fue la amplitud térmica (diferencia) en grados entre ambos registros?`,
             ans: tMax - tMin,
-            exp: `La diferencia es ${tMax} - (${tMin}) = ${tMax} + ${Math.abs(tMin)} = ${tMax - tMin}°C.`
+            exp: `La diferencia es ${tMax} - (${tMin}) = ${tMax} + ${Math.abs(tMin)} = ${tMax - tMin}°C.`,
+            cat: 'Nivel 3: Amplitud Térmica'
           },
           {
             prompt: `Un ascensor está en el estacionamiento subterráneo piso ${pisoSub}. Si sube ${pisosSube} pisos, ¿a qué piso llega?`,
             ans: pisoSub + pisosSube,
-            exp: `${pisoSub} + ${pisosSube} = piso ${pisoSub + pisosSube}.`
+            exp: `${pisoSub} + ${pisosSube} = piso ${pisoSub + pisosSube}.`,
+            cat: 'Nivel 3: Desplazamiento Vertical'
           },
           {
-            prompt: `Un buzo en las costas de Arica se encuentra a ${buzProf} metros bajo el nivel del mar (-${buzProf} m) y asciende ${buzSube} metros. ¿A qué profundidad (número entero negativo) queda?`,
+            prompt: `Un buzo en la costa se encuentra a ${buzProf} metros bajo el nivel del mar (-${buzProf} m) y asciende ${buzSube} metros. ¿A qué profundidad (número entero negativo) queda?`,
             ans: -buzProf + buzSube,
-            exp: `(-${buzProf}) + ${buzSube} = ${-buzProf + buzSube} m.`
+            exp: `(-${buzProf}) + ${buzSube} = ${-buzProf + buzSube} m.`,
+            cat: 'Nivel 3: Profundidad Marina'
           },
           {
             prompt: `En la cuenta del centro de alumnos había ${formatCLP(posB * 1000)} y se realizó un gasto de ${formatCLP((Math.abs(negA) + posB) * 1000)}. ¿Cuál es el saldo resultante en miles de pesos?`,
             ans: negA,
-            exp: `${posB} - ${Math.abs(negA) + posB} = ${negA}.`
+            exp: `${posB} - ${Math.abs(negA) + posB} = ${negA}.`,
+            cat: 'Nivel 3: Saldo Negativo'
           }
         ];
         const chosen = scenarios[v % scenarios.length];
@@ -4496,7 +5290,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: chosen.exp,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Resolución de Problemas'
+          categoryLabel: chosen.cat
         };
       }
     }
@@ -4504,13 +5298,14 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
     // 8° Básico OA 01: Multiplicación y División de Números Enteros en Z
     const f1 = randInt(2, 9);
     const f2 = randInt(2, 9);
+    const f3 = randInt(2, 5);
     if (level === 'facil') {
-      const mode = v % 3;
+      const mode = v % 4;
       if (mode === 0) {
         const prod = -f1 * f2;
         return {
           id: qId,
-          prompt: `Calcula la multiplicación de números enteros aplicando la regla de los signos:`,
+          prompt: `Calcula el producto entre un negativo y un positivo:`,
           context: `(-${f1}) × ${f2} = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -4518,7 +5313,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Negativo por positivo da negativo: (-${f1}) × ${f2} = ${prod}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Ejercitación Básica'
+          categoryLabel: 'Nivel 1: Producto Signos Distintos'
         };
       } else if (mode === 1) {
         const prod = f1 * f2;
@@ -4532,40 +5327,43 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Por regla de los signos, negativo por negativo da positivo: (-${f1}) × (-${f2}) = ${prod}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Ejercitación Básica'
+          categoryLabel: 'Nivel 1: Producto de Negativos'
         };
-      } else {
-        const prod = -f1 * f2;
+      } else if (mode === 2) {
+        const ans = -f2;
+        const prod = f1 * f2;
         return {
           id: qId,
-          prompt: `Calcula el producto de números enteros:`,
-          context: `${f1} × (-${f2}) = ?`,
-          visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: prod.toString(),
-          explanation: `Positivo por negativo da negativo: ${f1} × (-${f2}) = ${prod}.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 1: Ejercitación Básica'
-        };
-      }
-    } else if (level === 'medio') {
-      const mode = v % 3;
-      const prod = f1 * f2;
-      if (mode === 0) {
-        return {
-          id: qId,
-          prompt: `Calcula la división exacta de números enteros:`,
+          prompt: `Calcula el cociente exacto aplicando la regla de signos:`,
           context: `(-${prod}) ÷ ${f1} = ?`,
           visualType: 'none',
           questionType: 'numeric',
-          correctAnswer: (-f2).toString(),
-          explanation: `Negativo dividido por positivo da negativo: (-${prod}) ÷ ${f1} = -${f2}.`,
+          correctAnswer: ans.toString(),
+          explanation: `Negativo dividido por positivo resulta negativo: (-${prod}) ÷ ${f1} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 1: División Signos Distintos'
         };
-      } else if (mode === 1) {
+      } else {
+        const signRuleCorrect = `Negativo (-)`;
+        return {
+          id: qId,
+          prompt: `¿Qué signo tiene el resultado de multiplicar ${f1} × (-${f2}) × ${f3}?`,
+          context: `(+ ) × ( - ) × (+ )`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: ['Negativo (-)', 'Positivo (+)', 'Cero (0)', 'Indeterminado'],
+          correctAnswer: signRuleCorrect,
+          explanation: `Al haber una cantidad impar de factores negativos (solo 1), el producto es negativo (-${f1 * f2 * f3}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Regla de los Signos'
+        };
+      }
+    } else if (level === 'medio') {
+      const mode = v % 4;
+      const prod = f1 * f2;
+      if (mode === 0) {
         return {
           id: qId,
           prompt: `Calcula la división exacta de dos números negativos:`,
@@ -4576,9 +5374,9 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Negativo dividido por negativo da positivo: (-${prod}) ÷ (-${f1}) = ${f2}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Cociente de Negativos'
         };
-      } else {
+      } else if (mode === 1) {
         return {
           id: qId,
           prompt: `¿Qué factor entero falta para que se cumpla la multiplicación?`,
@@ -4589,7 +5387,35 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Como el producto es positivo (${prod}) y un factor es negativo (-${f1}), el otro factor debe ser negativo: -${f2}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Factor Faltante en Z'
+        };
+      } else if (mode === 2) {
+        const triProd = (-f1) * (-f2) * (-f3);
+        return {
+          id: qId,
+          prompt: `Calcula el producto triple de números enteros negativos:`,
+          context: `(-${f1}) × (-${f2}) × (-${f3}) = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: triProd.toString(),
+          explanation: `(-${f1}) × (-${f2}) = +${prod}; luego (+${prod}) × (-${f3}) = ${triProd}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Multiplicación Triple en Z'
+        };
+      } else {
+        const resComb = (-prod) / f1 + f3;
+        return {
+          id: qId,
+          prompt: `Resuelve respetando la prioridad entre división en Z y adición:`,
+          context: `(-${prod}) ÷ ${f1} + ${f3} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: resComb.toString(),
+          explanation: `Primero (-${prod}) ÷ ${f1} = -${f2}. Luego -${f2} + ${f3} = ${resComb}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Operaciones Combinadas en Z'
         };
       }
     } else {
@@ -4599,21 +5425,31 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const mins = randInt(3, 7);
       const cuotas = randInt(4, 6);
       const montoCuota = randInt(3, 9);
+      const tempIni = randInt(2, 8);
       const scenarios = [
         {
-          prompt: `Una cámara frigorífica en Arica disminuye su temperatura ${bajaHora}°C cada hora (-${bajaHora}°C/h). ¿Cuál es la variación total de temperatura luego de ${horas} horas?`,
+          prompt: `Una cámara frigorífica disminuye su temperatura ${bajaHora}°C cada hora (-${bajaHora}°C/h). ¿Cuál es la variación total de temperatura luego de ${horas} horas?`,
           ans: -bajaHora * horas,
-          exp: `(-${bajaHora}) × ${horas} = ${-bajaHora * horas}°C.`
+          exp: `(-${bajaHora}) × ${horas} = ${-bajaHora * horas}°C.`,
+          cat: 'Nivel 3: Variación Térmica Horaria'
         },
         {
           prompt: `Un robot submarino desciende ${descMin} metros por minuto (-${descMin} m/min) desde la superficie. ¿A qué profundidad (número negativo) estará después de ${mins} minutos?`,
           ans: -descMin * mins,
-          exp: `(-${descMin}) × ${mins} = ${-descMin * mins} metros.`
+          exp: `(-${descMin}) × ${mins} = ${-descMin * mins} metros.`,
+          cat: 'Nivel 3: Descenso Submarino'
         },
         {
-          prompt: `Una deuda de -${cuotas * montoCuota} puntos en un juego se reparte en partes iguales entre ${cuotas} participantes. ¿Cuántos puntos negativos corresponde a cada participante?`,
+          prompt: `Una pérdida de -${cuotas * montoCuota} puntos en un juego se reparte equitativamente entre ${cuotas} participantes. ¿Cuántos puntos negativos corresponde a cada participante?`,
           ans: -montoCuota,
-          exp: `(-${cuotas * montoCuota}) ÷ ${cuotas} = -${montoCuota} puntos.`
+          exp: `(-${cuotas * montoCuota}) ÷ ${cuotas} = -${montoCuota} puntos.`,
+          cat: 'Nivel 3: Reparto Negativo'
+        },
+        {
+          prompt: `A las 18:00 había ${tempIni}°C. Si luego la temperatura cayó ${bajaHora}°C por hora durante ${horas} horas, ¿qué temperatura final registró el termómetro?`,
+          ans: tempIni - bajaHora * horas,
+          exp: `${tempIni} + (-${bajaHora}) × ${horas} = ${tempIni - bajaHora * horas}°C.`,
+          cat: 'Nivel 3: Problema Combinado en Z'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -4626,7 +5462,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -4781,32 +5617,32 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `El patio de juegos de la escuela tiene forma cuadrada y su área total es de ${area} m². ¿Cuánto mide cada uno de sus lados?`,
           ans: lado,
-          exp: `Como el área del cuadrado es lado², calculamos la raíz cuadrada: √${area} = ${lado} metros.`
+          exp: `Como el área del cuadrado es lado², calculamos la raíz cuadrada: √${area} = ${lado} metros.`,
+          cat: 'Nivel 3: Lado desde el Área'
         },
         {
           prompt: `Una célula en laboratorio se duplica cada hora. Si al inicio había 1 célula y transcurren ${dias} horas, ¿cuántas células habrá (2^${dias})?`,
           ans: bacterias,
-          exp: `2^${dias} = ${bacterias} células.`
+          exp: `2^${dias} = ${bacterias} células.`,
+          cat: 'Nivel 3: Crecimiento Exponencial'
         },
         {
           prompt: `Una caja cúbica para guardar material didáctico tiene una arista de ${arista} dm. ¿Cuál es su volumen total en dm³ (${arista}³)?`,
           ans: volCubo,
-          exp: `${arista}³ = ${arista} × ${arista} × ${arista} = ${volCubo} dm³.`
+          exp: `${arista}³ = ${arista} × ${arista} × ${arista} = ${volCubo} dm³.`,
+          cat: 'Nivel 3: Volumen Cúbico'
         },
         {
           prompt: `En una bodega escolar hay ${cajas} estantes, cada estante tiene ${cajas} cajas y cada caja guarda ${cajas} plumones. ¿Cuántos plumones hay en total?`,
           ans: Math.pow(cajas, 3),
-          exp: `${cajas}³ = ${cajas} × ${cajas} × ${cajas} = ${Math.pow(cajas, 3)} plumones.`
+          exp: `${cajas}³ = ${cajas} × ${cajas} × ${cajas} = ${Math.pow(cajas, 3)} plumones.`,
+          cat: 'Nivel 3: Potencia de Tres Niveles'
         },
         {
           prompt: `${name} debe cercar un jardín cuadrado cuya superficie es ${area} m². ¿Cuántos metros mide todo su perímetro?`,
           ans: lado * 4,
-          exp: `Lado = √${area} = ${lado} m. Perímetro = 4 × ${lado} = ${lado * 4} m.`
-        },
-        {
-          prompt: `En una cadena de mensajes informativos de la escuela, cada persona reenvía la noticia a 3 apoderados por ronda. ¿Cuántas personas la reciben exactamente en la ronda ${dias <= 4 ? dias : 4}?`,
-          ans: Math.pow(3, dias <= 4 ? dias : 4),
-          exp: `3^${dias <= 4 ? dias : 4} = ${Math.pow(3, dias <= 4 ? dias : 4)} personas.`
+          exp: `Lado = √${area} = ${lado} m. Perímetro = 4 × ${lado} = ${lado * 4} m.`,
+          cat: 'Nivel 3: Raíz Cuadrada y Perímetro'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -4819,7 +5655,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -4926,13 +5762,13 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           categoryLabel: 'Nivel 2: Secuencias Descendentes'
         };
       } else if (mType === 2) {
-        const mul = randInt(2, 6);
-        const add = randInt(1, 9);
-        const xTarget = randInt(5, 10);
+        const mul = randInt(2, 7);
+        const add = randInt(1, 11);
+        const xTarget = randInt(5, 12);
         const ans = mul * xTarget + add;
         return {
           id: qId,
-          prompt: `Observa la tabla de Entrada y Salida. Si la regla continúa igual, ¿qué número corresponde en "?"?`,
+          prompt: `Observa la tabla de Entrada y Salida (1 → ${mul + add}, 2 → ${mul * 2 + add}, 3 → ${mul * 3 + add}). Si la regla continúa, ¿qué salida corresponde a ${xTarget}?`,
           visualType: 'table_data',
           visualData: {
             title: 'Máquina de Patrones',
@@ -4947,12 +5783,12 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           categoryLabel: 'Nivel 2: Tablas Entrada-Salida'
         };
       } else {
-        const mul = randInt(2, 5);
-        const add = randInt(1, 7);
+        const mul = randInt(2, 6);
+        const add = randInt(1, 9);
         const correctRule = `Multiplicar por ${mul} y sumar ${add}`;
         return {
           id: qId,
-          prompt: `¿Qué regla transforma cada valor de Entrada (n) en su Salida en la siguiente tabla?`,
+          prompt: `¿Qué regla transforma cada Entrada n (1, 2, 3, 4) en las Salidas ${mul + add}, ${mul * 2 + add}, ${mul * 3 + add}, ${mul * 4 + add}?`,
           visualType: 'table_data',
           visualData: {
             title: 'Tabla Entrada → Salida',
@@ -4991,29 +5827,28 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const diaRun = randInt(4, 8);
       const scenarios = [
         {
-          prompt: `${name} ahorra en su alcancía escolar siguiendo un patrón constante: cada viernes guarda ${formatCLP(ahorroSemanal)}. Si mantiene este patrón durante ${semanas} semanas seguidas, ¿cuánto dinero habrá reunido?`,
+          prompt: `${name} ahorra en su alcancía siguiendo un patrón constante: cada viernes guarda ${formatCLP(ahorroSemanal)}. Si mantiene este patrón durante ${semanas} semanas, ¿cuánto dinero habrá reunido?`,
           ans: total,
-          exp: `${semanas} semanas × ${formatCLP(ahorroSemanal)} = ${formatCLP(total)}.`
+          exp: `${semanas} semanas × ${formatCLP(ahorroSemanal)} = ${formatCLP(total)}.`,
+          cat: 'Nivel 3: Ahorro Periódico'
         },
         {
           prompt: `Para el concurso de lectura, ${name} leyó ${pagInicial} páginas el lunes y cada día lee ${pagDia} páginas más que el día anterior (${pagInicial}, ${pagInicial + pagDia}, ${pagInicial + pagDia * 2}...). ¿Cuántas páginas leerá el día ${diaBuscado}?`,
           ans: paginasDia,
-          exp: `Día ${diaBuscado}: ${pagInicial} + (${diaBuscado - 1} × ${pagDia}) = ${paginasDia} páginas.`
+          exp: `Día ${diaBuscado}: ${pagInicial} + (${diaBuscado - 1} × ${pagDia}) = ${paginasDia} páginas.`,
+          cat: 'Nivel 3: Sucesión Lineal'
         },
         {
           prompt: `En una secuencia con palitos de helado, la figura 1 tiene ${fig1} palitos y cada nueva figura agrega ${pasoF} palitos (${fig1}, ${fig1 + pasoF}, ${fig1 + pasoF * 2}...). ¿Cuántos palitos tendrá la figura ${posF}?`,
           ans: fosfTotal,
-          exp: `${fig1} + (${posF - 1} × ${pasoF}) = ${fosfTotal} palitos.`
+          exp: `${fig1} + (${posF - 1} × ${pasoF}) = ${fosfTotal} palitos.`,
+          cat: 'Nivel 3: Patrón Geométrico'
         },
         {
-          prompt: `Un atleta escolar entrenó corriendo ${kmDia1} vueltas el primer día y aumentó ${kmExtra} vueltas cada día. ¿Cuántas vueltas corrió el día ${diaRun}?`,
-          ans: kmDia1 + (diaRun - 1) * kmExtra,
-          exp: `${kmDia1} + (${diaRun - 1} × ${kmExtra}) = ${kmDia1 + (diaRun - 1) * kmExtra} vueltas.`
-        },
-        {
-          prompt: `En un auditorio de Arica, la fila 1 tiene ${fig1 + 5} butacas y cada fila hacia atrás agrega ${pasoF} butacas más. ¿Cuántas butacas hay en la fila ${posF}?`,
+          prompt: `En un auditorio, la fila 1 tiene ${fig1 + 5} butacas y cada fila hacia atrás agrega ${pasoF} butacas más. ¿Cuántas butacas hay en la fila ${posF}?`,
           ans: (fig1 + 5) + (posF - 1) * pasoF,
-          exp: `${fig1 + 5} + (${posF - 1} × ${pasoF}) = ${(fig1 + 5) + (posF - 1) * pasoF} butacas.`
+          exp: `${fig1 + 5} + (${posF - 1} × ${pasoF}) = ${(fig1 + 5) + (posF - 1) * pasoF} butacas.`,
+          cat: 'Nivel 3: Progresión en Contexto'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -5026,7 +5861,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -5084,19 +5919,37 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             categoryLabel: 'Nivel 1: Inecuaciones en Balanza'
           };
         } else if (level === 'medio') {
-          return {
-            id: qId,
-            prompt: `¿Qué expresión representa los posibles valores de x en la desigualdad x + ${a} ${op} ${limit}?`,
-            context: `x + ${a} ${op} ${limit}`,
-            visualType: 'none',
-            questionType: 'multiple_choice',
-            options: shuffle([`x ${op} ${threshold}`, `x ${otherOp} ${threshold}`, `x = ${threshold}`, `x ${op} ${limit + a}`]),
-            correctAnswer: `x ${op} ${threshold}`,
-            explanation: `Restamos ${a} a ambos lados: x ${op} ${limit} - ${a}, por lo tanto x ${op} ${threshold}.`,
-            oaCode: oa.code,
-            difficulty: level,
-            categoryLabel: 'Nivel 2: Aplicación Intermedia'
-          };
+          const fmt = subIdx % 2;
+          if (fmt === 0) {
+            return {
+              id: qId,
+              prompt: `¿Qué expresión representa los posibles valores de x en la desigualdad x + ${a} ${op} ${limit}?`,
+              context: `x + ${a} ${op} ${limit}`,
+              visualType: 'none',
+              questionType: 'multiple_choice',
+              options: shuffle([`x ${op} ${threshold}`, `x ${otherOp} ${threshold}`, `x = ${threshold}`, `x ${op} ${limit + a}`]),
+              correctAnswer: `x ${op} ${threshold}`,
+              explanation: `Restamos ${a} a ambos lados: x ${op} ${limit} - ${a}, por lo tanto x ${op} ${threshold}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 2: Aplicación Intermedia'
+            };
+          } else {
+            const ans = isLt ? threshold - 1 : threshold + 1;
+            const ask = isLt ? 'MAYOR' : 'MENOR';
+            return {
+              id: qId,
+              prompt: `Observa la balanza desequilibrada (x + ${a} ${op} ${limit}). ¿Cuál es el ${ask} número natural que puede valer "x"?`,
+              visualType: 'balance_equation',
+              visualData: { left: `x + ${a}`, right: limit.toString(), operator: op },
+              questionType: 'numeric',
+              correctAnswer: ans.toString(),
+              explanation: `x ${op} ${threshold}, por eso el ${ask.toLowerCase()} natural posible es ${ans}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 2: Balanza en Desequilibrio'
+            };
+          }
         } else {
           const ans = isLt ? threshold - 1 : threshold + 1;
           return {
@@ -5457,21 +6310,51 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           };
         }
       } else {
-        const precioUnit = randInt(400, 900);
-        const envio = randInt(500, 1500);
-        const maxUnidades = randInt(4, 9);
-        const tope = maxUnidades * precioUnit + envio + 200;
-        return {
-          id: qId,
-          prompt: `${name} quiere comprar "x" cuadernos a ${formatCLP(precioUnit)} cada uno más un despacho fijo de ${formatCLP(envio)}. Si su presupuesto debe ser menor a ${formatCLP(tope)} (${precioUnit}x + ${envio} < ${tope}), ¿cuál es la MAYOR cantidad entera de cuadernos que puede comprar?`,
-          visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: maxUnidades.toString(),
-          explanation: `${precioUnit}x < ${tope} - ${envio} = ${tope - envio} ➔ x < ${((tope - envio) / precioUnit).toFixed(2).replace('.', ',')}. La mayor cantidad entera es ${maxUnidades}.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 3: Problemas con Inecuaciones'
-        };
+          const c = m * threshold + a;
+          const precioUnit = randInt(400, 900);
+          const envio = randInt(500, 1500);
+          const maxUnidades = randInt(4, 9);
+          const tope = maxUnidades * precioUnit + envio + 200;
+          const arch = subIdx % 3;
+          if (arch === 0) {
+            return {
+              id: qId,
+              prompt: `${name} quiere comprar "x" cuadernos a ${formatCLP(precioUnit)} cada uno más un despacho fijo de ${formatCLP(envio)}. Si su presupuesto debe ser menor a ${formatCLP(tope)} (${precioUnit}x + ${envio} < ${tope}), ¿cuál es la MAYOR cantidad entera de cuadernos que puede comprar?`,
+              visualType: 'none',
+              questionType: 'numeric',
+              correctAnswer: maxUnidades.toString(),
+              explanation: `${precioUnit}x < ${tope - envio} ➔ la mayor cantidad entera es ${maxUnidades}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 3: Tope Presupuestario'
+            };
+          } else if (arch === 1) {
+            const minVal = threshold + 1;
+            return {
+              id: qId,
+              prompt: `En un ascensor de carga se llevan ${m} cajas iguales de peso "x" más un equipo de ${a} kg. Para activar la alerta debe superar los ${c} kg (${m}x + ${a} > ${c}). ¿Cuál es el MENOR peso entero posible de cada caja?`,
+              visualType: 'none',
+              questionType: 'numeric',
+              correctAnswer: minVal.toString(),
+              explanation: `${m}x > ${c - a} ➔ x > ${threshold} ➔ mínimo entero: ${minVal} kg.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 3: Límite Mínimo'
+            };
+          } else {
+            return {
+              id: qId,
+              prompt: `Para no pagar sobrepeso en un envío, el paquete de ${m} libros ("x" gramos cada uno) más ${a} gramos de embalaje debe pesar menos de ${c} gramos. ¿Qué inecuación modela esto?`,
+              visualType: 'none',
+              questionType: 'multiple_choice',
+              options: uniqueMcOptions(`${m}x + ${a} < ${c}`, [`${m}x + ${a} > ${c}`, `${a}x + ${m} < ${c}`, `${m}x - ${a} < ${c}`]),
+              correctAnswer: `${m}x + ${a} < ${c}`,
+              explanation: `${m} libros de x gramos más ${a} gramos es ${m}x + ${a}, y "menos de ${c}" se escribe < ${c}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 3: Modelamiento Desigualdad'
+            };
+          }
       }
     }
 
@@ -5483,51 +6366,131 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const a = randInt(2, 9);
       const b = x + a; // <= 19
       if (level === 'facil') {
-        const isAdd = subIdx % 2 === 0;
-        const showBal = Math.floor(subIdx / 2) % 2 === 0;
-        return {
-          id: qId,
-          prompt: isAdd && showBal
-            ? `Observa la balanza en equilibrio. ¿Cuál es el valor de "x"?`
-            : `Resuelve la ecuación de un paso: encuentra el valor de x:`,
-          context: isAdd ? `x + ${a} = ${b}` : `x - ${a} = ${x}`,
-          visualType: isAdd && showBal ? 'balance_equation' : 'none',
-          visualData: isAdd && showBal ? { left: `x + ${a}`, right: b.toString(), operator: '=' } : undefined,
-          questionType: 'numeric',
-          correctAnswer: isAdd ? x.toString() : b.toString(),
-          explanation: isAdd
-            ? `Restamos ${a}: x = ${b} - ${a} = ${x}.`
-            : `Sumamos ${a}: x = ${x} + ${a} = ${b}.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 1: Ejercitación Básica'
-        };
+        const arch = subIdx % 3;
+        if (arch === 0) {
+          return {
+            id: qId,
+            prompt: `Observa la balanza en equilibrio. ¿Cuál es el valor de "x"?`,
+            context: `x + ${a} = ${b}`,
+            visualType: 'balance_equation',
+            visualData: { left: `x + ${a}`, right: b.toString(), operator: '=' },
+            questionType: 'numeric',
+            correctAnswer: x.toString(),
+            explanation: `Restamos ${a}: x = ${b} - ${a} = ${x}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Balanza en Equilibrio'
+          };
+        } else if (arch === 1) {
+          return {
+            id: qId,
+            prompt: `Resuelve la igualdad con sustracción para encontrar x:`,
+            context: `x - ${a} = ${x}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: b.toString(),
+            explanation: `Sumamos ${a}: x = ${x} + ${a} = ${b}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Ecuaciones con Resta'
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `Selecciona el valor de x que equilibra la igualdad ${a} + x = ${b}:`,
+            visualType: 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(x.toString(), [String(x + 1), String(Math.max(1, x - 1)), String(b)]),
+            correctAnswer: x.toString(),
+            explanation: `${a} + ${x} = ${b}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Comprobación de Igualdad'
+          };
+        }
       } else if (level === 'medio') {
-        const isAdd = subIdx % 2 === 0;
-        return {
-          id: qId,
-          prompt: `Encuentra el valor desconocido de x en la igualdad:`,
-          context: isAdd ? `${a} + x = ${b}` : `${b} - x = ${a}`,
-          visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: x.toString(),
-          explanation: `Como ${a} + ${x} = ${b}, el valor de x es ${x}.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
-        };
+        const fmt = subIdx % 3;
+        if (fmt === 0) {
+          return {
+            id: qId,
+            prompt: `Encuentra el valor desconocido de x en la igualdad:`,
+            context: `${a} + x = ${b}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: x.toString(),
+            explanation: `Como ${a} + ${x} = ${b}, el valor de x es ${x}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          };
+        } else if (fmt === 1) {
+          return {
+            id: qId,
+            prompt: `¿Qué número debes restar en la igualdad ${b} - x = ${a} para que ambos lados sean iguales?`,
+            context: `${b} - x = ${a}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: x.toString(),
+            explanation: `${b} - ${x} = ${a}, por lo tanto x = ${x}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustracción en Igualdad'
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `Observa la balanza equilibrada (${a} + x = ${b}). ¿Cuánto vale la incógnita "x"?`,
+            visualType: 'balance_equation',
+            visualData: { left: `${a} + x`, right: b.toString(), operator: '=' },
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(x.toString(), [String(x + 2), String(Math.max(1, x - 1)), String(b + a)]),
+            correctAnswer: x.toString(),
+            explanation: `Para equilibrar ${b}, a ${a} le faltan ${b} - ${a} = ${x}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Equilibrio en Balanza'
+          };
+        }
       } else {
-        return {
-          id: qId,
-          prompt: `${name} pensó en un número secreto. Si le suma ${a}, obtiene ${b}. ¿Cuál es el número secreto?`,
-          visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: x.toString(),
-          explanation: `x + ${a} = ${b} ➔ x = ${b} - ${a} = ${x}.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 3: Resolución de Problemas'
-        };
+        const dArch = subIdx % 3;
+        if (dArch === 0) {
+          return {
+            id: qId,
+            prompt: `${name} pensó en un número secreto. Si le suma ${a}, obtiene ${b}. ¿Cuál es el número secreto?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: x.toString(),
+            explanation: `x + ${a} = ${b} ➔ x = ${b} - ${a} = ${x}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Número Secreto'
+          };
+        } else if (dArch === 1) {
+          return {
+            id: qId,
+            prompt: `En una balanza equilibrada hay una bolsa con "x" fichas y ${a} fichas sueltas a un lado, y ${b} fichas al otro lado. ¿Cuántas fichas tiene la bolsa?`,
+            visualType: 'balance_equation',
+            visualData: { left: `x + ${a}`, right: b.toString(), operator: '=' },
+            questionType: 'numeric',
+            correctAnswer: x.toString(),
+            explanation: `${b} - ${a} = ${x} fichas.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Equilibrio en Balanza'
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `${name} tenía ${b} lápices, prestó "x" a sus amigos y le quedaron ${a}. ¿Cuántos lápices prestó?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: x.toString(),
+            explanation: `${b} - x = ${a} ➔ x = ${b} - ${a} = ${x}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Incógnita de Sustracción'
+          };
+        }
       }
     }
 
@@ -5556,7 +6519,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         } else if (fmt === 1) {
           return {
             id: qId,
-            prompt: `Resuelve la ecuación de un paso: encuentra el valor de x:`,
+            prompt: `Resuelve la ecuación de un paso con adición:`,
             context: `x + ${a} = ${b}`,
             visualType: 'none',
             questionType: 'numeric',
@@ -5564,12 +6527,12 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Restamos ${a} a ambos lados: x = ${b} - ${a} = ${x}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Ejercitación de Ecuaciones'
+            categoryLabel: 'Nivel 1: Ecuación Aditiva'
           };
         } else {
           return {
             id: qId,
-            prompt: `Resuelve la ecuación de un paso: encuentra el valor de x:`,
+            prompt: `Encuentra el valor de x en la ecuación con sustracción:`,
             context: `x - ${a} = ${x}`,
             visualType: 'none',
             questionType: 'numeric',
@@ -5577,7 +6540,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Sumamos ${a} a ambos lados: x = ${x} + ${a} = ${b}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Ejercitación de Ecuaciones'
+            categoryLabel: 'Nivel 1: Ecuación Sustractiva'
           };
         }
       } else if (level === 'medio') {
@@ -5593,7 +6556,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Restamos ${a} a ${b}: x = ${b} - ${a} = ${x}. Comprobación: ${a} + ${x} = ${b}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Aplicación de Ecuaciones'
+            categoryLabel: 'Nivel 2: Incógnita Aditiva'
           };
         } else if (fmt === 1) {
           return {
@@ -5606,7 +6569,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Si ${b} - x = ${a}, entonces x = ${b} - ${a} = ${x}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Aplicación de Ecuaciones'
+            categoryLabel: 'Nivel 2: Incógnita Sustractiva'
           };
         } else {
           const d1 = x + randInt(4, 9);
@@ -5635,30 +6598,35 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           prompt: string;
           ans: number;
           exp: string;
+          cat: string;
           visualType?: VisualType;
           visualData?: any;
         }[] = [
           {
             prompt: `${name} pensó en un número secreto. Si le suma ${a}, el resultado es ${b}. ¿Cuál es el número secreto en el que pensó ${name}?`,
             ans: x,
-            exp: `Planteamos la ecuación: x + ${a} = ${b} ➔ x = ${b} - ${a} = ${x}.`
+            exp: `Planteamos la ecuación: x + ${a} = ${b} ➔ x = ${b} - ${a} = ${x}.`,
+            cat: 'Nivel 3: Número Secreto'
           },
           {
             prompt: `En una balanza en equilibrio, el platillo izquierdo tiene una caja de masa "x" más ${pesoExtra} kg, y el platillo derecho marca ${pesoTotal} kg. ¿Cuántos kg pesa la caja "x"?`,
             ans: pesoCaja,
             exp: `x + ${pesoExtra} = ${pesoTotal} ➔ x = ${pesoTotal} - ${pesoExtra} = ${pesoCaja} kg.`,
+            cat: 'Nivel 3: Balanza en Contexto',
             visualType: 'balance_equation',
             visualData: { left: `x + ${pesoExtra}`, right: pesoTotal.toString(), operator: '=' }
           },
           {
             prompt: `${name} llevó $${b} a ${place}, gastó "x" pesos en una colación y le quedaron $${a} de vuelto. ¿Cuánto costó la colación?`,
             ans: x,
-            exp: `${b} - x = ${a} ➔ x = ${b} - ${a} = $${x}.`
+            exp: `${b} - x = ${a} ➔ x = ${b} - ${a} = $${x}.`,
+            cat: 'Nivel 3: Compra con Incógnita'
           },
           {
             prompt: `${name} tenía "x" láminas de un álbum, regaló ${a} a un compañero y le quedaron ${x} láminas. ¿Cuántas láminas tenía al principio?`,
             ans: b,
-            exp: `x - ${a} = ${x} ➔ x = ${x} + ${a} = ${b} láminas.`
+            exp: `x - ${a} = ${x} ➔ x = ${x} + ${a} = ${b} láminas.`,
+            cat: 'Nivel 3: Cantidad Inicial'
           }
         ];
         const chosen = scenarios[subIdx % scenarios.length];
@@ -5672,7 +6640,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: chosen.exp,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Problemas con Ecuaciones'
+          categoryLabel: chosen.cat
         };
       }
     }
@@ -5683,37 +6651,96 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
     const b = x + a;
 
     if (level === 'facil') {
-      const isAdd = subIdx % 2 === 0;
-      const rhs = isAdd ? b : x;
-      return {
-        id: qId,
-        prompt: `Resuelve la ecuación de un paso: encuentra el valor de x:`,
-        context: isAdd ? `x + ${a} = ${rhs}` : `x - ${a} = ${x}`,
-        visualType: 'none',
-        questionType: 'numeric',
-        correctAnswer: isAdd ? x.toString() : (x + a).toString(),
-        explanation: isAdd
-          ? `Restamos ${a} a ambos lados: x = ${rhs} - ${a} = ${x}.`
-          : `Sumamos ${a} a ambos lados: x = ${x} + ${a} = ${x + a}.`,
-        oaCode: oa.code,
-        difficulty: level,
-        categoryLabel: 'Nivel 1: Ejercitación Básica'
-      };
+      const fmt = subIdx % 3;
+      if (fmt === 0) {
+        return {
+          id: qId,
+          prompt: `Resuelve la ecuación de un paso encontrando el valor de x:`,
+          context: `x + ${a} = ${b}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: x.toString(),
+          explanation: `Restamos ${a} a ambos lados: x = ${b} - ${a} = ${x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Ecuaciones Aditivas'
+        };
+      } else if (fmt === 1) {
+        return {
+          id: qId,
+          prompt: `Observa la balanza en equilibrio y determina cuánto pesa "x":`,
+          context: `x - ${a} = ${x}`,
+          visualType: 'balance_equation',
+          visualData: { left: `x - ${a}`, right: x.toString(), operator: '=' },
+          questionType: 'numeric',
+          correctAnswer: (x + a).toString(),
+          explanation: `Sumamos ${a} a ambos lados: x = ${x} + ${a} = ${x + a}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Balanza en Equilibrio'
+        };
+      } else {
+        const m = randInt(2, 6);
+        return {
+          id: qId,
+          prompt: `¿Qué número multiplicado por ${m} cumple la ecuación ${m}x = ${m * x}?`,
+          context: `${m}x = ${m * x}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: x.toString(),
+          explanation: `Dividimos ambos lados entre ${m}: x = ${m * x} ÷ ${m} = ${x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Ecuaciones Multiplicativas'
+        };
+      }
     } else if (level === 'medio') {
       const m = randInt(2, 5);
-      const c = m * x + a;
-      return {
-        id: qId,
-        prompt: `Resuelve la ecuación de dos pasos:`,
-        context: `${m}x + ${a} = ${c}`,
-        visualType: 'none',
-        questionType: 'numeric',
-        correctAnswer: x.toString(),
-        explanation: `${m}x = ${c} - ${a} = ${m * x}. Luego: x = ${m * x} ÷ ${m} = ${x}.`,
-        oaCode: oa.code,
-        difficulty: level,
-        categoryLabel: 'Nivel 2: Aplicación Intermedia'
-      };
+      const fmt = subIdx % 3;
+      if (fmt === 0) {
+        const c = m * x + a;
+        return {
+          id: qId,
+          prompt: `Resuelve la ecuación de dos pasos:`,
+          context: `${m}x + ${a} = ${c}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: x.toString(),
+          explanation: `${m}x = ${c} - ${a} = ${m * x}. Luego: x = ${m * x} ÷ ${m} = ${x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Ecuación ax + b = c'
+        };
+      } else if (fmt === 1) {
+        const c = m * x - a;
+        return {
+          id: qId,
+          prompt: `Despeja el valor de x en la ecuación con sustracción:`,
+          context: `${m}x - ${a} = ${c}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: x.toString(),
+          explanation: `${m}x = ${c} + ${a} = ${m * x}. Luego: x = ${m * x} ÷ ${m} = ${x}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Ecuación ax - b = c'
+        };
+      } else {
+        const c = m * x + a;
+        return {
+          id: qId,
+          prompt: `¿Cuál de las siguientes alternativas corresponde a la solución de la ecuación ${m}x + ${a} = ${c}?`,
+          visualType: 'balance_equation',
+          visualData: { left: `${m}x + ${a}`, right: c.toString(), operator: '=' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(x), [String(x + 1), String(Math.max(1, x - 1)), String(m * x)]),
+          correctAnswer: x.toString(),
+          explanation: `Al probar x = ${x}: (${m} × ${x}) + ${a} = ${c}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comprobación de Ecuaciones'
+        };
+      }
     } else {
       const precioCuaderno = randInt(400, 900);
       const vuelto = randInt(200, 600);
@@ -5724,22 +6751,26 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         {
           prompt: `${name} pensó en un número secreto. Si le suma ${a}, el resultado es ${b}. ¿Cuál es el número secreto en el que pensó ${name}?`,
           ans: x,
-          exp: `Planteamos la ecuación: x + ${a} = ${b} ➔ x = ${b} - ${a} = ${x}.`
+          exp: `Planteamos la ecuación: x + ${a} = ${b} ➔ x = ${b} - ${a} = ${x}.`,
+          cat: 'Nivel 3: Número Secreto'
         },
         {
           prompt: `En una balanza en equilibrio, el platillo izquierdo tiene una caja de masa "x" más ${pesoExtra} kg, y el platillo derecho marca ${pesoTotal} kg en total. ¿Cuántos kg pesa la caja "x"?`,
           ans: x,
-          exp: `x + ${pesoExtra} = ${pesoTotal} ➔ x = ${pesoTotal} - ${pesoExtra} = ${x} kg.`
+          exp: `x + ${pesoExtra} = ${pesoTotal} ➔ x = ${pesoTotal} - ${pesoExtra} = ${x} kg.`,
+          cat: 'Nivel 3: Equilibrio de Masas'
         },
         {
           prompt: `${name} compró un artículo que costaba "x" pesos y además pagó $${vuelto} por un lápiz, gastando exactamente $${billete} en total. ¿Cuánto costó el artículo?`,
           ans: precioCuaderno,
-          exp: `x + ${vuelto} = ${billete} ➔ x = ${billete} - ${vuelto} = $${precioCuaderno}.`
+          exp: `x + ${vuelto} = ${billete} ➔ x = ${billete} - ${vuelto} = $${precioCuaderno}.`,
+          cat: 'Nivel 3: Presupuesto con Ecuación'
         },
         {
           prompt: `El doble de la edad de un perro más ${a} años es igual a ${2 * x + a} años. ¿Cuántos años tiene el perro?`,
           ans: x,
-          exp: `2x + ${a} = ${2 * x + a} ➔ 2x = ${2 * x} ➔ x = ${x} años.`
+          exp: `2x + ${a} = ${2 * x + a} ➔ 2x = ${2 * x} ➔ x = ${x} años.`,
+          cat: 'Nivel 3: Ecuación de Dos Pasos'
         }
       ];
       const chosen = scenarios[subIdx % scenarios.length];
@@ -5752,7 +6783,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -5905,29 +6936,28 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const cant = randInt(2, 7);
       const scenarios = [
         {
-          prompt: `Un taxi colectivo en Arica cobra una tarifa fija de ${formatCLP(bajada)} más ${formatCLP(valorKm)} por cada kilómetro recorrido. Si una familia viaja ${km} kilómetros hasta la playa Chinchorro, ¿cuánto pagará en total?`,
+          prompt: `Un taxi colectivo cobra una tarifa fija de ${formatCLP(bajada)} más ${formatCLP(valorKm)} por cada kilómetro recorrido. Si una familia viaja ${km} kilómetros, ¿cuánto pagará en total?`,
           ans: bajada + km * valorKm,
-          exp: `Tarifa = ${bajada} + (${km} × ${valorKm}) = ${formatCLP(bajada + km * valorKm)}.`
+          exp: `Tarifa = ${bajada} + (${km} × ${valorKm}) = ${formatCLP(bajada + km * valorKm)}.`,
+          cat: 'Nivel 3: Función de Costo Lineal'
         },
         {
-          prompt: `Una máquina expendedora de copias cobra ${formatCLP(costoMin)} por cada página impresa más ${formatCLP(300)} de uso del escáner. Si un estudiante imprime ${minutos} páginas y usa una vez el escáner, ¿cuánto paga?`,
+          prompt: `Una fotocopiadora cobra ${formatCLP(costoMin)} por cada página impresa más ${formatCLP(300)} de uso del escáner. Si un estudiante imprime ${minutos} páginas y usa una vez el escáner, ¿cuánto paga?`,
           ans: costoMin * minutos + 300,
-          exp: `f(${minutos}) = ${costoMin}(${minutos}) + 300 = ${formatCLP(costoMin * minutos + 300)}.`
+          exp: `f(${minutos}) = ${costoMin}(${minutos}) + 300 = ${formatCLP(costoMin * minutos + 300)}.`,
+          cat: 'Nivel 3: Evaluar Función Afín'
         },
         {
-          prompt: `Una tienda escolar cobra ${formatCLP(precioUni)} por cada polera deportiva más un cargo fijo de ${formatCLP(despacho)} por estampado grupal. Si se encargan ${cant} poleras iguales, ¿cuál es el costo total?`,
-          ans: precioUni * cant + despacho,
-          exp: `${precioUni} × ${cant} + ${despacho} = ${formatCLP(precioUni * cant + despacho)}.`
+          prompt: `Una tienda cobra ${formatCLP(precioUni)} por cada polera más un cargo fijo de ${formatCLP(despacho)} por envío. Si una persona pagó en total ${formatCLP(precioUni * cant + despacho)}, ¿cuántas poleras compró?`,
+          ans: cant,
+          exp: `(${precioUni * cant + despacho} - ${despacho}) ÷ ${precioUni} = ${cant} poleras.`,
+          cat: 'Nivel 3: Problema Inverso Lineal'
         },
         {
-          prompt: `Un estanque de riego en Azapa parte con ${bajada} litros de agua y recibe ${valorKm} litros adicionales por hora. ¿Cuántos litros tendrá después de ${km} horas?`,
+          prompt: `Un estanque parte con ${bajada} litros de agua y recibe ${valorKm} litros adicionales por hora. ¿Cuántos litros tendrá después de ${km} horas?`,
           ans: bajada + valorKm * km,
-          exp: `${bajada} + (${valorKm} × ${km}) = ${bajada + valorKm * km} litros.`
-        },
-        {
-          prompt: `Un gimnasio cobra matrícula de ${formatCLP(despacho)} y ${formatCLP(precioUni)} por mes. ¿Cuánto habrá pagado una persona tras asistir ${cant} meses?`,
-          ans: despacho + precioUni * cant,
-          exp: `${despacho} + (${precioUni} × ${cant}) = ${formatCLP(despacho + precioUni * cant)}.`
+          exp: `${bajada} + (${valorKm} × ${km}) = ${bajada + valorKm * km} litros.`,
+          cat: 'Nivel 3: Tasa de Cambio Constante'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -5940,7 +6970,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -7018,34 +8048,34 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const name = randChoice(CHILEAN_NAMES);
       const scenarios = [
         {
-          prompt: `Una escalera de ${tri.c} metros de largo está apoyada contra una pared vertical de la escuela. Si la base de la escalera está separada a ${tri.a} metros de la pared, ¿a qué altura del suelo llega la parte superior?`,
+          prompt: `Una escalera de ${tri.c} metros de largo está apoyada contra una pared vertical. Si la base de la escalera está separada a ${tri.a} metros de la pared, ¿a qué altura del suelo llega la parte superior?`,
           ans: tri.b,
-          exp: `Altura² = ${tri.c}² - ${tri.a}² = ${tri.b * tri.b}. Altura = ${tri.b} metros.`
+          exp: `Altura² = ${tri.c}² - ${tri.a}² = ${tri.b * tri.b}. Altura = ${tri.b} metros.`,
+          cat: 'Nivel 3: Altura (Cateto)'
         },
         {
-          prompt: `La cancha rectangular de la escuela mide ${tri.a} metros de ancho por ${tri.b} metros de largo. Si un estudiante cruza en línea recta por su diagonal, ¿cuántos metros recorre?`,
+          prompt: `La cancha rectangular mide ${tri.a} metros de ancho por ${tri.b} metros de largo. Si un estudiante cruza en línea recta por su diagonal, ¿cuántos metros recorre?`,
           ans: tri.c,
-          exp: `Diagonal² = ${tri.a}² + ${tri.b}² = ${tri.c * tri.c}. Diagonal = ${tri.c} metros.`
+          exp: `Diagonal² = ${tri.a}² + ${tri.b}² = ${tri.c * tri.c}. Diagonal = ${tri.c} metros.`,
+          cat: 'Nivel 3: Diagonal (Hipotenusa)'
         },
         {
           prompt: `Un mástil vertical de ${tri.b} metros de altura se afirma al suelo mediante un cable tenso anclado a ${tri.a} metros de su base. ¿Cuál es el largo del cable?`,
           ans: tri.c,
-          exp: `Cable² = ${tri.a}² + ${tri.b}² = ${tri.c * tri.c}. Cable = ${tri.c} metros.`
+          exp: `Cable² = ${tri.a}² + ${tri.b}² = ${tri.c * tri.c}. Cable = ${tri.c} metros.`,
+          cat: 'Nivel 3: Longitud Inclinada'
         },
         {
           prompt: `${name} camina ${tri.a} km hacia el norte y luego ${tri.b} km hacia el este. ¿Cuál es la distancia en línea recta desde su punto de partida hasta su ubicación actual?`,
           ans: tri.c,
-          exp: `d² = ${tri.a}² + ${tri.b}² = ${tri.c * tri.c} ➔ d = ${tri.c} km.`
+          exp: `d² = ${tri.a}² + ${tri.b}² = ${tri.c * tri.c} ➔ d = ${tri.c} km.`,
+          cat: 'Nivel 3: Distancia en Trayecto'
         },
         {
           prompt: `Una rampa de acceso mide ${tri.c} metros de longitud inclinada y salva una altura vertical de ${tri.a} metros. ¿Cuántos metros mide su base horizontal sobre el suelo?`,
           ans: tri.b,
-          exp: `Base² = ${tri.c}² - ${tri.a}² = ${tri.b * tri.b} ➔ Base = ${tri.b} metros.`
-        },
-        {
-          prompt: `Una pantalla rectangular mide ${tri.a} pulgadas de alto y ${tri.b} pulgadas de ancho. ¿De cuántas pulgadas es su diagonal?`,
-          ans: tri.c,
-          exp: `Diagonal = √(${tri.a}² + ${tri.b}²) = ${tri.c} pulgadas.`
+          exp: `Base² = ${tri.c}² - ${tri.a}² = ${tri.b * tri.b} ➔ Base = ${tri.b} metros.`,
+          cat: 'Nivel 3: Base Horizontal'
         }
       ];
       const chosen = scenarios[v % scenarios.length];
@@ -7058,7 +8088,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 3: Resolución de Problemas'
+        categoryLabel: chosen.cat
       };
     }
   },
@@ -8105,7 +9135,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `${target.label} representa el ${target.value}%, siendo el sector ${askMax ? 'más grande' : 'más pequeño'} del gráfico circular.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Gráfico Circular'
+            categoryLabel: 'Nivel 1: Lectura Gráfico Circular'
           };
         } else if (sub === 1) {
           const unkIdx = v % 4;
@@ -8124,7 +9154,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Los sectores conocidos suman ${knownSum}%. Para completar el 100%: 100 − ${knownSum} = ${missingVal}%.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Gráfico Circular'
+            categoryLabel: 'Nivel 1: Completar 100% Circular'
           };
         } else if (sub === 2) {
           const targetIdx = v % doubleItems.length;
@@ -8147,7 +9177,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Ubicamos la categoría "${doubleItems[targetIdx].label}" y leemos la barra correspondiente a ${seriesName}: ${ansVal}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Gráfico de Barra Doble'
+            categoryLabel: 'Nivel 1: Lectura Barra Doble'
           };
         } else {
           const notable = randChoice([
@@ -8177,7 +9207,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `El ${notable.pct}% de 360° se calcula como (${notable.pct} · 360°) : 100 = ${notable.deg}°.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 1: Gráfico Circular'
+            categoryLabel: 'Nivel 1: Ángulos en Gráfico Circular'
           };
         }
       } else if (level === 'medio') {
@@ -8197,7 +9227,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `En "${it.label}", ${sA} tiene ${it.valueA} y ${sB} tiene ${it.valueB}. La diferencia es |${it.valueA} − ${it.valueB}| = ${diff}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Gráfico de Barra Doble'
+            categoryLabel: 'Nivel 2: Comparación Barra Doble'
           };
         } else if (sub === 1) {
           const totalPeople = randChoice([80, 100, 120, 200, 300, 400]);
@@ -8214,7 +9244,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Calculamos el ${pct}% de ${totalPeople}: (${pct} × ${totalPeople}) : 100 = ${countAns}.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Gráfico Circular'
+            categoryLabel: 'Nivel 2: Frecuencia desde Porcentaje'
           };
         } else if (sub === 2) {
           const askSeriesSum = v % 2 === 0;
@@ -8232,7 +9262,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
               explanation: `Sumamos todas las barras de ${seriesName}: ${doubleItems.map(it => (useA ? it.valueA : it.valueB)).join(' + ')} = ${totalSeries}.`,
               oaCode: oa.code,
               difficulty: level,
-              categoryLabel: 'Nivel 2: Gráfico de Barra Doble'
+              categoryLabel: 'Nivel 2: Totalización Barra Doble'
             };
           } else {
             const idx = v % doubleItems.length;
@@ -8248,7 +9278,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
               explanation: `Sumamos ambas barras de "${it.label}": ${it.valueA} + ${it.valueB} = ${sumCat}.`,
               oaCode: oa.code,
               difficulty: level,
-              categoryLabel: 'Nivel 2: Gráfico de Barra Doble'
+              categoryLabel: 'Nivel 2: Totalización Barra Doble'
             };
           }
         } else {
@@ -8272,7 +9302,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             explanation: `Un círculo completo mide 360°. El ${pct}% de 360° es (${pct} × 360) : 100 = ${deg}°.`,
             oaCode: oa.code,
             difficulty: level,
-            categoryLabel: 'Nivel 2: Gráfico Circular'
+            categoryLabel: 'Nivel 2: Ángulo Central Circular'
           };
         }
       } else {
@@ -8405,7 +9435,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       label,
       value: uniqBarVals[idx],
     }));
-    const useLine = (grade === '5_basico' && oa.code === 'OA 26' && v % 2 === 1) || (v % 7 === 5);
+    const useLine = grade === '5_basico' && oa.code === 'OA 26' && v % 2 === 1;
     const lineDays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'].map((label, idx) => ({
       label,
       value: idx === 2 ? randInt(25, 31) : idx === 0 ? randInt(10, 15) : randInt(16, 23),
@@ -8426,7 +9456,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${sorted[0].label} alcanza la barra más alta con ${sorted[0].value} ${theme.unit}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Lectura de Gráficos'
+          categoryLabel: 'Nivel 1: Máximo en Gráfico'
         };
       } else if (sub === 1) {
         const pick = barItems[v % barItems.length];
@@ -8459,7 +9489,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${minIt.label} tiene la barra más baja con ${minIt.value} ${theme.unit}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Lectura de Gráficos'
+          categoryLabel: 'Nivel 1: Mínimo en Gráfico'
         };
       } else if (sub === 3) {
         const pick = barItems[(v + 1) % barItems.length];
@@ -8474,7 +9504,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `La barra etiquetada "${pick.label}" tiene exactamente una altura de ${pick.value} ${theme.unit}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Lectura de Gráficos'
+          categoryLabel: 'Nivel 1: Identificar Categoría por Valor'
         };
       } else {
         const pick = barItems[(v + 2) % barItems.length];
@@ -8488,27 +9518,60 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Sobre la barra de "${pick.label}" se lee el valor ${pick.value}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Lectura de Gráficos'
+          categoryLabel: 'Nivel 1: Lectura Directa de Barra'
         };
       }
     } else if (level === 'medio') {
       if (useLine) {
-        const maxDay = [...lineDays].sort((a, b) => b.value - a.value)[0];
-        return {
-          id: qId,
-          prompt: `El gráfico de línea muestra las temperaturas diarias registradas durante la semana. ¿Qué día registró la temperatura más alta?`,
-          visualType: 'line_chart',
-          visualData: { title: 'Temperaturas Diarias', unit: '°C', items: lineDays },
-          questionType: 'multiple_choice',
-          options: uniqueMcOptions(maxDay.label, lineDays.map(d => d.label)),
-          correctAnswer: maxDay.label,
-          explanation: `El punto más alto del gráfico de línea está el día ${maxDay.label} con ${maxDay.value}°C.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 2: Gráfico de Línea'
-        };
+        const lineArch = Math.floor(v / 2) % 3;
+        if (lineArch === 0) {
+          const maxDay = [...lineDays].sort((a, b) => b.value - a.value)[0];
+          return {
+            id: qId,
+            prompt: `El gráfico de línea muestra las temperaturas diarias registradas durante la semana. ¿Qué día registró la temperatura más alta?`,
+            visualType: 'line_chart',
+            visualData: { title: 'Temperaturas Diarias', unit: '°C', items: lineDays },
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(maxDay.label, lineDays.map(d => d.label)),
+            correctAnswer: maxDay.label,
+            explanation: `El punto más alto del gráfico de línea está el día ${maxDay.label} con ${maxDay.value}°C.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Máximo en Gráfico de Línea'
+          };
+        } else if (lineArch === 1) {
+          const sortedDays = [...lineDays].sort((a, b) => b.value - a.value);
+          const amp = sortedDays[0].value - sortedDays[sortedDays.length - 1].value;
+          return {
+            id: qId,
+            prompt: `Según el gráfico de línea semanal, ¿cuál fue la diferencia entre la temperatura máxima y la mínima?`,
+            visualType: 'line_chart',
+            visualData: { title: 'Temperaturas Diarias', unit: '°C', items: lineDays },
+            questionType: 'numeric',
+            correctAnswer: amp.toString(),
+            explanation: `Máxima ${sortedDays[0].value}°C − mínima ${sortedDays[sortedDays.length - 1].value}°C = ${amp}°C.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Amplitud en Gráfico de Línea'
+          };
+        } else {
+          const dIdx = v % 4;
+          const diffDays = lineDays[dIdx + 1].value - lineDays[dIdx].value;
+          return {
+            id: qId,
+            prompt: `En el gráfico de línea de temperaturas, ¿en cuántos °C ${diffDays >= 0 ? 'subió' : 'bajó'} la temperatura entre ${lineDays[dIdx].label} (${lineDays[dIdx].value}°C) y ${lineDays[dIdx + 1].label} (${lineDays[dIdx + 1].value}°C)? (Ingresa valor positivo)`,
+            visualType: 'line_chart',
+            visualData: { title: 'Temperaturas Diarias', unit: '°C', items: lineDays },
+            questionType: 'numeric',
+            correctAnswer: Math.abs(diffDays).toString(),
+            explanation: `La variación absoluta entre ${lineDays[dIdx].label} y ${lineDays[dIdx + 1].label} es |${lineDays[dIdx + 1].value} − ${lineDays[dIdx].value}| = ${Math.abs(diffDays)}°C.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Variación Diaria en Línea'
+          };
+        }
       }
-      const sub = v % 4;
+      const sub = Math.floor(v / (grade === '5_basico' && oa.code === 'OA 26' ? 2 : 1)) % 4;
       if (sub === 0) {
         const sorted = [...barItems].sort((a, b) => b.value - a.value);
         const diff = sorted[0].value - sorted[sorted.length - 1].value;
@@ -8522,7 +9585,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `La mayor es ${sorted[0].value} y la menor es ${sorted[sorted.length - 1].value}: ${sorted[0].value} − ${sorted[sorted.length - 1].value} = ${diff}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Interpretación de Gráficos'
+          categoryLabel: 'Nivel 2: Diferencia entre Extremos'
         };
       } else if (sub === 1) {
         const total = barItems.reduce((acc, i) => acc + i.value, 0);
@@ -8540,7 +9603,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Sumamos todas las frecuencias: ${barItems.map(i => i.value).join(' + ')} = ${total}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Tablas de Frecuencia'
+          categoryLabel: 'Nivel 2: Total en Tabla'
         };
       } else if (sub === 2) {
         const i1 = v % 2;
@@ -8556,7 +9619,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Sumamos ambas barras: ${barItems[i1].value} + ${barItems[i2].value} = ${sumTwo}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Interpretación de Gráficos'
+          categoryLabel: 'Nivel 2: Adición de Categorías'
         };
       } else {
         const sorted = [...barItems].sort((a, b) => b.value - a.value);
@@ -8575,7 +9638,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${sorted[0].value} − ${sorted[1].value} = ${diffTop2}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Tablas de Frecuencia'
+          categoryLabel: 'Nivel 2: Comparación en Tabla'
         };
       }
     } else {
@@ -9180,6 +10243,23 @@ function getStructKey(q: Question): string {
   return `${q.visualType}|${q.questionType}|${normalized}`;
 }
 
+function generateOAExactQuestion(
+  level: 'facil' | 'medio' | 'dificil',
+  grade: GradeLevel,
+  oaObj: LearningObjective,
+  qId: string,
+  variant: number,
+  fallbackGenerator: (level: 'facil' | 'medio' | 'dificil', grade: GradeLevel, oa: LearningObjective, qId: string, variant: number) => Question
+): Question {
+  return (
+    generateSpecializedNumbersAlgebraQuestion(level, grade, oaObj, qId, variant) ||
+    generateSpecializedGeometryQuestion(level, grade, oaObj, qId, variant) ||
+    generateSpecializedMeasurementQuestion(level, grade, oaObj, qId, variant) ||
+    generateSpecializedDataProbQuestion(level, grade, oaObj, qId, variant) ||
+    fallbackGenerator(level, grade, oaObj, qId, variant)
+  );
+}
+
 export function generateQuestionsForOA(params: GenerationParams): Question[] {
   const { grade, oaCode, difficulty, count } = params;
 
@@ -9189,7 +10269,7 @@ export function generateQuestionsForOA(params: GenerationParams): Question[] {
     MINEDUC_OBJECTIVES[0];
 
   const topicKey = classifyOATopic(oaObj);
-  const generator = TOPIC_GENERATORS[topicKey];
+  const fallbackGenerator = TOPIC_GENERATORS[topicKey];
 
   const questions: Question[] = [];
   const seenSignatures = new Set<string>();
@@ -9223,7 +10303,7 @@ export function generateQuestionsForOA(params: GenerationParams): Question[] {
       attempts++;
       const qId = `q_${grade}_${oaCode}_${questionLevel}_${i + 1}_${Math.random().toString(36).substring(2, 7)}`;
       const variant = seedOffset + i * 17 + (attempts - 1) * 7 + randInt(0, 11);
-      const candidate = generator(questionLevel, grade, oaObj, qId, variant);
+      const candidate = generateOAExactQuestion(questionLevel, grade, oaObj, qId, variant, fallbackGenerator);
 
       const sig = `${candidate.prompt}::${candidate.context || ''}::${candidate.correctAnswer}`;
       const structKey = getStructKey(candidate);
@@ -9247,7 +10327,7 @@ export function generateQuestionsForOA(params: GenerationParams): Question[] {
       const picked =
         nonDupFallback ||
         sessionOnlyFallback ||
-        generator(questionLevel, grade, oaObj, `q_${grade}_${oaCode}_${questionLevel}_${i + 1}_${Date.now()}`, seedOffset + i * 29 + 199);
+        generateOAExactQuestion(questionLevel, grade, oaObj, `q_${grade}_${oaCode}_${questionLevel}_${i + 1}_${Date.now()}`, seedOffset + i * 29 + 199, fallbackGenerator);
       const sig = `${picked.prompt}::${picked.context || ''}::${picked.correctAnswer}`;
       seenSignatures.add(sig);
       lastStructKey = getStructKey(picked);
@@ -9277,7 +10357,7 @@ export function generateSingleUniqueQuestion(params: {
     MINEDUC_OBJECTIVES[0];
 
   const topicKey = classifyOATopic(oaObj);
-  const generator = TOPIC_GENERATORS[topicKey];
+  const fallbackGenerator = TOPIC_GENERATORS[topicKey];
 
   let questionLevel: 'facil' | 'medio' | 'dificil';
   if (difficulty === 'progresivo') {
@@ -9295,7 +10375,7 @@ export function generateSingleUniqueQuestion(params: {
   while (attempts < 75) {
     attempts++;
     const qId = `q_single_${grade}_${oaCode}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const candidate = generator(questionLevel, grade, oaObj, qId, attempts * 13 + randInt(1, 300));
+    const candidate = generateOAExactQuestion(questionLevel, grade, oaObj, qId, attempts * 13 + randInt(1, 300), fallbackGenerator);
 
     const sig = `${candidate.prompt}::${candidate.context || ''}::${candidate.correctAnswer}`;
     const structKey = getStructKey(candidate);
@@ -9309,5 +10389,5 @@ export function generateSingleUniqueQuestion(params: {
 
   if (fallback) return fallback;
   const qId = `q_single_fallback_${Date.now()}`;
-  return generator(questionLevel, grade, oaObj, qId, randInt(300, 999));
+  return generateOAExactQuestion(questionLevel, grade, oaObj, qId, randInt(300, 999), fallbackGenerator);
 }
