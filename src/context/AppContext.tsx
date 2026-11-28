@@ -40,11 +40,13 @@ import {
   subscribeTeacherWorkspaceCloud,
   unlinkStudentGoogleCloud,
   updateQuizAttemptGradeCloud,
+  updateQuizAssignmentExceptionsCloud,
   updateStudentNameCloud,
   updateStudentPinCloud,
   updateTeacherProfileCloud,
   updateTeacherThemeCloud,
 } from '../services/cloudSync';
+import { isQuizVisibleToStudent } from '../utils/quizExceptions';
 
 export const DEFAULT_INITIAL_TEACHER_PASSWORD = '1234';
 
@@ -156,6 +158,11 @@ interface AppContextType {
   removeStudentFromCourse: (studentId: string) => void;
   clearCourseStudentsForTeacher: (courseId: string) => void;
   addQuizAssignment: (assignment: QuizAssignment) => void;
+  updateQuizAssignmentExceptions: (
+    quizId: string,
+    targetStudentIds: string[],
+    exemptStudentIds: string[]
+  ) => void;
   deleteQuizAssignment: (id: string) => void;
   recordQuizAttempt: (attempt: QuizAttempt) => void;
   updateQuizAttemptGrade: (attemptId: string, updates: { chileanGrade?: number; percentage?: number }) => void;
@@ -573,7 +580,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!pendingDirectQuizCode || !currentStudent) return;
     const match = cloudStudentAssignments.find(
-      a => a.code.toUpperCase() === pendingDirectQuizCode.toUpperCase()
+      a =>
+        a.code.toUpperCase() === pendingDirectQuizCode.toUpperCase() &&
+        isQuizVisibleToStudent(a, currentStudent.id)
     );
     if (match) {
       const existingAttempt = cloudStudentAttempts.find(
@@ -1417,6 +1426,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const updateQuizAssignmentExceptions = (
+    quizId: string,
+    targetStudentIds: string[],
+    exemptStudentIds: string[]
+  ) => {
+    if (!isTeacherAuthenticated) return;
+    const cleanTargets = Array.from(new Set(targetStudentIds.filter(Boolean))).slice(0, 80);
+    const cleanExempts =
+      cleanTargets.length === 0
+        ? Array.from(new Set(exemptStudentIds.filter(Boolean))).slice(0, 80)
+        : [];
+
+    if (isCloudTeacher && firebaseUser) {
+      void updateQuizAssignmentExceptionsCloud(
+        firebaseUser.uid,
+        quizId,
+        cleanTargets,
+        cleanExempts
+      ).catch(reportCloudError);
+    } else {
+      setLocalAssignments(prev =>
+        prev.map(a =>
+          a.id === quizId && a.teacherId === currentTeacher.id
+            ? {
+                ...a,
+                targetStudentIds: cleanTargets,
+                exemptStudentIds: cleanExempts,
+              }
+            : a
+        )
+      );
+    }
+  };
+
   const deleteQuizAssignment = (id: string) => {
     if (!isTeacherAuthenticated) return;
     if (isCloudTeacher && firebaseUser) {
@@ -1699,6 +1742,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         removeStudentFromCourse,
         clearCourseStudentsForTeacher,
         addQuizAssignment,
+        updateQuizAssignmentExceptions,
         deleteQuizAssignment,
         recordQuizAttempt,
         updateQuizAttemptGrade,

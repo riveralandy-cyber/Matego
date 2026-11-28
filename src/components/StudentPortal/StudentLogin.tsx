@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ThemePaletteSelector } from '../ThemePaletteSelector';
 import { CourseJoinCodeDirectory } from '../../services/cloudSync';
+import { isQuizVisibleToStudent } from '../../utils/quizExceptions';
 
 interface StudentLoginProps {
   onLoginSuccess: () => void;
@@ -260,7 +261,8 @@ export const StudentLogin: React.FC<StudentLoginProps> = ({ onLoginSuccess }) =>
         a =>
           a.code.toUpperCase() === qCode &&
           a.courseId === student.courseId &&
-          a.teacherId === student.teacherId
+          a.teacherId === student.teacherId &&
+          isQuizVisibleToStudent(a, student.id)
       );
       if (targetQuiz) {
         setActiveQuizTaking(targetQuiz);

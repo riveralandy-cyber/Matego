@@ -4,6 +4,7 @@ import { generateSpecializedNumbersAlgebraQuestion } from './oaGeneratorsNumbers
 import { generateSpecializedGeometryQuestion } from './oaGeneratorsGeometry';
 import { generateSpecializedMeasurementQuestion } from './oaGeneratorsMeasurement';
 import { generateSpecializedDataProbQuestion } from './oaGeneratorsDataProb';
+import { inferMineducSkill } from './mineducSkills';
 
 export interface GenerationParams {
   grade: GradeLevel;
@@ -10239,7 +10240,7 @@ function getStructKey(q: Question): string {
   const normalized = q.prompt
     .replace(/\d+(?:[.,]\d+)?/g, '#')
     .replace(NAMES_REGEX, 'NOMBRE')
-    .slice(0, 72);
+    .slice(0, 120);
   return `${q.visualType}|${q.questionType}|${normalized}`;
 }
 
@@ -10251,13 +10252,18 @@ function generateOAExactQuestion(
   variant: number,
   fallbackGenerator: (level: 'facil' | 'medio' | 'dificil', grade: GradeLevel, oa: LearningObjective, qId: string, variant: number) => Question
 ): Question {
-  return (
+  const raw =
     generateSpecializedNumbersAlgebraQuestion(level, grade, oaObj, qId, variant) ||
     generateSpecializedGeometryQuestion(level, grade, oaObj, qId, variant) ||
     generateSpecializedMeasurementQuestion(level, grade, oaObj, qId, variant) ||
     generateSpecializedDataProbQuestion(level, grade, oaObj, qId, variant) ||
-    fallbackGenerator(level, grade, oaObj, qId, variant)
-  );
+    fallbackGenerator(level, grade, oaObj, qId, variant);
+
+  return {
+    ...raw,
+    axis: raw.axis || oaObj.axis,
+    simceSkill: raw.simceSkill || inferMineducSkill(raw, oaObj.axis),
+  };
 }
 
 export function generateQuestionsForOA(params: GenerationParams): Question[] {
@@ -10276,8 +10282,19 @@ export function generateQuestionsForOA(params: GenerationParams): Question[] {
   const externalExcluded = new Set<string>(
     params.excludeSignatures ? Array.from(params.excludeSignatures) : []
   );
+  const structCounts = new Map<string, number>();
   const seedOffset = randInt(0, 999);
   let lastStructKey = '';
+
+  const isBetterCandidate = (
+    aScore: [number, number, number, number],
+    bScore: [number, number, number, number]
+  ): boolean => {
+    for (let k = 0; k < 4; k++) {
+      if (aScore[k] !== bScore[k]) return aScore[k] < bScore[k];
+    }
+    return false;
+  };
 
   for (let i = 0; i < count; i++) {
     let questionLevel: 'facil' | 'medio' | 'dificil';
@@ -10295,45 +10312,63 @@ export function generateQuestionsForOA(params: GenerationParams): Question[] {
     }
 
     let question: Question | null = null;
-    let nonDupFallback: Question | null = null;
-    let sessionOnlyFallback: Question | null = null;
+    let bestFallback: Question | null = null;
+    let bestScore: [number, number, number, number] = [99, 99, 99, 99];
     let attempts = 0;
 
     while (attempts < 80) {
       attempts++;
       const qId = `q_${grade}_${oaCode}_${questionLevel}_${i + 1}_${Math.random().toString(36).substring(2, 7)}`;
-      const variant = seedOffset + i * 17 + (attempts - 1) * 7 + randInt(0, 11);
+      const variant =
+        attempts <= 20
+          ? seedOffset + i + (attempts - 1)
+          : seedOffset + i * 17 + (attempts - 1) * 7 + randInt(0, 11);
       const candidate = generateOAExactQuestion(questionLevel, grade, oaObj, qId, variant, fallbackGenerator);
 
       const sig = `${candidate.prompt}::${candidate.context || ''}::${candidate.correctAnswer}`;
       const structKey = getStructKey(candidate);
+      const dupSeen = seenSignatures.has(sig) ? 1 : 0;
+      const dupExt = externalExcluded.has(sig) ? 1 : 0;
+      const structUsage = structCounts.get(structKey) ?? 0;
+      const sameAsPrev = structKey === lastStructKey ? 1 : 0;
 
-      if (!seenSignatures.has(sig)) {
-        if (!externalExcluded.has(sig)) {
-          if (structKey !== lastStructKey || attempts > 35) {
-            seenSignatures.add(sig);
-            lastStructKey = structKey;
-            question = candidate;
-            break;
-          }
-          if (!nonDupFallback) nonDupFallback = candidate;
-        } else if (!sessionOnlyFallback) {
-          sessionOnlyFallback = candidate;
-        }
+      // Ideal fast path: unique question AND never-seen template structure in this exam
+      if (dupSeen === 0 && dupExt === 0 && structUsage === 0 && sameAsPrev === 0) {
+        question = candidate;
+        break;
+      }
+
+      // After sweeping 20 consecutive residues, accept minimum-repeat non-back-to-back template
+      if (attempts > 20 && dupSeen === 0 && dupExt === 0 && structUsage <= 1 && sameAsPrev === 0) {
+        question = candidate;
+        break;
+      }
+
+      const score: [number, number, number, number] = [dupSeen, structUsage, sameAsPrev, dupExt];
+      if (!bestFallback || isBetterCandidate(score, bestScore)) {
+        bestFallback = candidate;
+        bestScore = score;
       }
     }
 
     if (!question) {
-      const picked =
-        nonDupFallback ||
-        sessionOnlyFallback ||
-        generateOAExactQuestion(questionLevel, grade, oaObj, `q_${grade}_${oaCode}_${questionLevel}_${i + 1}_${Date.now()}`, seedOffset + i * 29 + 199, fallbackGenerator);
-      const sig = `${picked.prompt}::${picked.context || ''}::${picked.correctAnswer}`;
-      seenSignatures.add(sig);
-      lastStructKey = getStructKey(picked);
-      question = picked;
+      question =
+        bestFallback ||
+        generateOAExactQuestion(
+          questionLevel,
+          grade,
+          oaObj,
+          `q_${grade}_${oaCode}_${questionLevel}_${i + 1}_${Date.now()}`,
+          seedOffset + i * 29 + 199,
+          fallbackGenerator
+        );
     }
 
+    const chosenSig = `${question.prompt}::${question.context || ''}::${question.correctAnswer}`;
+    const chosenStruct = getStructKey(question);
+    seenSignatures.add(chosenSig);
+    structCounts.set(chosenStruct, (structCounts.get(chosenStruct) ?? 0) + 1);
+    lastStructKey = chosenStruct;
     questions.push(question);
   }
 
@@ -10349,6 +10384,12 @@ export function generateSingleUniqueQuestion(params: {
 }): Question {
   const { grade, oaCode, difficulty, existingQuestions, index = 1 } = params;
   const seenSignatures = new Set(existingQuestions.map(q => `${q.prompt}::${q.context || ''}::${q.correctAnswer}`));
+  const recentWindow = existingQuestions.slice(-16);
+  const structCounts = new Map<string, number>();
+  recentWindow.forEach(q => {
+    const sk = getStructKey(q);
+    structCounts.set(sk, (structCounts.get(sk) ?? 0) + 1);
+  });
   const lastStruct = existingQuestions.length > 0 ? getStructKey(existingQuestions[existingQuestions.length - 1]) : '';
 
   const oaObj =
@@ -10370,24 +10411,43 @@ export function generateSingleUniqueQuestion(params: {
     questionLevel = difficulty;
   }
 
-  let fallback: Question | null = null;
+  let bestFallback: Question | null = null;
+  let bestScore: [number, number, number] = [99, 99, 99];
   let attempts = 0;
+  const baseOffset = randInt(1, 300);
+
   while (attempts < 75) {
     attempts++;
     const qId = `q_single_${grade}_${oaCode}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const candidate = generateOAExactQuestion(questionLevel, grade, oaObj, qId, attempts * 13 + randInt(1, 300), fallbackGenerator);
+    const variant =
+      attempts <= 20
+        ? baseOffset + index + (attempts - 1)
+        : attempts * 13 + randInt(1, 300);
+    const candidate = generateOAExactQuestion(questionLevel, grade, oaObj, qId, variant, fallbackGenerator);
 
     const sig = `${candidate.prompt}::${candidate.context || ''}::${candidate.correctAnswer}`;
     const structKey = getStructKey(candidate);
-    if (!seenSignatures.has(sig)) {
-      if (structKey !== lastStruct || attempts > 35) {
-        return candidate;
-      }
-      if (!fallback) fallback = candidate;
+    const dupSeen = seenSignatures.has(sig) ? 1 : 0;
+    const structUsage = structCounts.get(structKey) ?? 0;
+    const sameAsPrev = structKey === lastStruct ? 1 : 0;
+
+    if (dupSeen === 0 && structUsage === 0 && sameAsPrev === 0) {
+      return candidate;
+    }
+
+    const score: [number, number, number] = [dupSeen, structUsage, sameAsPrev];
+    if (
+      !bestFallback ||
+      score[0] < bestScore[0] ||
+      (score[0] === bestScore[0] && score[1] < bestScore[1]) ||
+      (score[0] === bestScore[0] && score[1] === bestScore[1] && score[2] < bestScore[2])
+    ) {
+      bestFallback = candidate;
+      bestScore = score;
     }
   }
 
-  if (fallback) return fallback;
+  if (bestFallback) return bestFallback;
   const qId = `q_single_fallback_${Date.now()}`;
   return generateOAExactQuestion(questionLevel, grade, oaObj, qId, randInt(300, 999), fallbackGenerator);
 }

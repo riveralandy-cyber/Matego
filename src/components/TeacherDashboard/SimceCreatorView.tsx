@@ -26,8 +26,11 @@ import {
   Play,
   RefreshCw,
   Shuffle,
+  UserCheck,
   X,
 } from 'lucide-react';
+import { StudentExceptionsModal } from './StudentExceptionsModal';
+import { describeQuizExceptions } from '../../utils/quizExceptions';
 
 function isSimceGrade(grade: string): grade is SimceGradeLevel {
   return grade === '4_basico' || grade === '6_basico' || grade === '8_basico';
@@ -99,6 +102,17 @@ export const SimceCreatorView: React.FC = () => {
   // Edit question modal
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [isEditingModalOpen, setIsEditingModalOpen] = useState<boolean>(false);
+  const [draftTargetStudentIds, setDraftTargetStudentIds] = useState<string[]>([]);
+  const [draftExemptStudentIds, setDraftExemptStudentIds] = useState<string[]>([]);
+  const [isExceptionsModalOpen, setIsExceptionsModalOpen] = useState<boolean>(false);
+
+  const targetCourseObj = courses.find(c => c.id === targetCourseId) || simceLevelCourses[0];
+  const targetCourseStudents = teacherStudents.filter(s => s.courseId === targetCourseObj?.id);
+
+  useEffect(() => {
+    setDraftTargetStudentIds([]);
+    setDraftExemptStudentIds([]);
+  }, [targetCourseId]);
 
   const fullBankForGrade = useMemo(() => getSimceBankForGrade(simceGrade), [simceGrade]);
   const maxPoolCount = useMemo(
@@ -198,8 +212,15 @@ export const SimceCreatorView: React.FC = () => {
       createdAt: new Date().toISOString().split('T')[0],
       isSimce: true,
       simceAxisFilter: axisFilter,
+      targetStudentIds: draftTargetStudentIds,
+      exemptStudentIds: draftExemptStudentIds,
     };
   };
+
+  const exceptionSummary = describeQuizExceptions(
+    { targetStudentIds: draftTargetStudentIds, exemptStudentIds: draftExemptStudentIds },
+    targetCourseStudents
+  );
 
   const handleAssignToCourse = () => {
     const newQuiz = buildAssignmentObject();
@@ -456,13 +477,45 @@ export const SimceCreatorView: React.FC = () => {
 
           {/* Action Buttons */}
           <div className="pt-3 border-t tq-border space-y-2">
+            <div className="p-2.5 tq-subtle border tq-border rounded-xl flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <span className="text-[10px] uppercase font-bold tq-text-muted block">
+                  Destinatarios
+                </span>
+                <span
+                  className={`font-bold truncate block ${
+                    exceptionSummary.hasExceptions ? 'tq-text-accent' : 'tq-text'
+                  }`}
+                  title={exceptionSummary.detailText}
+                >
+                  {exceptionSummary.detailText}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsExceptionsModalOpen(true)}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                  exceptionSummary.hasExceptions
+                    ? 'tq-tint border-[var(--tq-border-strong)] tq-text-accent'
+                    : 'tq-card tq-border tq-text-2 hover:border-[var(--tq-border-strong)]'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Excepciones</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleAssignToCourse}
               className="w-full py-3 px-4 tq-btn-primary text-xs font-bold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>Asignar Ensayo SIMCE al Curso ({questions.length} preguntas)</span>
+              <span>
+                {exceptionSummary.hasExceptions
+                  ? `Asignar Ensayo SIMCE (${exceptionSummary.badgeLabel})`
+                  : `Asignar Ensayo SIMCE al Curso (${questions.length} preguntas)`}
+              </span>
             </button>
 
             <button
@@ -490,14 +543,33 @@ export const SimceCreatorView: React.FC = () => {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleRegenerate}
-                className="px-3 py-1.5 tq-subtle border hover:bg-[var(--tq-muted-bg)] rounded-lg text-xs font-bold tq-text-2 flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Mezclar / Nuevo Ensayo</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsExceptionsModalOpen(true)}
+                  className={`px-3 py-1.5 border rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                    exceptionSummary.hasExceptions
+                      ? 'tq-tint border-[var(--tq-border-strong)] tq-text-accent'
+                      : 'tq-card tq-border tq-text-2 hover:border-[var(--tq-border-strong)]'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>
+                    {exceptionSummary.hasExceptions
+                      ? `Excepciones (${exceptionSummary.badgeLabel})`
+                      : 'Excepciones'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRegenerate}
+                  className="px-3 py-1.5 tq-subtle border hover:bg-[var(--tq-muted-bg)] rounded-lg text-xs font-bold tq-text-2 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Mezclar / Nuevo Ensayo</span>
+                </button>
+              </div>
             </div>
 
             {/* Numbered Question Selector Grid */}
@@ -819,6 +891,20 @@ export const SimceCreatorView: React.FC = () => {
           </div>
         </div>
       )}
+
+      <StudentExceptionsModal
+        isOpen={isExceptionsModalOpen}
+        courseSection={targetCourseObj?.section || activeGradeInfo.label}
+        quizTitle={customTitle.trim()}
+        students={targetCourseStudents}
+        initialTargetStudentIds={draftTargetStudentIds}
+        initialExemptStudentIds={draftExemptStudentIds}
+        onClose={() => setIsExceptionsModalOpen(false)}
+        onSave={(nextTargets, nextExempts) => {
+          setDraftTargetStudentIds(nextTargets);
+          setDraftExemptStudentIds(nextExempts);
+        }}
+      />
     </div>
   );
 };

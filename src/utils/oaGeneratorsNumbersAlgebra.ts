@@ -890,6 +890,569 @@ const GENERATORS: Record<string, OAGenFn> = {
   },
 
   // =========================================================
+  // 6° BÁSICO OA 03: Razones de manera concreta, pictórica y simbólica
+  // 10 arquetipos en Nivel 1, 10 en Nivel 2 y 12 en Nivel 3
+  // =========================================================
+  '6_basico::OA 03': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const coprimePairs: [number, number][] = [
+      [2, 3], [3, 4], [2, 5], [3, 5], [4, 5],
+      [3, 7], [4, 7], [5, 6], [5, 7], [2, 7],
+      [3, 8], [5, 8],
+    ];
+    const [a, b] = coprimePairs[(absV + randInt(0, 2)) % coprimePairs.length];
+    const name = randChoice(CHILEAN_NAMES);
+    const factor = randInt(2, 8);
+
+    if (level === 'facil') {
+      const sub = absV % 10;
+      if (sub === 0) {
+        const contexts = [
+          { aLabel: 'niños', bLabel: 'niñas', place: 'una sala de clases' },
+          { aLabel: 'lápices rojos', bLabel: 'lápices azules', place: 'un estuche' },
+          { aLabel: 'gatos', bLabel: 'perros', place: 'una campaña de adopción' },
+          { aLabel: 'manzanas', bLabel: 'naranjas', place: 'una bandeja de colación' },
+        ];
+        const ctx = contexts[Math.floor(absV / 10) % contexts.length];
+        const correct = `${a}:${b}`;
+        return {
+          id: qId,
+          prompt: `En ${ctx.place} hay ${a} ${ctx.aLabel} por cada ${b} ${ctx.bLabel}. ¿Cuál es la razón entre ${ctx.aLabel} y ${ctx.bLabel}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b}:${a}`, `${a}:${a + b}`, `${a + b}:${b}`, `${a + 1}:${b}`]),
+          correctAnswer: correct,
+          explanation: `Se comparan en el orden solicitado (${ctx.aLabel} primero y ${ctx.bLabel} después): ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Escritura Simbólica',
+        };
+      } else if (sub === 1) {
+        const correct = `${a} es a ${b}`;
+        return {
+          id: qId,
+          prompt: `¿Cómo se lee correctamente la razón ${a}:${b}?`,
+          context: `${a}:${b}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${b} es a ${a}`,
+            `${a} es a ${a + b}`,
+            `${a} más ${b}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `El signo ":" se lee "es a", respetando el orden antecedente (${a}) y consecuente (${b}): "${correct}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Lectura de Razones',
+        };
+      } else if (sub === 2) {
+        const total = a + b;
+        const correct = `${a}:${b}`;
+        return {
+          id: qId,
+          prompt: `Observa la barra dividida en partes iguales. ¿Cuál es la razón entre las partes SOMBREADAS y las partes SIN SOMBREAR?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: a, denominator: total },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b}:${a}`, `${a}:${total}`, `${b}:${total}`, `${total}:${a}`]),
+          correctAnswer: correct,
+          explanation: `Hay ${a} partes sombreadas y ${b} partes sin sombrear. La razón parte a parte es ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Razón Pictórica',
+        };
+      } else if (sub === 3) {
+        const total = a + b;
+        const correct = `${a}:${total}`;
+        return {
+          id: qId,
+          prompt: `En una caja hay ${a} fichas verdes y ${b} fichas amarillas. ¿Cuál es la razón entre las fichas verdes y el TOTAL de fichas?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${a}:${b}`, `${b}:${total}`, `${total}:${a}`, `${b}:${a}`]),
+          correctAnswer: correct,
+          explanation: `El total es ${a} + ${b} = ${total}. Luego, verdes respecto al total es ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Razón Parte-Todo',
+        };
+      } else if (sub === 4) {
+        const k = randInt(2, 5);
+        const correct = `${a * k}:${b * k}`;
+        return {
+          id: qId,
+          prompt: `¿Cuál de las siguientes razones es EQUIVALENTE a ${a}:${b}?`,
+          context: `${a}:${b}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${a * k}:${b}`, `${a + k}:${b + k}`, `${b * k}:${a * k}`, `${a}:${b * k}`]),
+          correctAnswer: correct,
+          explanation: `Amplificando ambos términos por ${k}: (${a}×${k}) : (${b}×${k}) = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Razones Equivalentes',
+        };
+      } else if (sub === 5) {
+        const k = randInt(2, 5);
+        const bigA = a * k;
+        const bigB = b * k;
+        const correct = `${a}:${b}`;
+        return {
+          id: qId,
+          prompt: `Al simplificar al máximo la razón ${bigA}:${bigB}, ¿qué razón irreductible se obtiene?`,
+          context: `${bigA}:${bigB}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${b}:${a}`, `${a + 1}:${b}`, `${a}:${b + 1}`, `${bigA}:${b}`]),
+          correctAnswer: correct,
+          explanation: `Dividiendo ambos términos por ${k}: ${bigA}÷${k} : ${bigB}÷${k} = ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Simplificación de Razones',
+        };
+      } else if (sub === 6) {
+        const total = a + b;
+        const correct = `${a}:${total}`;
+        return {
+          id: qId,
+          prompt: `Observa la barra pictórica. ¿Cuál es la razón entre las partes SOMBREADAS y el TOTAL de partes de la barra?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: a, denominator: total },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${a}:${b}`, `${b}:${total}`, `${b}:${a}`, `${total}:${a}`]),
+          correctAnswer: correct,
+          explanation: `La barra tiene ${total} partes en total y ${a} sombreadas, por eso la razón parte-todo es ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Pictórica Parte-Todo',
+        };
+      } else if (sub === 7) {
+        const k = randInt(2, 4);
+        const ans = b * k;
+        return {
+          id: qId,
+          prompt: `Completa la equivalencia escribiendo el número que falta en [ ? ]:`,
+          context: `${a} : ${b} = ${a * k} : [ ? ]`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `${a} se multiplicó por ${k} para obtener ${a * k}; entonces ${b} × ${k} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Completar Equivalencia',
+        };
+      } else if (sub === 8) {
+        const k = randInt(2, 4);
+        const correct = `${a * k} cuadernos y ${b * k} gomas`;
+        return {
+          id: qId,
+          prompt: `¿Qué pareja de útiles escolares mantiene exactamente la razón ${a}:${b} (cuadernos a gomas)?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${a + k} cuadernos y ${b + k} gomas`,
+            `${b * k} cuadernos y ${a * k} gomas`,
+            `${a * k} cuadernos y ${b} gomas`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Multiplicando por ${k} ambos términos: ${a * k} cuadernos y ${b * k} gomas conserva la razón ${a}:${b}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Reconocer Razón Concreta',
+        };
+      } else {
+        const val = randInt(2, 9);
+        const denom = randInt(2, 8);
+        const numer = val * denom;
+        return {
+          id: qId,
+          prompt: `El valor numérico de una razón se calcula dividiendo el antecedente por el consecuente. ¿Cuál es el valor de la razón ${numer}:${denom}?`,
+          context: `${numer} ÷ ${denom} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(val),
+          explanation: `Valor de la razón = ${numer} ÷ ${denom} = ${val}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Valor de la Razón',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 10;
+      if (sub === 0) {
+        const aExt = a * factor;
+        const bExt = b * factor;
+        return {
+          id: qId,
+          prompt: `Encuentra el valor de x para que ambas razones sean equivalentes:`,
+          context: `${a} : ${b} = ${aExt} : x`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(bExt),
+          explanation: `Como ${a} × ${factor} = ${aExt}, multiplicamos ${b} × ${factor} = ${bExt}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Término Faltante',
+        };
+      } else if (sub === 1) {
+        const aExt = a * factor;
+        const bExt = b * factor;
+        return {
+          id: qId,
+          prompt: `Determina el valor del antecedente desconocido (m) en la equivalencia:`,
+          context: `m : ${bExt} = ${a} : ${b}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(aExt),
+          explanation: `Como ${b} × ${factor} = ${bExt}, el antecedente es ${a} × ${factor} = ${aExt}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Antecedente Faltante',
+        };
+      } else if (sub === 2) {
+        const unit = randChoice([250, 350, 450, 600, 750, 900]);
+        const qty = randInt(3, 8);
+        return {
+          id: qId,
+          prompt: `Si ${qty} cuadernos iguales cuestan en total ${formatCLP(qty * unit)}, ¿cuál es el precio por cada 1 cuaderno (razón unitaria)?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(unit),
+          explanation: `Dividimos el total por la cantidad: ${formatCLP(qty * unit)} ÷ ${qty} = ${formatCLP(unit)} por unidad.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Razón Unitaria',
+        };
+      } else if (sub === 3) {
+        const kTarget = randInt(4, 9);
+        return {
+          id: qId,
+          prompt: `Observa la tabla de razones equivalentes. ¿Qué número completa correctamente la casilla "?"?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Tabla de Razones Equivalentes',
+            headers: ['Cantidad', String(a), String(a * 2), String(a * 3), String(a * kTarget)],
+            rows: [['Costo ($)', String(b * 100), String(b * 200), String(b * 300), '?']],
+          },
+          questionType: 'numeric',
+          correctAnswer: String(b * kTarget * 100),
+          explanation: `La razón es ${a} unidades cada $${b * 100}. Para ${a * kTarget} (${kTarget} veces), son $${b * 100} × ${kTarget} = $${b * kTarget * 100}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Tablas de Razones',
+        };
+      } else if (sub === 4) {
+        const k = randInt(3, 9);
+        const totalSum = (a + b) * k;
+        const smallVal = Math.min(a, b) * k;
+        const largeVal = Math.max(a, b) * k;
+        const askMin = absV % 2 === 0;
+        const ans = askMin ? smallVal : largeVal;
+        return {
+          id: qId,
+          prompt: `Dos números están en la razón ${a}:${b} y su suma total es ${totalSum}. ¿Cuál es el valor del número ${askMin ? 'MENOR' : 'MAYOR'}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `En total hay ${a} + ${b} = ${a + b} partes. Cada parte vale ${totalSum} ÷ ${a + b} = ${k}. El número ${askMin ? 'menor' : 'mayor'} vale ${askMin ? Math.min(a, b) : Math.max(a, b)} × ${k} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Razón y Suma Total',
+        };
+      } else if (sub === 5) {
+        const c1 = randInt(2, 4);
+        const l1 = randInt(4, 7);
+        const c2 = c1 + 1;
+        const l2 = l1;
+        const correct = `Mezcla B (${c2} cucharadas en ${l2} litros)`;
+        return {
+          id: qId,
+          prompt: `Para preparar cacao, la Mezcla A usa ${c1} cucharadas por cada ${l1} litros de leche, y la Mezcla B usa ${c2} cucharadas por cada ${l2} litros de leche. ¿Cuál queda más concentrada de cacao?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `Mezcla A (${c1} cucharadas en ${l1} litros)`,
+            'Ambas tienen exactamente la misma concentración',
+            'No se pueden comparar con esos datos',
+          ]),
+          correctAnswer: correct,
+          explanation: `A igual cantidad de leche (${l1} L), la Mezcla B lleva más cacao (${c2} > ${c1}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparación de Razones',
+        };
+      } else if (sub === 6) {
+        const totalParts = a + b;
+        const unitVal = randInt(3, 9);
+        const totalUnits = totalParts * unitVal;
+        return {
+          id: qId,
+          prompt: `La barra muestra las partes en la razón ${a}:${b}. Si cada parte sombreada equivale a ${unitVal} estudiantes, ¿cuántos estudiantes representan TODAS las partes de la barra juntas?`,
+          visualType: 'fraction_bar',
+          visualData: { numerator: a, denominator: totalParts },
+          questionType: 'numeric',
+          correctAnswer: String(totalUnits),
+          explanation: `La barra tiene ${a} + ${b} = ${totalParts} partes iguales. Multiplicamos ${totalParts} × ${unitVal} = ${totalUnits} estudiantes.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Pictórico a Cantidad',
+        };
+      } else if (sub === 7) {
+        const speed = randInt(4, 9) * 10;
+        const hrs = randInt(2, 6);
+        return {
+          id: qId,
+          prompt: `Un bus avanza manteniendo una razón constante de ${speed} km por cada 1 hora. ¿Cuántos kilómetros recorrerá en ${hrs} horas?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(speed * hrs),
+          explanation: `${speed} km/h × ${hrs} h = ${speed * hrs} km.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Razón Constante',
+        };
+      } else if (sub === 8) {
+        const aExt = a * factor;
+        const bExt = b * factor;
+        return {
+          id: qId,
+          prompt: `En un taller artístico, la razón entre pinceles y frascos de témpera es ${a}:${b}. Si hay ${aExt} pinceles, ¿cuántos frascos de témpera hay?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(bExt),
+          explanation: `Como ${aExt} = ${a} × ${factor}, los frascos de témpera son ${b} × ${factor} = ${bExt}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Aplicación Parte a Parte',
+        };
+      } else {
+        const k = randInt(2, 7);
+        const sciCount = a * k;
+        const totalBooks = (a + b) * k;
+        return {
+          id: qId,
+          prompt: `En la biblioteca, por cada ${a} libros de ciencias hay ${b} libros de historia. Si se cuentan ${sciCount} libros de ciencias, ¿cuántos libros hay EN TOTAL entre ambas categorías?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(totalBooks),
+          explanation: `Cada parte vale ${sciCount} ÷ ${a} = ${k}. Historia tiene ${b} × ${k} = ${b * k}. Total: ${sciCount} + ${b * k} = ${totalBooks} libros.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: De Parte a Total',
+        };
+      }
+    } else {
+      // Nivel 3 ('dificil'): 12 situaciones problemáticas distintas con razones
+      const sub = absV % 12;
+      const aExt = a * factor;
+      const bExt = b * factor;
+
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `Para preparar jugo en el casino escolar se mezclan ${a} cucharadas de concentrado por cada ${b} litros de agua. Si se quieren preparar ${bExt} litros de agua, ¿cuántas cucharadas de concentrado se necesitan?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(aExt),
+          explanation: `El agua aumentó ×${factor} (${b} × ${factor} = ${bExt}), por lo tanto el concentrado es ${a} × ${factor} = ${aExt} cucharadas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Mezclas Proporcionales',
+        };
+      } else if (sub === 1) {
+        const totalStudents = (a + b) * factor;
+        return {
+          id: qId,
+          prompt: `En una jornada deportiva participan ${totalStudents} estudiantes y la razón entre quienes eligen fútbol y básquetbol es ${a}:${b}. ¿Cuántos estudiantes eligen fútbol?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(aExt),
+          explanation: `Total de partes = ${a} + ${b} = ${a + b}. Cada parte equivale a ${totalStudents} ÷ ${a + b} = ${factor} estudiantes. Fútbol = ${a} × ${factor} = ${aExt}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Reparto Proporcional',
+        };
+      } else if (sub === 2) {
+        return {
+          id: qId,
+          prompt: `Un plano turístico indica que ${a} cm en el mapa equivalen a ${b} kilómetros reales. Si dos localidades están separadas por ${aExt} cm en el mapa, ¿a cuántos kilómetros reales están?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(bExt),
+          explanation: `${aExt} cm es ${factor} veces ${a} cm. Entonces la distancia real es ${b} × ${factor} = ${bExt} km.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Escalas y Mapas',
+        };
+      } else if (sub === 3) {
+        const unitPrice = randInt(2, 9) * 100;
+        const totalCost = b * unitPrice;
+        const targetCost = a * unitPrice;
+        return {
+          id: qId,
+          prompt: `En la librería del barrio, ${b} lápices iguales cuestan ${formatCLP(totalCost)} en total. Si ${name} compra ${a} de esos mismos lápices, ¿cuánto dinero deberá pagar?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(targetCost),
+          explanation: `Valor unitario: ${formatCLP(totalCost)} ÷ ${b} = ${formatCLP(unitPrice)}. Por ${a} lápices pagará ${a} × ${formatCLP(unitPrice)} = ${formatCLP(targetCost)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Compras Proporcionales',
+        };
+      } else if (sub === 4) {
+        return {
+          id: qId,
+          prompt: `Una impresora de la escuela imprime ${a} páginas cada ${b} segundos. Manteniendo el mismo ritmo, ¿cuántas páginas imprimirá en ${bExt} segundos?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(aExt),
+          explanation: `En ${bExt} segundos (${factor} veces ${b} segundos) imprime ${a} × ${factor} = ${aExt} páginas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Rendimiento Constante',
+        };
+      } else if (sub === 5) {
+        const partValue = randInt(2, 6) * 1000;
+        const totalPrize = (a + b) * partValue;
+        const maxShare = Math.max(a, b) * partValue;
+        return {
+          id: qId,
+          prompt: `Dos cursos ganan un premio de ${formatCLP(totalPrize)} en la kermesse y acuerdan repartirlo en la razón ${a}:${b}. ¿Cuánto dinero recibe el curso al que le toca la parte MAYOR?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(maxShare),
+          explanation: `Se reparte en ${a + b} partes iguales de ${formatCLP(partValue)} cada una. La parte mayor es ${Math.max(a, b)} × ${formatCLP(partValue)} = ${formatCLP(maxShare)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Reparto Monetario',
+        };
+      } else if (sub === 6) {
+        const smallR = Math.min(a, b);
+        const bigR = Math.max(a, b);
+        const kAge = randInt(2, 4);
+        const younger = smallR * kAge;
+        const diff = (bigR - smallR) * kAge;
+        return {
+          id: qId,
+          prompt: `Las edades de dos hermanos están en la razón ${smallR}:${bigR}. Si el hermano menor tiene ${younger} años, ¿cuántos años MAYOR es el hermano grande?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Cada parte vale ${younger} ÷ ${smallR} = ${kAge} años. El mayor tiene ${bigR} × ${kAge} = ${bigR * kAge} años. Diferencia: ${bigR * kAge} − ${younger} = ${diff} años.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Diferencia de Edades',
+        };
+      } else if (sub === 7) {
+        const am1 = 2;
+        const az1 = 5;
+        const am2 = 3;
+        const az2 = 5;
+        const mMult = randInt(1, 3);
+        const a1 = am1 * mMult;
+        const b1 = az1 * mMult;
+        const a2 = am2 * mMult;
+        const b2 = az2 * mMult;
+        const correct = `Taller B (${a2} L amarillo y ${b2} L azul)`;
+        return {
+          id: qId,
+          prompt: `Para pintar un mural verde, el Taller A mezcla ${a1} L de amarillo con ${b1} L de azul, mientras que el Taller B mezcla ${a2} L de amarillo con ${b2} L de azul. ¿Cuál mezcla tendrá mayor proporción de amarillo?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `Taller A (${a1} L amarillo y ${b1} L azul)`,
+            'Ambas mezclas tienen exactamente la misma proporción',
+            'Ninguna contiene pintura amarilla equivalente',
+          ]),
+          correctAnswer: correct,
+          explanation: `Al simplificar o comparar con ${b1} L de azul, el Taller B usa ${a2} L de amarillo frente a ${a1} L del Taller A.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación de Mezclas',
+        };
+      } else if (sub === 8) {
+        const sugarUnit = randChoice([40, 50, 60, 80]);
+        const flourUnit = randChoice([100, 150, 200]);
+        const targetMult = randInt(4, 7);
+        return {
+          id: qId,
+          prompt: `Una receta mantiene la razón entre harina y azúcar mostrada en la tabla. Si se ocupan ${flourUnit * targetMult} g de harina, ¿cuántos gramos de azúcar se necesitan?`,
+          visualType: 'table_data',
+          visualData: {
+            title: 'Proporción de Receta',
+            headers: ['Harina (g)', String(flourUnit), String(flourUnit * 2), String(flourUnit * targetMult)],
+            rows: [['Azúcar (g)', String(sugarUnit), String(sugarUnit * 2), '?']],
+          },
+          questionType: 'numeric',
+          correctAnswer: String(sugarUnit * targetMult),
+          explanation: `Como la harina se multiplicó por ${targetMult}, el azúcar también se multiplica por ${targetMult}: ${sugarUnit} × ${targetMult} = ${sugarUnit * targetMult} g.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Receta en Tabla',
+        };
+      } else if (sub === 9) {
+        const scaleDen = randChoice([20, 25, 50, 100]);
+        const modelCm = randInt(4, 15);
+        const realCm = modelCm * scaleDen;
+        return {
+          id: qId,
+          prompt: `Una maqueta escolar está construida a escala 1:${scaleDen} (1 cm en la maqueta equivale a ${scaleDen} cm reales). Si un muro mide ${realCm} cm en la realidad, ¿cuántos centímetros medirá en la maqueta?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(modelCm),
+          explanation: `Dividimos la medida real por el factor de escala: ${realCm} ÷ ${scaleDen} = ${modelCm} cm.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Escala Inversa',
+        };
+      } else if (sub === 10) {
+        const smallR = Math.min(a, b);
+        const bigR = Math.max(a, b);
+        const kPlant = randInt(2, 6);
+        const diffPlants = (bigR - smallR) * kPlant;
+        const tomatoCount = smallR * kPlant;
+        return {
+          id: qId,
+          prompt: `En el huerto de la escuela, la razón entre matas de tomate y lechugas es ${smallR}:${bigR}. Si hay ${diffPlants} lechugas MÁS que matas de tomate, ¿cuántas matas de tomate hay en total?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(tomatoCount),
+          explanation: `La diferencia en partes es ${bigR} − ${smallR} = ${bigR - smallR}. Cada parte equivale a ${diffPlants} ÷ ${bigR - smallR} = ${kPlant}. Tomates: ${smallR} × ${kPlant} = ${tomatoCount}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Diferencia entre Partes',
+        };
+      } else {
+        const kBag = randInt(2, 4);
+        const redInit = a * kBag;
+        const greenInit = b * kBag;
+        const addedRed = randInt(2, 6);
+        const newRed = redInit + addedRed;
+        const simp = simplifyFrac(newRed, greenInit);
+        const correct = `${simp.n}:${simp.d}`;
+        return {
+          id: qId,
+          prompt: `En una bolsa hay ${redInit} fichas rojas y ${greenInit} fichas verdes (razón inicial ${a}:${b}). Si ${name} agrega ${addedRed} fichas rojas más, ¿cuál es la NUEVA razón simplificada de fichas rojas a verdes?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${simp.d}:${simp.n}`,
+            `${a}:${b}`,
+            `${newRed + 1}:${greenInit}`,
+            `${redInit}:${greenInit + addedRed}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Ahora hay ${redInit} + ${addedRed} = ${newRed} rojas y ${greenInit} verdes. Simplificando ${newRed}:${greenInit} resulta ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Variación de Razón',
+        };
+      }
+    }
+  },
+
+  // =========================================================
   // 4° OA 10, 5° OA 07, 6° OA 05: Fracciones propias, impropias y números mixtos
   // =========================================================
   '4_basico::OA 10': (level, oa, qId, v) => makeMixedImproperQuestion(level, oa, qId, v),

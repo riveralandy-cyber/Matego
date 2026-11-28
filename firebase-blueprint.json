@@ -497,6 +497,14 @@
           "type": "string",
           "maxLength": 32
         },
+        "targetStudentIds": {
+          "type": "array",
+          "description": "Bounded up to 80 specific student IDs when assigned as exceptions; empty array means not restricted to a target allowlist."
+        },
+        "exemptStudentIds": {
+          "type": "array",
+          "description": "Bounded up to 80 student IDs exempted from taking the evaluation when targetStudentIds is empty."
+        },
         "serverCreatedAt": {
           "type": "string",
           "format": "date-time"
@@ -525,6 +533,8 @@
         "createdAt",
         "isSimce",
         "simceAxisFilter",
+        "targetStudentIds",
+        "exemptStudentIds",
         "serverCreatedAt",
         "serverUpdatedAt"
       ]

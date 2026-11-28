@@ -189,13 +189,13 @@ service cloud.firestore {
           'id', 'ownerUid', 'code', 'title', 'courseId', 'teacherId', 'teacherName',
           'gradeLevel', 'axis', 'oaCode', 'difficulty', 'totalQuestions', 'deadline',
           'timeLimitMinutes', 'questions', 'createdAt', 'isSimce', 'simceAxisFilter',
-          'serverCreatedAt', 'serverUpdatedAt'
+          'targetStudentIds', 'exemptStudentIds', 'serverCreatedAt', 'serverUpdatedAt'
         ])
         && data.keys().hasOnly([
           'id', 'ownerUid', 'code', 'title', 'courseId', 'teacherId', 'teacherName',
           'gradeLevel', 'axis', 'oaCode', 'difficulty', 'totalQuestions', 'deadline',
           'timeLimitMinutes', 'questions', 'createdAt', 'isSimce', 'simceAxisFilter',
-          'serverCreatedAt', 'serverUpdatedAt'
+          'targetStudentIds', 'exemptStudentIds', 'serverCreatedAt', 'serverUpdatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.ownerUid)
@@ -216,6 +216,10 @@ service cloud.firestore {
         && isStringRange(data.createdAt, 1, 40)
         && data.isSimce is bool
         && isStringRange(data.simceAxisFilter, 0, 32)
+        && data.targetStudentIds is list && data.targetStudentIds.size() <= 80
+        && (data.targetStudentIds.size() == 0 || isValidId(data.targetStudentIds[0]))
+        && data.exemptStudentIds is list && data.exemptStudentIds.size() <= 80
+        && (data.exemptStudentIds.size() == 0 || isValidId(data.exemptStudentIds[0]))
         && data.serverCreatedAt is timestamp
         && data.serverUpdatedAt is timestamp;
     }
@@ -523,7 +527,7 @@ service cloud.firestore {
         && incoming().serverCreatedAt == existing().serverCreatedAt
         && incoming().serverUpdatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'deadline', 'timeLimitMinutes', 'serverUpdatedAt'
+          'title', 'deadline', 'timeLimitMinutes', 'targetStudentIds', 'exemptStudentIds', 'serverUpdatedAt'
         ]);
       allow delete: if isVerifiedUser()
         && isValidId(assignmentDocId)

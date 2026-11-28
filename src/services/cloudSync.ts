@@ -577,6 +577,29 @@ export async function addQuizAssignmentCloud(
     new Set(courseAssignmentsAfter.map(a => makeAssignmentDocId(ownerUid, a.id)))
   ).slice(0, 100);
 
+  const cleanTargetStudentIds = Array.isArray(assignment.targetStudentIds)
+    ? Array.from(
+        new Set(
+          assignment.targetStudentIds
+            .map(id => id.trim())
+            .filter(Boolean)
+            .map(id => sanitizeFirestoreId(id, 128))
+        )
+      ).slice(0, 80)
+    : [];
+
+  const cleanExemptStudentIds =
+    cleanTargetStudentIds.length === 0 && Array.isArray(assignment.exemptStudentIds)
+      ? Array.from(
+          new Set(
+            assignment.exemptStudentIds
+              .map(id => id.trim())
+              .filter(Boolean)
+              .map(id => sanitizeFirestoreId(id, 128))
+          )
+        ).slice(0, 80)
+      : [];
+
   const ops: BatchOp[] = [
     batch =>
       batch.set(quizRef, {
@@ -598,6 +621,8 @@ export async function addQuizAssignmentCloud(
         createdAt: clampStr(assignment.createdAt, 40, new Date().toISOString().split('T')[0]),
         isSimce: Boolean(assignment.isSimce),
         simceAxisFilter: clampStr(assignment.simceAxisFilter || '', 32),
+        targetStudentIds: cleanTargetStudentIds,
+        exemptStudentIds: cleanExemptStudentIds,
         serverCreatedAt: serverTimestamp(),
         serverUpdatedAt: serverTimestamp(),
       }),
@@ -624,6 +649,47 @@ export async function addQuizAssignmentCloud(
   }
 
   await commitBatchOpsInChunks(ops, OperationType.WRITE, `assignments/${assignmentDocId}`);
+}
+
+export async function updateQuizAssignmentExceptionsCloud(
+  ownerUid: string,
+  assignmentId: string,
+  targetStudentIds: string[],
+  exemptStudentIds: string[]
+): Promise<void> {
+  const assignmentDocId = makeAssignmentDocId(ownerUid, assignmentId);
+  const quizRef = doc(db, 'assignments', assignmentDocId);
+
+  const cleanTargets = Array.from(
+    new Set(
+      targetStudentIds
+        .map(id => id.trim())
+        .filter(Boolean)
+        .map(id => sanitizeFirestoreId(id, 128))
+    )
+  ).slice(0, 80);
+
+  const cleanExempts =
+    cleanTargets.length === 0
+      ? Array.from(
+          new Set(
+            exemptStudentIds
+              .map(id => id.trim())
+              .filter(Boolean)
+              .map(id => sanitizeFirestoreId(id, 128))
+          )
+        ).slice(0, 80)
+      : [];
+
+  try {
+    await updateDoc(quizRef, {
+      targetStudentIds: cleanTargets,
+      exemptStudentIds: cleanExempts,
+      serverUpdatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `assignments/${assignmentDocId}`);
+  }
 }
 
 export async function deleteQuizAssignmentCloud(

@@ -5,7 +5,16 @@ import { generateQuestionsForOA, generateSingleUniqueQuestion } from '../../util
 import { formatAxisName, formatGradeLevelName } from '../../utils/chileanGrades';
 import { ThematicAxis, DifficultyLevel, Question, QuizAssignment } from '../../types';
 import { MathVisuals } from '../QuizTaker/MathVisuals';
-import { RefreshCw, Check, Shuffle, Edit3, ShieldCheck, X, List, LayoutGrid, Eye } from 'lucide-react';
+import { RefreshCw, Check, Shuffle, Edit3, ShieldCheck, X, List, LayoutGrid, Eye, UserCheck } from 'lucide-react';
+import { StudentExceptionsModal } from './StudentExceptionsModal';
+import { describeQuizExceptions } from '../../utils/quizExceptions';
+import {
+  MINEDUC_SKILLS,
+  MINEDUC_SKILL_META,
+  MineducSkill,
+  getQuestionMineducSkill,
+  summarizeMineducSkills,
+} from '../../utils/mineducSkills';
 
 export const QuizCreator: React.FC = () => {
   const {
@@ -43,8 +52,17 @@ export const QuizCreator: React.FC = () => {
   const [showIndicators, setShowIndicators] = useState<boolean>(true);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [isEditingModalOpen, setIsEditingModalOpen] = useState<boolean>(false);
+  const [draftTargetStudentIds, setDraftTargetStudentIds] = useState<string[]>([]);
+  const [draftExemptStudentIds, setDraftExemptStudentIds] = useState<string[]>([]);
+  const [isExceptionsModalOpen, setIsExceptionsModalOpen] = useState<boolean>(false);
 
   const currentOAObj = availableOAs.find(oa => oa.code === selectedOA) || availableOAs[0];
+  const courseStudents = teacherStudents.filter(s => s.courseId === selectedCourse?.id);
+
+  useEffect(() => {
+    setDraftTargetStudentIds([]);
+    setDraftExemptStudentIds([]);
+  }, [selectedCourseId]);
 
   // Consume activeOAForCreation if redirected from CurriculumView
   useEffect(() => {
@@ -114,7 +132,10 @@ export const QuizCreator: React.FC = () => {
     if (typeof idx === 'number') {
       setActivePreviewIndex(idx);
     }
-    setEditingQuestion({ ...q });
+    setEditingQuestion({
+      ...q,
+      simceSkill: getQuestionMineducSkill(q, currentOAObj?.axis),
+    });
     setIsEditingModalOpen(true);
   };
 
@@ -146,15 +167,23 @@ export const QuizCreator: React.FC = () => {
       timeLimitMinutes,
       questions: generatedQuestions,
       createdAt: new Date().toISOString().split('T')[0],
+      targetStudentIds: draftTargetStudentIds,
+      exemptStudentIds: draftExemptStudentIds,
     };
 
     addQuizAssignment(newQuiz);
     setActiveTeacherTab('quizzes');
   };
 
-  const uniqueCategoryCount = new Set(
-    generatedQuestions.map(q => q.categoryLabel).filter(Boolean)
-  ).size;
+  const exceptionSummary = describeQuizExceptions(
+    { targetStudentIds: draftTargetStudentIds, exemptStudentIds: draftExemptStudentIds },
+    courseStudents
+  );
+
+  const mineducSkillBreakdown = summarizeMineducSkills(
+    generatedQuestions,
+    currentOAObj?.axis
+  );
   const mcCount = generatedQuestions.filter(q => q.questionType === 'multiple_choice').length;
   const numCount = generatedQuestions.filter(q => q.questionType === 'numeric').length;
   const picCount = generatedQuestions.filter(q => q.questionType === 'pictogram_builder').length;
@@ -429,15 +458,47 @@ export const QuizCreator: React.FC = () => {
             />
           </div>
 
-          {/* Action to publish */}
-          <div className="pt-3 border-t tq-border">
+          {/* Exceptions Summary & Action to publish */}
+          <div className="pt-3 border-t tq-border space-y-2.5">
+            <div className="p-2.5 tq-subtle border tq-border rounded-xl flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <span className="text-[10px] uppercase font-bold tq-text-muted block">
+                  Destinatarios
+                </span>
+                <span
+                  className={`font-bold truncate block ${
+                    exceptionSummary.hasExceptions ? 'tq-text-accent' : 'tq-text'
+                  }`}
+                  title={exceptionSummary.detailText}
+                >
+                  {exceptionSummary.detailText}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsExceptionsModalOpen(true)}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                  exceptionSummary.hasExceptions
+                    ? 'tq-tint border-[var(--tq-border-strong)] tq-text-accent'
+                    : 'tq-card tq-border tq-text-2 hover:border-[var(--tq-border-strong)]'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Excepciones</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleSaveAndAssign}
               className="w-full py-2.5 tq-btn-primary font-semibold text-xs md:text-sm rounded-lg shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>Publicar y Asignar al Curso</span>
+              <span>
+                {exceptionSummary.hasExceptions
+                  ? `Publicar y Asignar (${exceptionSummary.badgeLabel})`
+                  : 'Publicar y Asignar al Curso'}
+              </span>
             </button>
           </div>
         </div>
@@ -457,15 +518,27 @@ export const QuizCreator: React.FC = () => {
                   </span>
                 </div>
                 <p className="text-xs tq-text-muted mt-1 tabular-nums">
-                  Cobertura real:{' '}
-                  <strong className="tq-text font-semibold">{uniqueCategoryCount} tipos de habilidad</strong>
-                  {' · '}
+                  Formato:{' '}
                   {mcCount} alternativas
                   {' · '}
                   {numCount} numéricas
                   {picCount > 0 ? ` · ${picCount} pictograma interactivo` : ''}
                   {visualCount > 0 ? ` · ${visualCount} con apoyo visual` : ''}
                 </p>
+                {mineducSkillBreakdown.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="font-bold tq-text-2">Habilidades MINEDUC:</span>
+                    {mineducSkillBreakdown.map(({ skill, count }) => (
+                      <span
+                        key={skill}
+                        title={MINEDUC_SKILL_META[skill].description}
+                        className={`px-2 py-0.5 rounded border font-semibold tabular-nums ${MINEDUC_SKILL_META[skill].badgeClass}`}
+                      >
+                        {skill}: {count}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -494,6 +567,24 @@ export const QuizCreator: React.FC = () => {
 
                 <button
                   type="button"
+                  onClick={() => setIsExceptionsModalOpen(true)}
+                  className={`px-3 py-1.5 text-xs border rounded-lg flex items-center gap-1.5 transition-colors font-bold cursor-pointer ${
+                    exceptionSummary.hasExceptions
+                      ? 'tq-tint border-[var(--tq-border-strong)] tq-text-accent'
+                      : 'tq-card tq-border tq-text-2 hover:border-[var(--tq-border-strong)]'
+                  }`}
+                  title="Elegir estudiantes específicos o marcar exentos antes de publicar"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>
+                    {exceptionSummary.hasExceptions
+                      ? `Excepciones (${exceptionSummary.badgeLabel})`
+                      : 'Excepciones'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleRegenerate}
                   className="px-3 py-1.5 text-xs tq-text-2 tq-muted hover:opacity-85 rounded-lg flex items-center gap-1.5 transition-colors font-medium cursor-pointer"
                   title="Generar otro set completo de ejercicios aleatorios"
@@ -506,15 +597,24 @@ export const QuizCreator: React.FC = () => {
 
             {previewMode === 'list' ? (
               <div className="border tq-border rounded-xl divide-y tq-border max-h-[540px] overflow-y-auto">
-                {generatedQuestions.map((q, idx) => (
+                {generatedQuestions.map((q, idx) => {
+                  const qSkill = getQuestionMineducSkill(q, currentOAObj?.axis);
+                  const qSkillMeta = MINEDUC_SKILL_META[qSkill];
+                  return (
                   <div key={`${q.id}-${idx}`} className="p-3 hover:bg-[var(--tq-subtle-bg)] transition-colors space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span className="font-mono font-bold px-1.5 py-0.5 rounded tq-muted tq-text tabular-nums">
                           #{String(idx + 1).padStart(2, '0')}
                         </span>
+                        <span
+                          title={qSkillMeta.description}
+                          className={`px-2 py-0.5 rounded border font-bold ${qSkillMeta.badgeClass}`}
+                        >
+                          Habilidad MINEDUC: {qSkill}
+                        </span>
                         {q.categoryLabel && (
-                          <span className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 px-2 py-0.5 rounded font-semibold">
+                          <span className="tq-subtle tq-text-2 border tq-border px-2 py-0.5 rounded font-medium">
                             {q.categoryLabel}
                           </span>
                         )}
@@ -579,34 +679,42 @@ export const QuizCreator: React.FC = () => {
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <>
                 {/* Question selector tabs */}
                 <div className="flex flex-wrap items-center gap-1.5 mb-4">
                   <span className="text-[11px] font-bold tq-text-muted mr-1">Pregunta:</span>
-                  {generatedQuestions.map((q, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setActivePreviewIndex(idx)}
-                      className={`w-7 h-7 rounded text-xs font-mono font-bold transition-all cursor-pointer tabular-nums ${
-                        activePreviewIndex === idx
-                          ? 'tq-btn-primary shadow-xs scale-105'
-                          : 'tq-muted hover:opacity-85 tq-text-2'
-                      }`}
-                      title={`Pregunta ${idx + 1}: ${q.categoryLabel || 'Ejercicio'}`}
-                    >
-                      {idx + 1}
-                    </button>
-                  ))}
+                  {generatedQuestions.map((q, idx) => {
+                    const tabSkill = getQuestionMineducSkill(q, currentOAObj?.axis);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setActivePreviewIndex(idx)}
+                        className={`w-7 h-7 rounded text-xs font-mono font-bold transition-all cursor-pointer tabular-nums ${
+                          activePreviewIndex === idx
+                            ? 'tq-btn-primary shadow-xs scale-105'
+                            : 'tq-muted hover:opacity-85 tq-text-2'
+                        }`}
+                        title={`Pregunta ${idx + 1} · Habilidad MINEDUC: ${tabSkill}${q.categoryLabel ? ` · ${q.categoryLabel}` : ''}`}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Currently selected question card */}
-                {generatedQuestions[activePreviewIndex] && (
+                {generatedQuestions[activePreviewIndex] && (() => {
+                  const activeQ = generatedQuestions[activePreviewIndex];
+                  const activeSkill = getQuestionMineducSkill(activeQ, currentOAObj?.axis);
+                  const activeSkillMeta = MINEDUC_SKILL_META[activeSkill];
+                  return (
                   <div
-                    key={`qc-preview-${generatedQuestions[activePreviewIndex].id}-${activePreviewIndex}`}
+                    key={`qc-preview-${activeQ.id}-${activePreviewIndex}`}
                     className="p-5 border-2 tq-border rounded-2xl tq-card shadow-2xs space-y-4 min-h-[300px]"
                   >
                     {/* Header of the card */}
@@ -615,13 +723,19 @@ export const QuizCreator: React.FC = () => {
                         <span className="font-bold tq-text tq-muted px-2 py-0.5 rounded-md tabular-nums">
                           Ejercicio {activePreviewIndex + 1} de {generatedQuestions.length}
                         </span>
-                        {generatedQuestions[activePreviewIndex].categoryLabel && (
-                          <span className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 px-2 py-0.5 rounded-md text-[11px] font-semibold">
-                            {generatedQuestions[activePreviewIndex].categoryLabel}
+                        <span
+                          title={activeSkillMeta.description}
+                          className={`px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${activeSkillMeta.badgeClass}`}
+                        >
+                          Habilidad MINEDUC: {activeSkill}
+                        </span>
+                        {activeQ.categoryLabel && (
+                          <span className="tq-subtle tq-text-2 border tq-border px-2 py-0.5 rounded-md text-[11px] font-medium">
+                            {activeQ.categoryLabel}
                           </span>
                         )}
                         <span className="font-mono text-[11px] tq-text-muted hidden sm:inline">
-                          {formatQuestionTypeLabel(generatedQuestions[activePreviewIndex].questionType)}
+                          {formatQuestionTypeLabel(activeQ.questionType)}
                         </span>
                       </div>
 
@@ -701,7 +815,8 @@ export const QuizCreator: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
               </>
             )}
           </div>
@@ -793,16 +908,38 @@ export const QuizCreator: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold tq-text-2 mb-1">
-                  Categoría / Etiqueta:
+                  Habilidad MINEDUC:
                 </label>
-                <input
-                  type="text"
-                  value={editingQuestion.categoryLabel || ''}
-                  onChange={e => setEditingQuestion({ ...editingQuestion, categoryLabel: e.target.value })}
-                  className="w-full text-xs p-2 border tq-input rounded-xl focus:outline-hidden"
-                  placeholder="Ej: Problema Cotidiano"
-                />
+                <select
+                  value={getQuestionMineducSkill(editingQuestion, currentOAObj?.axis)}
+                  onChange={e =>
+                    setEditingQuestion({
+                      ...editingQuestion,
+                      simceSkill: e.target.value as MineducSkill,
+                    })
+                  }
+                  className="w-full text-xs p-2 border tq-input rounded-xl focus:outline-hidden font-semibold"
+                >
+                  {MINEDUC_SKILLS.map(skill => (
+                    <option key={skill} value={skill}>
+                      {skill}
+                    </option>
+                  ))}
+                </select>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold tq-text-2 mb-1">
+                Categoría / Etiqueta:
+              </label>
+              <input
+                type="text"
+                value={editingQuestion.categoryLabel || ''}
+                onChange={e => setEditingQuestion({ ...editingQuestion, categoryLabel: e.target.value })}
+                className="w-full text-xs p-2 border tq-input rounded-xl focus:outline-hidden"
+                placeholder="Ej: Problema Cotidiano"
+              />
             </div>
 
             <div>
@@ -836,6 +973,20 @@ export const QuizCreator: React.FC = () => {
           </div>
         </div>
       )}
+
+      <StudentExceptionsModal
+        isOpen={isExceptionsModalOpen}
+        courseSection={selectedCourse?.section || 'Curso'}
+        quizTitle={customTitle.trim() || currentOAObj?.code}
+        students={courseStudents}
+        initialTargetStudentIds={draftTargetStudentIds}
+        initialExemptStudentIds={draftExemptStudentIds}
+        onClose={() => setIsExceptionsModalOpen(false)}
+        onSave={(nextTargets, nextExempts) => {
+          setDraftTargetStudentIds(nextTargets);
+          setDraftExemptStudentIds(nextExempts);
+        }}
+      />
     </div>
   );
 };

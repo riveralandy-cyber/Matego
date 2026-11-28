@@ -7,6 +7,7 @@ import { ChangePinModal } from './ChangePinModal';
 import { ThemePaletteSelector } from '../ThemePaletteSelector';
 import { getSimceBankForGrade } from '../../data/simceQuestionBank';
 import { FreePracticeConfig } from '../FreePractice/FreePracticeView';
+import { isQuizVisibleToStudent } from '../../utils/quizExceptions';
 
 interface StudentDashboardProps {
   onStartQuiz: (quiz: QuizAssignment) => void;
@@ -49,7 +50,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     : 0;
   const studentTeacher = teachers.find(t => t.id === currentStudent.teacherId);
   const studentAssignments = assignments.filter(
-    a => a.courseId === currentStudent.courseId && a.teacherId === currentStudent.teacherId
+    a =>
+      a.courseId === currentStudent.courseId &&
+      a.teacherId === currentStudent.teacherId &&
+      isQuizVisibleToStudent(a, currentStudent.id)
   );
   const resolvedTeacherName =
     studentTeacher?.name ||

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Download,
@@ -12,10 +12,38 @@ import {
   RotateCcw,
   CheckCircle2,
   Eye,
+  Calendar,
+  ChevronDown,
 } from 'lucide-react';
 import { formatGrade } from '../../utils/chileanGrades';
-import { Student } from '../../types';
+import { QuizAssignment, Student } from '../../types';
 import { EvaluationDetailModal } from './EvaluationDetailModal';
+import {
+  GRADE_PERIOD_OPTIONS,
+  GRADE_PERIOD_TABS,
+  GradePeriodPreset,
+  formatCompactNumericDate,
+  formatLocalIsoDate,
+  getGradePeriodSummaryLabel,
+  isDateInGradePeriod,
+  parseFlexibleDateToLocalDay,
+  subtractLocalMonths,
+} from '../../utils/gradePeriods';
+
+const PERIOD_STORAGE_KEY = 'mateclic_grade_period_preset_v1';
+const PERIOD_CUSTOM_START_KEY = 'mateclic_grade_period_start_v1';
+const PERIOD_CUSTOM_END_KEY = 'mateclic_grade_period_end_v1';
+
+const VALID_PERIOD_IDS = new Set<GradePeriodPreset>(GRADE_PERIOD_OPTIONS.map(o => o.id));
+
+interface MatrixQuizColumn {
+  id: string;
+  title: string;
+  dateStr: string;
+  shortDate: string;
+  assignment?: QuizAssignment;
+  isDeleted?: boolean;
+}
 
 interface ThatQuizGradeMatrixProps {
   onSelectStudentForReport: (studentId: string) => void;
@@ -47,10 +75,25 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
     deleteQuizAttempts,
   } = useApp();
 
-  const [period, setPeriod] = useState<string>('Desde 2026.07.27');
+  const [periodPreset, setPeriodPreset] = useState<GradePeriodPreset>(() => {
+    const saved = localStorage.getItem(PERIOD_STORAGE_KEY) as GradePeriodPreset | null;
+    return saved && VALID_PERIOD_IDS.has(saved) ? saved : '1m';
+  });
+  const [customStartDate, setCustomStartDate] = useState<string>(() => {
+    const saved = localStorage.getItem(PERIOD_CUSTOM_START_KEY);
+    return saved || formatLocalIsoDate(subtractLocalMonths(new Date(), 1));
+  });
+  const [customEndDate, setCustomEndDate] = useState<string>(() => {
+    const saved = localStorage.getItem(PERIOD_CUSTOM_END_KEY);
+    return saved || formatLocalIsoDate(new Date());
+  });
+  const [isPeriodMenuOpen, setIsPeriodMenuOpen] = useState<boolean>(false);
+  const periodMenuRef = useRef<HTMLDivElement | null>(null);
+
   const [showGraphModal, setShowGraphModal] = useState<boolean>(false);
   const [showConfigModal, setShowConfigModal] = useState<boolean>(false);
   const [selectedStudentDetail, setSelectedStudentDetail] = useState<Student | null>(null);
+  const [showAllAttemptsInStudentModal, setShowAllAttemptsInStudentModal] = useState<boolean>(false);
   const [selectedAttemptIdForDetail, setSelectedAttemptIdForDetail] = useState<string | null>(null);
   const [openedFromStudentModal, setOpenedFromStudentModal] = useState<boolean>(false);
 
@@ -65,6 +108,38 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
   const [modalDeleteNotice, setModalDeleteNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    localStorage.setItem(PERIOD_STORAGE_KEY, periodPreset);
+  }, [periodPreset]);
+
+  useEffect(() => {
+    localStorage.setItem(PERIOD_CUSTOM_START_KEY, customStartDate);
+  }, [customStartDate]);
+
+  useEffect(() => {
+    localStorage.setItem(PERIOD_CUSTOM_END_KEY, customEndDate);
+  }, [customEndDate]);
+
+  useEffect(() => {
+    if (!isPeriodMenuOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (periodMenuRef.current && !periodMenuRef.current.contains(event.target as Node)) {
+        setIsPeriodMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsPeriodMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isPeriodMenuOpen]);
+
+  useEffect(() => {
     setIsSelectMode(false);
     setSelectedCellKeys([]);
     setConfirmBulkDelete(false);
@@ -73,74 +148,162 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
     setModalDeleteNotice(null);
     setSelectedAttemptIdForDetail(null);
     setOpenedFromStudentModal(false);
+    setShowAllAttemptsInStudentModal(false);
   }, [selectedCourseId]);
 
-  const courseStudents = teacherStudents.filter(s => s.courseId === selectedCourseId);
-  const courseAssignments = teacherAssignments.filter(a => a.courseId === selectedCourseId);
+  useEffect(() => {
+    setSelectedCellKeys([]);
+    setConfirmBulkDelete(false);
+  }, [periodPreset, customStartDate, customEndDate]);
+
+  const handleSelectPeriod = (nextPreset: GradePeriodPreset) => {
+    setPeriodPreset(nextPreset);
+    setIsPeriodMenuOpen(false);
+  };
+
+  const applyCustomRangeShortcut = (startIso: string, endIso: string) => {
+    setPeriodPreset('custom');
+    setCustomStartDate(startIso);
+    setCustomEndDate(endIso);
+  };
+
+  const courseStudents = useMemo(
+    () => teacherStudents.filter(s => s.courseId === selectedCourseId),
+    [teacherStudents, selectedCourseId]
+  );
+
+  const courseAssignments = useMemo(
+    () => teacherAssignments.filter(a => a.courseId === selectedCourseId),
+    [teacherAssignments, selectedCourseId]
+  );
+
+  const deletedOrphanColumns = useMemo<MatrixQuizColumn[]>(() => {
+    const activeIds = new Set(courseAssignments.map(a => a.id));
+    const orphanMap = new Map<string, MatrixQuizColumn>();
+    teacherAttempts.forEach(att => {
+      if (att.courseId !== selectedCourseId || activeIds.has(att.quizId)) return;
+      if (!orphanMap.has(att.quizId)) {
+        const parsedDate = parseFlexibleDateToLocalDay(att.completedAt);
+        orphanMap.set(att.quizId, {
+          id: att.quizId,
+          title: att.quizTitle || 'Evaluación eliminada',
+          dateStr: att.completedAt || '',
+          shortDate: parsedDate ? formatCompactNumericDate(parsedDate) : '',
+          isDeleted: true,
+        });
+      }
+    });
+    return Array.from(orphanMap.values());
+  }, [teacherAttempts, courseAssignments, selectedCourseId]);
+
+  const visibleQuizColumns = useMemo<MatrixQuizColumn[]>(() => {
+    const filteredActive: MatrixQuizColumn[] = courseAssignments
+      .filter(q => {
+        const refDate = q.createdAt || q.deadline || '';
+        return isDateInGradePeriod(refDate, periodPreset, customStartDate, customEndDate);
+      })
+      .map(q => {
+        const parsedDate = parseFlexibleDateToLocalDay(q.createdAt || q.deadline);
+        return {
+          id: q.id,
+          title: q.title,
+          dateStr: q.createdAt || q.deadline || '',
+          shortDate: parsedDate ? formatCompactNumericDate(parsedDate) : '',
+          assignment: q,
+          isDeleted: false,
+        };
+      });
+
+    if (periodPreset === 'all_deleted') {
+      return [...filteredActive, ...deletedOrphanColumns];
+    }
+    return filteredActive;
+  }, [courseAssignments, deletedOrphanColumns, periodPreset, customStartDate, customEndDate]);
+
+  const visibleQuizIds = useMemo(
+    () => new Set(visibleQuizColumns.map(q => q.id)),
+    [visibleQuizColumns]
+  );
+
+  const activePeriodOption = useMemo(
+    () => GRADE_PERIOD_OPTIONS.find(o => o.id === periodPreset) || GRADE_PERIOD_OPTIONS[3],
+    [periodPreset]
+  );
+
+  const periodSummaryLabel = useMemo(
+    () => getGradePeriodSummaryLabel(periodPreset, customStartDate, customEndDate),
+    [periodPreset, customStartDate, customEndDate]
+  );
 
   // Split student full name into Apellido and Nombre for the ThatQuiz format
-  const parsedStudents = courseStudents.map(st => {
-    let apellido = '';
-    let nombre = '';
+  const parsedStudents = useMemo(
+    () =>
+      courseStudents.map(st => {
+        let apellido = '';
+        let nombre = '';
 
-    const parts = st.name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length >= 3) {
-      nombre = parts.slice(0, 2).join(' ');
-      apellido = parts.slice(2).join(' ');
-    } else if (parts.length === 2) {
-      nombre = parts[0];
-      apellido = parts[1];
-    } else {
-      nombre = parts[0] || '';
-      apellido = '';
-    }
+        const parts = st.name.trim().split(/\s+/).filter(Boolean);
+        if (parts.length >= 3) {
+          nombre = parts.slice(0, 2).join(' ');
+          apellido = parts.slice(2).join(' ');
+        } else if (parts.length === 2) {
+          nombre = parts[0];
+          apellido = parts[1];
+        } else {
+          nombre = parts[0] || '';
+          apellido = '';
+        }
 
-    // Student's grades map (preserve the earliest/first completed official attempt)
-    const studentAttempts = teacherAttempts.filter(a => a.studentId === st.id);
-    const gradesByQuizId: Record<string, number> = {};
-    const attemptIdsByQuizId: Record<string, string[]> = {};
-    [...studentAttempts].reverse().forEach(att => {
-      if (gradesByQuizId[att.quizId] === undefined) {
-        gradesByQuizId[att.quizId] = att.chileanGrade;
-      }
-      if (!attemptIdsByQuizId[att.quizId]) {
-        attemptIdsByQuizId[att.quizId] = [];
-      }
-      attemptIdsByQuizId[att.quizId].push(att.id);
-    });
+        // Student's grades map scoped strictly to visible period columns
+        const studentAttempts = teacherAttempts.filter(
+          a => a.studentId === st.id && visibleQuizIds.has(a.quizId)
+        );
+        const gradesByQuizId: Record<string, number> = {};
+        const attemptIdsByQuizId: Record<string, string[]> = {};
+        [...studentAttempts].reverse().forEach(att => {
+          if (gradesByQuizId[att.quizId] === undefined) {
+            gradesByQuizId[att.quizId] = att.chileanGrade;
+          }
+          if (!attemptIdsByQuizId[att.quizId]) {
+            attemptIdsByQuizId[att.quizId] = [];
+          }
+          attemptIdsByQuizId[att.quizId].push(att.id);
+        });
 
-    const incompleteQuizzes: Record<string, boolean> = {};
+        const incompleteQuizzes: Record<string, boolean> = {};
 
-    // Average grade calculation
-    const recordedGrades = Object.values(gradesByQuizId);
-    const avg =
-      recordedGrades.length > 0
-        ? Math.round((recordedGrades.reduce((a, b) => a + b, 0) / recordedGrades.length) * 10) / 10
-        : null;
+        // Average grade calculation for active period
+        const recordedGrades = Object.values(gradesByQuizId);
+        const avg =
+          recordedGrades.length > 0
+            ? Math.round((recordedGrades.reduce((a, b) => a + b, 0) / recordedGrades.length) * 10) / 10
+            : null;
 
-    return {
-      student: st,
-      apellido,
-      nombre,
-      gradesByQuizId,
-      attemptIdsByQuizId,
-      incompleteQuizzes,
-      average: avg,
-      descriptorObj: getChileanDescriptor(avg),
-    };
-  });
+        return {
+          student: st,
+          apellido,
+          nombre,
+          gradesByQuizId,
+          attemptIdsByQuizId,
+          incompleteQuizzes,
+          average: avg,
+          descriptorObj: getChileanDescriptor(avg),
+        };
+      }),
+    [courseStudents, teacherAttempts, visibleQuizIds]
+  );
 
   const totalSelectableGrades = useMemo(
     () =>
       parsedStudents.reduce(
         (acc, row) =>
           acc +
-          courseAssignments.filter(
+          visibleQuizColumns.filter(
             q => row.gradesByQuizId[q.id] !== undefined && !row.incompleteQuizzes[q.id]
           ).length,
         0
       ),
-    [parsedStudents, courseAssignments]
+    [parsedStudents, visibleQuizColumns]
   );
 
   const selectedCellSet = useMemo(() => new Set(selectedCellKeys), [selectedCellKeys]);
@@ -192,18 +355,18 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
     setIsSelectMode(false);
   };
 
-  // Export to CSV
+  // Export to CSV scoped to the active period
   const handleExportCSV = () => {
     const headers = [
       'Apellido',
       'Nombre',
-      ...courseAssignments.map(q => q.title),
+      ...visibleQuizColumns.map(q => (q.isDeleted ? `${q.title} (Eliminada)` : q.title)),
       'Promedio',
       'Desempeño',
     ];
 
     const rows = parsedStudents.map(p => {
-      const examGrades = courseAssignments.map(q => {
+      const examGrades = visibleQuizColumns.map(q => {
         const g = p.gradesByQuizId[q.id];
         return g !== undefined ? formatGrade(g) : '';
       });
@@ -216,16 +379,28 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
       ].join(',');
     });
 
+    const periodSlug = activePeriodOption.label
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
     const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Notas_MateClic_${selectedCourse?.section.replace(/\s+/g, '_')}_2026.csv`);
+    link.setAttribute(
+      'download',
+      `Notas_MateClic_${selectedCourse?.section.replace(/\s+/g, '_')}_${periodSlug}_${new Date().getFullYear()}.csv`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
+
+  const currentYear = new Date().getFullYear();
+  const todayIso = formatLocalIsoDate(new Date());
+  const currentMonthStartIso = `${currentYear}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
 
   return (
     <div className="space-y-3.5 font-sans min-w-0">
@@ -234,18 +409,63 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
         {/* Top ThatQuiz Header Controls Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b tq-border">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 tq-subtle px-3 py-1.5 rounded-xl border">
-              <span className="font-bold text-xs tq-text-2">Período:</span>
-              <select
-                value={period}
-                onChange={e => setPeriod(e.target.value)}
-                className="bg-transparent text-xs font-bold tq-text-accent focus:outline-hidden cursor-pointer"
-              >
-                <option value="Desde 2026.07.27" className="tq-card tq-text">Desde 2026.07.27</option>
-                <option value="Primer Semestre 2026" className="tq-card tq-text">Primer Semestre 2026</option>
-                <option value="Segundo Semestre 2026" className="tq-card tq-text">Segundo Semestre 2026</option>
-                <option value="Todo el Año Escolar" className="tq-card tq-text">Todo el Año Escolar</option>
-              </select>
+            {/* ThatQuiz-style Período dropdown menu */}
+            <div ref={periodMenuRef} className="relative">
+              <div className="flex items-center gap-1.5 tq-subtle px-3 py-1.5 rounded-xl border">
+                <span className="font-bold text-xs tq-text-2 whitespace-nowrap">Período:</span>
+                <button
+                  type="button"
+                  onClick={() => setIsPeriodMenuOpen(prev => !prev)}
+                  aria-haspopup="listbox"
+                  aria-expanded={isPeriodMenuOpen}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold tq-text-accent hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tq-accent)] rounded-md cursor-pointer whitespace-nowrap"
+                >
+                  <span>{activePeriodOption.label}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                      isPeriodMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {isPeriodMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Seleccionar período de evaluaciones"
+                  className="absolute left-0 mt-1.5 w-60 tq-card border tq-border rounded-xl shadow-lg py-1.5 z-30"
+                >
+                  {GRADE_PERIOD_OPTIONS.map(option => {
+                    const isActive = periodPreset === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onClick={() => handleSelectPeriod(option.id)}
+                        className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          isActive
+                            ? 'tq-accent-soft font-bold'
+                            : 'tq-text-2 hover:bg-[var(--tq-muted-bg)] font-medium'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="w-3.5 flex items-center justify-center shrink-0">
+                            {isActive && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                          </span>
+                          <span className="truncate">{option.label}</span>
+                        </span>
+                        {option.id === 'all_deleted' && deletedOrphanColumns.length > 0 && (
+                          <span className="text-[10px] tq-text-muted tabular-nums shrink-0">
+                            +{deletedOrphanColumns.length}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <button
@@ -408,14 +628,137 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
           </div>
         )}
 
+        {/* Interactive Period Tab Strip ("Ver por período") */}
+        <div className="pt-3 pb-2.5 border-b tq-border flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold tq-text-2 shrink-0">
+                <Calendar className="w-3.5 h-3.5 tq-text-accent" />
+                <span>Ver por período:</span>
+              </span>
+
+              <div
+                role="tablist"
+                aria-label="Pestañas rápidas de período"
+                className="inline-flex flex-wrap items-center gap-1 p-1 tq-subtle border tq-border rounded-xl"
+              >
+                {GRADE_PERIOD_TABS.map(tab => {
+                  const isActive = periodPreset === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleSelectPeriod(tab.id)}
+                      className={`px-2.5 py-1 text-xs rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        isActive
+                          ? 'tq-btn-primary font-bold shadow-2xs'
+                          : 'tq-text-2 hover:bg-[var(--tq-muted-bg)] font-medium'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+                {periodPreset === 'all_deleted' && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={true}
+                    onClick={() => handleSelectPeriod('all_deleted')}
+                    className="px-2.5 py-1 text-xs rounded-lg whitespace-nowrap shrink-0 tq-btn-primary font-bold shadow-2xs cursor-pointer"
+                  >
+                    Todo + Eliminado
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs tq-text-muted tabular-nums">
+              <span>
+                <strong className="tq-text">{visibleQuizColumns.length}</strong> de{' '}
+                <strong className="tq-text">{courseAssignments.length}</strong> evaluaciones
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{periodSummaryLabel}</span>
+              {periodPreset !== 'all' &&
+                periodPreset !== 'all_deleted' &&
+                courseAssignments.length > visibleQuizColumns.length && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPeriod('all')}
+                      className="font-bold tq-text-accent hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      Ver todas
+                    </button>
+                  </>
+                )}
+            </div>
+          </div>
+
+          {/* Custom Date Range Controls ("Otro período") */}
+          {periodPreset === 'custom' && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 tq-subtle border tq-border rounded-xl text-xs">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="flex items-center gap-1.5">
+                  <span className="font-semibold tq-text-2">Desde:</span>
+                  <input
+                    type="date"
+                    value={customStartDate}
+                    onChange={e => setCustomStartDate(e.target.value)}
+                    className="tq-input border rounded-lg px-2.5 py-1 text-xs font-medium tabular-nums focus:outline-hidden"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <span className="font-semibold tq-text-2">Hasta:</span>
+                  <input
+                    type="date"
+                    value={customEndDate}
+                    onChange={e => setCustomEndDate(e.target.value)}
+                    className="tq-input border rounded-lg px-2.5 py-1 text-xs font-medium tabular-nums focus:outline-hidden"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] tq-text-muted mr-1">Atajos:</span>
+                <button
+                  type="button"
+                  onClick={() => applyCustomRangeShortcut(`${currentYear}-03-01`, `${currentYear}-07-31`)}
+                  className="px-2.5 py-1 tq-card border tq-border hover:bg-[var(--tq-muted-bg)] tq-text-2 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  1° Semestre {currentYear}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyCustomRangeShortcut(`${currentYear}-08-01`, `${currentYear}-12-31`)}
+                  className="px-2.5 py-1 tq-card border tq-border hover:bg-[var(--tq-muted-bg)] tq-text-2 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  2° Semestre {currentYear}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyCustomRangeShortcut(currentMonthStartIso, todayIso)}
+                  className="px-2.5 py-1 tq-card border tq-border hover:bg-[var(--tq-muted-bg)] tq-text-2 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  Mes actual
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* Secondary Sub-Bar */}
-        <div className="pt-3 pb-3 text-xs flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="px-2.5 py-0.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 rounded-full font-bold text-[11px]">
+        <div className="pt-2.5 pb-3 text-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs tq-text-muted">
+            <span className="font-semibold tq-text-2">
               Escala oficial chilena: 1.0 - 7.0 (60% exigencia)
             </span>
-            <span className="tq-text-muted">·</span>
-            <span className="text-xs tq-text-muted">
+            <span aria-hidden="true">·</span>
+            <span>
               {isSelectMode
                 ? 'Haz clic sobre cualquier nota para marcarla o desmarcarla.'
                 : 'Pincha cualquier nota para ver su detalle completo, haz clic en un estudiante para ver su ficha, o usa «Marcar notas» para borrar.'}
@@ -427,6 +770,56 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
             <span className="tq-text-2 font-medium text-[11px]">Guardado / no acabado</span>
           </div>
         </div>
+
+        {/* Empty Period Notice when course has assignments outside the selected period */}
+        {parsedStudents.length > 0 && visibleQuizColumns.length === 0 && (
+          <div className="mb-3 p-4 tq-subtle border tq-border rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="space-y-0.5">
+              <p className="font-bold tq-text">
+                {courseAssignments.length === 0
+                  ? `Aún no hay evaluaciones creadas para ${selectedCourse?.section || 'este curso'}.`
+                  : `No hay evaluaciones registradas en «${activePeriodOption.label}».`}
+              </p>
+              <p className="tq-text-muted">
+                {courseAssignments.length === 0
+                  ? 'Crea y asigna una evaluación para que aparezcan las notas en esta matriz.'
+                  : `Este curso tiene ${courseAssignments.length} ${
+                      courseAssignments.length === 1 ? 'evaluación registrada' : 'evaluaciones registradas'
+                    } en todo el historial.`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {courseAssignments.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveTeacherTab('create_quiz')}
+                  className="px-3.5 py-1.5 tq-btn-primary text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Crear examen
+                </button>
+              ) : (
+                <>
+                  {periodPreset !== '3m' && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPeriod('3m')}
+                      className="px-3 py-1.5 tq-card border tq-border hover:bg-[var(--tq-muted-bg)] tq-text-2 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Ver últimos 3 meses
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPeriod('all')}
+                    className="px-3.5 py-1.5 tq-btn-primary text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Ver Todo tiempo ({courseAssignments.length})
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Matrix Table with 45-degree tilted headers */}
         <div className="tq-card border rounded-xl shadow-2xs overflow-x-auto">
@@ -442,7 +835,7 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
                 </th>
 
                 {/* Exam columns with tilted text */}
-                {courseAssignments.map((q, qIndex) => {
+                {visibleQuizColumns.map((q, qIndex) => {
                   const tintClasses = [
                     'text-sky-900 dark:text-sky-300',
                     'text-indigo-900 dark:text-indigo-300',
@@ -453,17 +846,29 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
                     'text-rose-900 dark:text-rose-300',
                     'text-blue-900 dark:text-blue-300',
                   ];
-                  const tintClass = tintClasses[qIndex % tintClasses.length];
+                  const tintClass = q.isDeleted
+                    ? 'tq-text-muted italic line-through'
+                    : tintClasses[qIndex % tintClasses.length];
 
                   return (
                     <th
                       key={q.id}
+                      title={`${q.title}${q.shortDate ? ` · ${q.shortDate}` : ''}${
+                        q.isDeleted ? ' (Evaluación eliminada)' : ''
+                      }`}
                       className="border-r tq-border p-0 h-44 w-12 align-bottom relative tq-subtle"
                     >
-                      <div className="w-12 h-40 relative overflow-visible flex items-end justify-center pb-3">
-                        <div className={`whitespace-nowrap transform -rotate-45 origin-bottom-left text-[11px] font-bold ${tintClass} absolute bottom-2 left-6 tracking-tight max-w-[150px] truncate`}>
-                          {q.title}
+                      <div className="w-12 h-40 relative overflow-visible flex flex-col items-center justify-end pb-1.5">
+                        <div
+                          className={`whitespace-nowrap transform -rotate-45 origin-bottom-left text-[11px] font-bold ${tintClass} absolute bottom-5 left-6 tracking-tight max-w-[145px] truncate`}
+                        >
+                          {q.isDeleted ? `${q.title} (Elim.)` : q.title}
                         </div>
+                        {q.shortDate && (
+                          <span className="text-[9px] font-mono tabular-nums tq-text-muted leading-none">
+                            {q.shortDate}
+                          </span>
+                        )}
                       </div>
                     </th>
                   );
@@ -482,7 +887,7 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
               {parsedStudents.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={courseAssignments.length + 4}
+                    colSpan={visibleQuizColumns.length + 4}
                     className="py-12 text-center tq-text-muted font-sans space-y-3"
                   >
                     <p className="font-medium tq-text-2">
@@ -514,6 +919,7 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
                       if (isSelectMode) return;
                       setConfirmDeleteAttemptId(null);
                       setModalDeleteNotice(null);
+                      setShowAllAttemptsInStudentModal(false);
                       setSelectedStudentDetail(row.student);
                     }}
                     className={`transition-colors ${
@@ -530,7 +936,7 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
                     </td>
 
                     {/* Exam grades */}
-                    {courseAssignments.map(q => {
+                    {visibleQuizColumns.map(q => {
                       const grade = row.gradesByQuizId[q.id];
                       const isIncomplete = row.incompleteQuizzes[q.id];
                       const cellKey = `${row.student.id}::${q.id}`;
@@ -701,31 +1107,71 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
             </div>
 
             {/* List of quizzes for this student */}
-            <div className="my-4 max-h-64 overflow-y-auto space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold tq-text-2 block">
-                  Evaluaciones rendidas:
-                </span>
-                <span className="text-[11px] tq-text-muted">
-                  Pincha una evaluación para ver su detalle completo
-                </span>
-              </div>
+            {(() => {
+              const allStudentAttempts = teacherAttempts.filter(
+                a => a.studentId === selectedStudentDetail.id
+              );
+              const periodAttempts = allStudentAttempts.filter(a => visibleQuizIds.has(a.quizId));
+              const displayedAttempts = showAllAttemptsInStudentModal
+                ? allStudentAttempts
+                : periodAttempts;
+              const isPeriodRestricted =
+                periodPreset !== 'all' &&
+                periodPreset !== 'all_deleted' &&
+                allStudentAttempts.length !== periodAttempts.length;
 
-              {modalDeleteNotice && (
-                <div className="p-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-100 text-[11px] font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{modalDeleteNotice}</span>
-                </div>
-              )}
+              return (
+                <div className="my-4 max-h-64 overflow-y-auto space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold tq-text-2 block">
+                      Evaluaciones rendidas ({displayedAttempts.length}):
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {isPeriodRestricted && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllAttemptsInStudentModal(prev => !prev)}
+                          className="text-[11px] font-bold tq-text-accent hover:underline cursor-pointer"
+                        >
+                          {showAllAttemptsInStudentModal
+                            ? `Solo período (${periodAttempts.length})`
+                            : `Ver historial completo (${allStudentAttempts.length})`}
+                        </button>
+                      )}
+                      {!isPeriodRestricted && (
+                        <span className="text-[11px] tq-text-muted">
+                          Pincha una evaluación para ver su detalle
+                        </span>
+                      )}
+                    </div>
+                  </div>
 
-              {teacherAttempts.filter(a => a.studentId === selectedStudentDetail.id).length === 0 ? (
-                <p className="text-xs tq-text-muted italic p-3 tq-subtle rounded-xl text-center">
-                  No registra evaluaciones aún en este período.
-                </p>
-              ) : (
-                teacherAttempts
-                  .filter(a => a.studentId === selectedStudentDetail.id)
-                  .map(att => {
+                  {modalDeleteNotice && (
+                    <div className="p-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-100 text-[11px] font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{modalDeleteNotice}</span>
+                    </div>
+                  )}
+
+                  {displayedAttempts.length === 0 ? (
+                    <div className="text-xs tq-text-muted italic p-3 tq-subtle rounded-xl text-center space-y-1.5">
+                      <p>
+                        {allStudentAttempts.length > 0
+                          ? `No registra evaluaciones en el período seleccionado («${activePeriodOption.label}»).`
+                          : 'No registra evaluaciones aún en este curso.'}
+                      </p>
+                      {allStudentAttempts.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllAttemptsInStudentModal(true)}
+                          className="not-italic text-[11px] font-bold tq-text-accent hover:underline cursor-pointer"
+                        >
+                          Ver {allStudentAttempts.length} evaluaciones de todo el historial
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    displayedAttempts.map(att => {
                     const isConfirming = confirmDeleteAttemptId === att.id;
                     return (
                       <div
@@ -811,8 +1257,10 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
                       </div>
                     );
                   })
-              )}
-            </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="pt-4 border-t tq-border flex items-center justify-between gap-3">
               <button
@@ -897,8 +1345,8 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
             <h3 className="text-base font-bold tq-text mb-1">
               Gráfica de Rendimiento · {selectedCourse?.section}
             </h3>
-            <p className="text-xs tq-text-muted mb-4">
-              Distribución de notas chilenas (escala 1.0 a 7.0 al 60% de exigencia)
+            <p className="text-xs tq-text-muted mb-4 tabular-nums">
+              Período: <strong className="tq-text-2">{activePeriodOption.label}</strong> ({periodSummaryLabel}) · {visibleQuizColumns.length} evaluaciones
             </p>
 
             <div className="space-y-3 py-2">

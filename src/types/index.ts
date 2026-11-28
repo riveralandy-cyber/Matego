@@ -132,6 +132,8 @@ export interface QuizAssignment {
   createdAt: string;
   isSimce?: boolean;
   simceAxisFilter?: ThematicAxis | 'all';
+  targetStudentIds?: string[]; // empty or undefined = whole course; non-empty = only these specific students
+  exemptStudentIds?: string[]; // empty or undefined = no exemptions; non-empty (when targetStudentIds empty) = excluded students
 }
 
 export interface QuestionAnswer {
