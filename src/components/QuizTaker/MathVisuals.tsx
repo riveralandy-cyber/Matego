@@ -304,14 +304,19 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
       unit = '',
       seriesA = 'Grupo A',
       seriesB = 'Grupo B',
-      items = [],
+      items: rawItems = [],
     } = visualData as {
       title?: string;
       unit?: string;
       seriesA?: string;
       seriesB?: string;
-      items: { label: string; valueA: number; valueB: number }[];
+      items: { label: string; valueA?: number; valueB?: number; a?: number; b?: number }[];
     };
+    const items = rawItems.map(i => ({
+      label: i.label,
+      valueA: i.valueA ?? i.a ?? 0,
+      valueB: i.valueB ?? i.b ?? 0,
+    }));
     const allVals = items.flatMap(i => [i.valueA, i.valueB]);
     const maxVal = Math.max(10, ...allVals);
     const ceilMax = Math.ceil(maxVal / 5) * 5;
@@ -396,13 +401,16 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
       title = 'Gráfico Circular',
       subtitle = '',
       displayMode = 'percent',
-      items = [],
+      items: rawPieItems,
+      slices: rawPieSlices,
     } = visualData as {
       title?: string;
       subtitle?: string;
       displayMode?: 'percent' | 'degrees' | 'count';
-      items: { label: string; value: number; isUnknown?: boolean; color?: string }[];
+      items?: { label: string; value: number; isUnknown?: boolean; color?: string }[];
+      slices?: { label: string; value: number; isUnknown?: boolean; color?: string }[];
     };
+    const items = rawPieItems || rawPieSlices || [];
 
     const palette = ['#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#0d9488'];
     const total = Math.max(1, items.reduce((acc, it) => acc + Math.max(0, it.value), 0));
@@ -501,11 +509,13 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
   }
 
   if (visualType === 'line_chart') {
-    const { title = 'Gráfico de Línea', unit = '', items = [] } = visualData as {
+    const { title = 'Gráfico de Línea', unit = '', items: rawLineItems, points: rawLinePoints } = visualData as {
       title?: string;
       unit?: string;
-      items: { label: string; value: number }[];
+      items?: { label: string; value: number }[];
+      points?: { label: string; value: number }[];
     };
+    const items = rawLineItems || rawLinePoints || [];
     const vals = items.map(i => i.value);
     const maxVal = Math.max(10, ...vals);
     const ceilMax = Math.ceil(maxVal / 5) * 5;
@@ -912,6 +922,552 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
               Toca los recuadros o usa los botones − / + para colocar los íconos según los datos.
             </p>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'dot_plot') {
+    const {
+      title = 'Diagrama de Puntos',
+      axisLabel = '',
+      keyLabel,
+      marker = 'dot',
+      min: rawMin,
+      max: rawMax,
+      step = 1,
+      points = [],
+      groups: rawGroups,
+    } = visualData as {
+      title?: string;
+      axisLabel?: string;
+      keyLabel?: string;
+      marker?: 'cross' | 'dot';
+      min?: number;
+      max?: number;
+      step?: number;
+      points?: { value: number; count: number }[];
+      groups?: { name: string; color?: string; points: { value: number; count: number }[] }[];
+    };
+
+    const groups =
+      rawGroups && rawGroups.length > 0
+        ? rawGroups
+        : [{ name: '', color: marker === 'cross' ? '#475569' : '#0ea5e9', points }];
+
+    const allPointValues = groups.flatMap(g => g.points.map(p => p.value));
+    const minVal = rawMin !== undefined ? rawMin : allPointValues.length ? Math.min(...allPointValues) : 0;
+    const maxVal = rawMax !== undefined ? rawMax : allPointValues.length ? Math.max(...allPointValues) : 10;
+
+    const safeStep = step > 0 ? step : 1;
+    const ticks: number[] = [];
+    for (let v = minVal; v <= maxVal + safeStep * 0.001; v += safeStep) {
+      ticks.push(Math.round(v * 1000) / 1000);
+    }
+
+    const numTicks = Math.max(1, ticks.length);
+    const padX = 30;
+    const slotW = numTicks <= 7 ? 36 : numTicks <= 10 ? 29 : 25;
+    const usableW = numTicks * slotW;
+    const svgW = usableW + padX * 2;
+    const defaultPalette = marker === 'cross' ? ['#475569', '#0f766e'] : ['#0284c7', '#d97706'];
+    const dy = 12.5;
+    const isMulti = groups.length > 1;
+    const effectiveKey = keyLabel ?? (marker === 'cross' ? '× = 1 dato' : '● = 1 dato');
+
+    return (
+      <div className="my-2 flex flex-col items-center w-full">
+        <div className="bg-white border-2 border-slate-300/90 rounded-xl p-3 sm:p-4 w-full max-w-lg shadow-xs text-slate-900">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+            <span className="text-xs sm:text-sm font-bold text-slate-800">{title}</span>
+            {effectiveKey && (
+              <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                {effectiveKey}
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            {groups.map((grp, gIdx) => {
+              const countMap = new Map<number, number>();
+              grp.points.forEach(p => {
+                countMap.set(p.value, (countMap.get(p.value) || 0) + Math.max(0, p.count));
+              });
+              const maxStack = Math.max(1, ...Array.from(countMap.values()));
+              const topPad = isMulti ? 20 : 10;
+              const axisY = topPad + maxStack * dy + 6;
+              const svgH = axisY + (gIdx === groups.length - 1 && axisLabel ? 34 : 22);
+              const lineX1 = padX - 10;
+              const lineX2 = padX + usableW + 10;
+              const grpColor = grp.color || defaultPalette[gIdx % defaultPalette.length];
+
+              return (
+                <div key={`${grp.name}-${gIdx}`} className="w-full">
+                  <svg
+                    viewBox={`0 0 ${svgW} ${svgH}`}
+                    className="w-full h-auto max-h-52 select-none"
+                    role="img"
+                    aria-label={grp.name ? `${title} - ${grp.name}` : title}
+                  >
+                    {isMulti && grp.name && (
+                      <text
+                        x={lineX1}
+                        y="13"
+                        fontSize="10.5"
+                        fontWeight="bold"
+                        fill={grpColor}
+                      >
+                        {grp.name}
+                      </text>
+                    )}
+
+                    {/* Number line with arrowheads */}
+                    <line x1={lineX1} y1={axisY} x2={lineX2} y2={axisY} stroke="#475569" strokeWidth="1.7" />
+                    <polyline
+                      points={`${lineX1 + 6},${axisY - 3.5} ${lineX1},${axisY} ${lineX1 + 6},${axisY + 3.5}`}
+                      fill="none"
+                      stroke="#475569"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <polyline
+                      points={`${lineX2 - 6},${axisY - 3.5} ${lineX2},${axisY} ${lineX2 - 6},${axisY + 3.5}`}
+                      fill="none"
+                      stroke="#475569"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+
+                    {ticks.map((tickVal, tIdx) => {
+                      const cx = padX + (tIdx + 0.5) * slotW;
+                      const cnt = countMap.get(tickVal) || 0;
+                      return (
+                        <g key={tickVal}>
+                          <line x1={cx} y1={axisY - 3} x2={cx} y2={axisY + 3.5} stroke="#475569" strokeWidth="1.5" />
+                          <text
+                            x={cx}
+                            y={axisY + 15}
+                            textAnchor="middle"
+                            fontSize="10.5"
+                            fontWeight="600"
+                            fill="#334155"
+                          >
+                            {tickVal}
+                          </text>
+                          {Array.from({ length: cnt }).map((_, k) => {
+                            const cy = axisY - 10 - k * dy;
+                            if (marker === 'cross') {
+                              const r = 3.7;
+                              return (
+                                <g key={k}>
+                                  <line
+                                    x1={cx - r}
+                                    y1={cy - r}
+                                    x2={cx + r}
+                                    y2={cy + r}
+                                    stroke={grpColor}
+                                    strokeWidth="1.9"
+                                    strokeLinecap="round"
+                                  />
+                                  <line
+                                    x1={cx - r}
+                                    y1={cy + r}
+                                    x2={cx + r}
+                                    y2={cy - r}
+                                    stroke={grpColor}
+                                    strokeWidth="1.9"
+                                    strokeLinecap="round"
+                                  />
+                                </g>
+                              );
+                            }
+                            return (
+                              <circle
+                                key={k}
+                                cx={cx}
+                                cy={cy}
+                                r="4.3"
+                                fill={grpColor}
+                              />
+                            );
+                          })}
+                        </g>
+                      );
+                    })}
+
+                    {gIdx === groups.length - 1 && axisLabel && (
+                      <text
+                        x={svgW / 2}
+                        y={axisY + 30}
+                        textAnchor="middle"
+                        fontSize="10.5"
+                        fontWeight="600"
+                        fill="#475569"
+                      >
+                        {axisLabel}
+                      </text>
+                    )}
+                  </svg>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'stem_leaf') {
+    const {
+      mode: explicitMode,
+      title = 'Diagrama de Tallo y Hojas',
+      keyLabel,
+      leftLabel,
+      rightLabel,
+      stemHeader,
+      leafHeader,
+      rows = [],
+    } = visualData as {
+      mode?: 'single' | 'double';
+      title?: string;
+      keyLabel?: string;
+      leftLabel?: string;
+      rightLabel?: string;
+      stemHeader?: string;
+      leafHeader?: string;
+      rows: Array<{
+        stem: string | number;
+        leaves?: (string | number)[];
+        leftLeaves?: (string | number)[];
+        rightLeaves?: (string | number)[];
+      }>;
+    };
+
+    const isDouble =
+      explicitMode === 'double' ||
+      rows.some(r => Array.isArray(r.leftLeaves) || Array.isArray(r.rightLeaves));
+
+    return (
+      <div className="my-2 flex flex-col items-center w-full">
+        <div className="bg-white border-2 border-slate-300/90 rounded-xl p-3 sm:p-4 w-full max-w-lg shadow-xs text-slate-900">
+          {title && (
+            <div className="text-xs sm:text-sm font-bold text-slate-800 text-center mb-2.5">
+              {title}
+            </div>
+          )}
+
+          {isDouble ? (
+            <div className="overflow-x-auto flex justify-center">
+              <table className="border-collapse text-xs sm:text-sm tabular-nums">
+                <thead>
+                  {(leftLabel || rightLabel) && (
+                    <tr>
+                      <th className="text-right pr-3 pb-1 text-xs font-bold text-sky-700">
+                        {leftLabel || ''}
+                      </th>
+                      <th className="px-3 pb-1" />
+                      <th className="text-left pl-3 pb-1 text-xs font-bold text-teal-700">
+                        {rightLabel || ''}
+                      </th>
+                    </tr>
+                  )}
+                  <tr className="border-b border-slate-300">
+                    <th className="text-right pr-3 pb-1.5 font-bold text-slate-700 border-r-2 border-slate-700">
+                      {leafHeader || 'Hoja'}
+                    </th>
+                    <th className="text-center px-3 pb-1.5 font-bold text-emerald-700 border-r-2 border-slate-700">
+                      {stemHeader || 'Tallo'}
+                    </th>
+                    <th className="text-left pl-3 pb-1.5 font-bold text-slate-700">
+                      {leafHeader || 'Hoja'}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, rIdx) => {
+                    const left = row.leftLeaves || [];
+                    const right = row.rightLeaves || [];
+                    return (
+                      <tr key={rIdx} className="leading-snug">
+                        <td className="text-right pr-3 py-0.5 font-mono font-medium text-slate-800 border-r-2 border-slate-700 whitespace-nowrap">
+                          {left.length > 0 ? (
+                            <span className="inline-flex justify-end gap-x-1.5 sm:gap-x-2">
+                              {left.map((lf, idx) => (
+                                <span key={idx}>{lf}</span>
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="text-slate-300 select-none">—</span>
+                          )}
+                        </td>
+                        <td className="text-center px-3 py-0.5 font-mono font-bold text-emerald-700 border-r-2 border-slate-700">
+                          {row.stem}
+                        </td>
+                        <td className="text-left pl-3 py-0.5 font-mono font-medium text-slate-800 whitespace-nowrap">
+                          {right.length > 0 ? (
+                            <span className="inline-flex justify-start gap-x-1.5 sm:gap-x-2">
+                              {right.map((lf, idx) => (
+                                <span key={idx}>{lf}</span>
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="text-slate-300 select-none">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="overflow-x-auto flex justify-center">
+              <table className="border-collapse text-xs sm:text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b-2 border-slate-600">
+                    <th className="text-right pr-3 pb-1.5 font-bold text-slate-800 border-r-2 border-slate-600">
+                      {stemHeader || 'Tallos'}
+                    </th>
+                    <th className="text-left pl-3 pb-1.5 font-bold text-slate-800">
+                      {leafHeader || 'Hojas'}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, rIdx) => {
+                    const leaves = row.leaves || [];
+                    return (
+                      <tr key={rIdx} className="leading-snug">
+                        <td className="text-right pr-3 py-0.5 font-mono font-bold text-slate-800 border-r-2 border-slate-600">
+                          {row.stem}
+                        </td>
+                        <td className="text-left pl-3 py-0.5 font-mono font-medium text-slate-900 whitespace-nowrap">
+                          {leaves.length > 0 ? (
+                            <span className="inline-flex gap-x-2">
+                              {leaves.map((lf, idx) => (
+                                <span key={idx}>{lf}</span>
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="text-slate-300 select-none">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {keyLabel && (
+            <div className="text-[11px] font-medium text-slate-500 text-center mt-2.5 pt-1.5 border-t border-slate-100">
+              {keyLabel}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'stem_leaf_builder') {
+    const {
+      title = 'Construir Diagrama de Tallo y Hojas',
+      keyLabel,
+      dataset = [],
+      stemHeader = 'Tallos',
+      leafHeader = 'Hojas',
+      rows = [],
+    } = visualData as {
+      title?: string;
+      keyLabel?: string;
+      dataset?: number[];
+      stemHeader?: string;
+      leafHeader?: string;
+      rows: {
+        stem: number | string;
+        initialLeaves?: number[];
+        targetLeaves: number[];
+        locked?: boolean;
+      }[];
+    };
+
+    const isInteractive = typeof onInteractiveChange === 'function';
+
+    const parsedMap: Record<string, number[]> = {};
+    if (interactiveValue) {
+      interactiveValue.split('·').forEach(part => {
+        const idx = part.indexOf(':');
+        if (idx > -1) {
+          const stemKey = part.slice(0, idx).trim();
+          const rawLeaves = part.slice(idx + 1).trim();
+          if (rawLeaves === '—' || rawLeaves === '-' || rawLeaves === '') {
+            parsedMap[stemKey] = [];
+          } else {
+            const digits = rawLeaves
+              .replace(/\D/g, '')
+              .split('')
+              .map(n => parseInt(n, 10))
+              .filter(n => !Number.isNaN(n));
+            parsedMap[stemKey] = digits;
+          }
+        }
+      });
+    }
+
+    const currentRowLeaves: number[][] = rows.map(r => {
+      if (r.locked) return r.targetLeaves;
+      const sKey = String(r.stem);
+      if (isInteractive && parsedMap[sKey] !== undefined) return parsedMap[sKey];
+      return r.initialLeaves || [];
+    });
+
+    const emitChange = (nextAllLeaves: number[][]) => {
+      if (!onInteractiveChange) return;
+      const hasAnyEditableLeaf = rows.some((r, idx) => !r.locked && nextAllLeaves[idx].length > 0);
+      if (!hasAnyEditableLeaf) {
+        onInteractiveChange('');
+        return;
+      }
+      const serialized = rows
+        .map((r, idx) => ({ r, leaves: nextAllLeaves[idx] }))
+        .filter(({ r }) => !r.locked)
+        .map(({ r, leaves }) => `${r.stem}: ${leaves.length > 0 ? leaves.join(' ') : '—'}`)
+        .join(' · ');
+      onInteractiveChange(serialized);
+    };
+
+    const updateRowFromInput = (rowIdx: number, rawInput: string) => {
+      const digits = rawInput
+        .replace(/\D/g, '')
+        .split('')
+        .map(n => parseInt(n, 10))
+        .filter(n => !Number.isNaN(n));
+      const next = currentRowLeaves.map((arr, idx) => (idx === rowIdx ? digits : arr));
+      emitChange(next);
+    };
+
+    // Track multiset of placed numbers so dataset chips subtly show checkmarks as student pairs stem+leaf
+    const remainingPlaced = new Map<number, number>();
+    rows.forEach((row, rIdx) => {
+      const stemNum = Number(row.stem);
+      if (Number.isNaN(stemNum)) return;
+      (currentRowLeaves[rIdx] || []).forEach(lf => {
+        const val = stemNum * 10 + lf;
+        remainingPlaced.set(val, (remainingPlaced.get(val) || 0) + 1);
+      });
+    });
+
+    return (
+      <div className="my-2 flex flex-col items-center w-full">
+        <div className="bg-white border-2 border-slate-300/90 rounded-xl p-3 sm:p-4 w-full max-w-lg shadow-xs text-slate-900 space-y-3">
+          {title && (
+            <div className="text-xs sm:text-sm font-bold text-slate-800 text-center">
+              {title}
+            </div>
+          )}
+
+          {dataset.length > 0 && (
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-1.5 text-center">
+                Datos por organizar ({dataset.length})
+              </div>
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {dataset.map((val, idx) => {
+                  const avail = remainingPlaced.get(val) || 0;
+                  const isPlaced = avail > 0;
+                  if (isPlaced) {
+                    remainingPlaced.set(val, avail - 1);
+                  }
+                  return (
+                    <span
+                      key={`${val}-${idx}`}
+                      className={`px-2 py-0.5 rounded-md border font-mono text-xs font-bold tabular-nums transition-colors ${
+                        isPlaced
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700 line-through decoration-emerald-500/70 opacity-75'
+                          : 'bg-white border-slate-300 text-slate-800 shadow-2xs'
+                      }`}
+                    >
+                      {val}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="overflow-x-auto flex justify-center">
+            <table className="border-collapse text-xs sm:text-sm tabular-nums w-full max-w-sm">
+              <thead>
+                <tr className="border-b-2 border-slate-600">
+                  <th className="text-right pr-3 pb-1.5 font-bold text-slate-800 border-r-2 border-slate-600 w-20">
+                    {stemHeader}
+                  </th>
+                  <th className="text-left pl-3 pb-1.5 font-bold text-slate-800">
+                    {leafHeader}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, rIdx) => {
+                  const isLocked = Boolean(row.locked);
+                  const leaves = currentRowLeaves[rIdx] || [];
+                  return (
+                    <tr key={`${row.stem}-${rIdx}`} className="border-b border-slate-100 last:border-b-0">
+                      <td className="text-right pr-3 py-2 font-mono font-bold text-slate-800 border-r-2 border-slate-600 align-middle">
+                        {row.stem}
+                      </td>
+                      <td className="text-left pl-3 py-1.5 font-mono align-middle">
+                        {isLocked ? (
+                          <span className="inline-flex items-center gap-x-2 px-2 py-1 rounded bg-slate-100 text-slate-700 font-medium">
+                            {row.targetLeaves.length > 0 ? row.targetLeaves.join(' ') : '—'}
+                          </span>
+                        ) : !isInteractive ? (
+                          <span className="inline-flex items-center gap-x-2 px-2.5 py-1 rounded border border-dashed border-indigo-300 bg-indigo-50/70 text-indigo-800 font-bold text-xs">
+                            Meta: {row.targetLeaves.length > 0 ? row.targetLeaves.join(' ') : '—'}
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={leaves.join(' ')}
+                              onChange={e => updateRowFromInput(rIdx, e.target.value)}
+                              placeholder="ej: 2 5 8"
+                              aria-label={`Hojas para el tallo ${row.stem}`}
+                              className="w-full min-w-[130px] px-2.5 py-1.5 rounded-lg border-2 border-slate-300 focus:border-indigo-500 focus:outline-hidden bg-white text-slate-900 font-mono font-bold text-sm tracking-wide placeholder:text-slate-300 placeholder:font-normal"
+                            />
+                            {leaves.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => updateRowFromInput(rIdx, '')}
+                                aria-label={`Limpiar hojas del tallo ${row.stem}`}
+                                className="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-500 text-xs font-bold cursor-pointer shrink-0"
+                                title="Limpiar esta fila"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="text-[11px] text-slate-500 text-center space-y-0.5 pt-1 border-t border-slate-100">
+            {isInteractive && (
+              <div className="font-semibold text-indigo-700">
+                Escribe las hojas ordenadas de menor a mayor (ej: 2 5 8)
+              </div>
+            )}
+            {keyLabel && <div className="font-medium text-slate-500">{keyLabel}</div>}
+          </div>
         </div>
       </div>
     );

@@ -171,7 +171,7 @@ export function classifyOATopic(oa: LearningObjective): TopicKey {
   // Explicit axis-safe checks first for Datos y Probabilidades, Medición, Geometría, and Patrones/Álgebra
   if (oa.axis === 'datos_probabilidades') {
     if (hasWord('población|muestreo', title)) return 'estadistica_tendencia_central';
-    if (hasWord('tablas de frecuencias|gráficos?|pictogramas?|diagramas? de tallo', title)) return 'tablas_graficos_pictogramas';
+    if (hasWord('tablas de frecuencias|gráficos?|pictogramas?|diagramas? de tallo|diagramas? de puntos|puntos y tallo', title)) return 'tablas_graficos_pictogramas';
     if (hasWord('probabilidad(?:es)?|azar|aleatorios?|posibilidad|laplace|principio combinatorio|experimentos?')) {
       return 'probabilidad_azar';
     }
@@ -9082,6 +9082,1005 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       { title: 'Áreas de Estudio', unit: 'votos', cats: ['Matemática', 'Historia', 'Ciencias', 'Lenguaje'], noun: 'estudiantes', context: 'las asignaturas favoritas' },
     ];
     const theme = THEMES[v % THEMES.length];
+
+    // ------------------------------------------------------------------
+    // Rama especializada para 6° Básico OA 22:
+    // "Comparación de distribuciones (diagramas de puntos y de tallo y hojas)"
+    // ------------------------------------------------------------------
+    if (grade === '6_basico' && oa.code === 'OA 22') {
+      const DOT2_CONTEXTS = [
+        { title: 'Libros leídos en el semestre', axisLabel: 'Número de libros', unit: 'libros', noun: 'estudiantes', pairs: ['6° A', '6° B'], min: 2, max: 7 },
+        { title: 'Minutos para desayunar', axisLabel: 'Minutos para desayunar', unit: 'min', noun: 'personas', pairs: ['Grupo Mañana', 'Grupo Tarde'], min: 4, max: 10 },
+        { title: 'Horas de lectura semanal', axisLabel: 'Horas semanales', unit: 'horas', noun: 'estudiantes', pairs: ['Taller A', 'Taller B'], min: 1, max: 7 },
+        { title: 'Aciertos en cálculo mental', axisLabel: 'Respuestas correctas', unit: 'aciertos', noun: 'estudiantes', pairs: ['6° A', '6° B'], min: 4, max: 10 },
+        { title: 'Goles por partido del torneo', axisLabel: 'Cantidad de goles', unit: 'goles', noun: 'partidos', pairs: ['Equipo Norte', 'Equipo Sur'], min: 0, max: 5 },
+        { title: 'Entrenamientos al mes', axisLabel: 'Sesiones mensuales', unit: 'sesiones', noun: 'deportistas', pairs: ['Club A', 'Club B'], min: 3, max: 9 },
+      ];
+
+      const STEM2_CONTEXTS = [
+        { title: 'Estaturas de estudiantes (cm)', unit: 'cm', noun: 'estudiantes', pairs: ['6° A', '6° B'], stems: [14, 15, 16, 17] },
+        { title: 'Puntajes en ensayo de Matemática', unit: 'puntos', noun: 'estudiantes', pairs: ['6° A', '6° B'], stems: [1, 2, 3, 4] },
+        { title: 'Minutos diarios de lectura', unit: 'min', noun: 'lectores', pairs: ['Grupo A', 'Grupo B'], stems: [1, 2, 3, 4] },
+        { title: 'Edades de asistentes a feria', unit: 'años', noun: 'asistentes', pairs: ['Jornada AM', 'Jornada PM'], stems: [1, 2, 3, 4] },
+        { title: 'Saltos seguidos con cuerda', unit: 'saltos', noun: 'participantes', pairs: ['Equipo Azul', 'Equipo Verde'], stems: [2, 3, 4, 5] },
+        { title: 'Días de práctica artística', unit: 'días', noun: 'integrantes', pairs: ['Taller 1', 'Taller 2'], stems: [1, 2, 3, 4] },
+      ];
+
+      const expandDotPoints = (pts: { value: number; count: number }[]): number[] => {
+        const out: number[] = [];
+        pts.forEach(p => {
+          for (let i = 0; i < p.count; i++) out.push(p.value);
+        });
+        return out.sort((a, b) => a - b);
+      };
+
+      const buildTwoDotGroups = (min: number, max: number, shiftRightB = false) => {
+        const ticks: number[] = [];
+        for (let t = min; t <= max; t++) ticks.push(t);
+        const midIdx = Math.floor(ticks.length / 2);
+        // Build odd-sized samples (11 items each) with guaranteed unique modes
+        const pickSortedSample = (peakIdx: number, spreadLow: number, spreadHigh: number) => {
+          const counts = new Map<number, number>();
+          ticks.forEach(t => counts.set(t, 0));
+          const peakVal = ticks[peakIdx];
+          counts.set(peakVal, 4); // guaranteed unique mode >= 4
+          const lowVal = ticks[Math.max(0, spreadLow)];
+          const highVal = ticks[Math.min(ticks.length - 1, spreadHigh)];
+          counts.set(lowVal, (counts.get(lowVal) || 0) + 1);
+          counts.set(highVal, (counts.get(highVal) || 0) + 1);
+          // Add 5 more items (at most 2 per tick other than peak) to total 11
+          let added = 0;
+          let guard = 0;
+          while (added < 5 && guard < 100) {
+            guard++;
+            const idx = randInt(Math.max(0, spreadLow), Math.min(ticks.length - 1, spreadHigh));
+            const val = ticks[idx];
+            if (val === peakVal) continue;
+            const cur = counts.get(val) || 0;
+            if (cur >= 2) continue;
+            counts.set(val, cur + 1);
+            added++;
+          }
+          const pts = ticks.map(value => ({ value, count: counts.get(value) || 0 }));
+          return { pts, peakVal, sorted: expandDotPoints(pts) };
+        };
+
+        const gA = shiftRightB
+          ? pickSortedSample(Math.max(1, midIdx - 1), 0, Math.min(ticks.length - 2, midIdx + 1))
+          : pickSortedSample(Math.max(1, midIdx - 1), 0, ticks.length - 1);
+        const gB = shiftRightB
+          ? pickSortedSample(Math.min(ticks.length - 2, midIdx + 1), Math.max(1, midIdx - 1), ticks.length - 1)
+          : pickSortedSample(Math.min(ticks.length - 2, midIdx + 1), 0, ticks.length - 1);
+
+        return { ticks, gA, gB };
+      };
+
+      const buildDoubleStemData = (stems: number[], sizeA = 11, sizeB = 11) => {
+        const makeGroup = (count: number, biasHigh: boolean) => {
+          const vals: number[] = [];
+          for (let i = 0; i < count; i++) {
+            const stemIdx = biasHigh
+              ? randInt(1, stems.length - 1)
+              : randInt(0, stems.length - 2);
+            const leaf = randInt(0, 9);
+            vals.push(stems[stemIdx] * 10 + leaf);
+          }
+          vals.sort((a, b) => a - b);
+          return vals;
+        };
+        const valsA = makeGroup(sizeA, v % 2 === 1);
+        const valsB = makeGroup(sizeB, v % 2 === 0);
+        const rows = stems.map(st => {
+          const leftAsc = valsA.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => a - b);
+          const leftDesc = [...leftAsc].sort((a, b) => b - a);
+          const rightAsc = valsB.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => a - b);
+          return { stem: st, leftLeaves: leftDesc, rightLeaves: rightAsc };
+        });
+        const sampleExA = valsA[0];
+        const sampleExB = valsB[valsB.length - 1];
+        const exStem = stems[0];
+        return {
+          valsA,
+          valsB,
+          rows,
+          keyLabel: `Clave: ${sampleExA % 10} | ${Math.floor(sampleExA / 10)} = ${sampleExA} (izq.)  ·  ${exStem} | ${rows[0].rightLeaves[0] ?? (sampleExB % 10)} = ${exStem * 10 + (rows[0].rightLeaves[0] ?? (sampleExB % 10))} (der.)`,
+        };
+      };
+
+      const dCtx = DOT2_CONTEXTS[Math.floor(Math.abs(v) / 4) % DOT2_CONTEXTS.length];
+      const sCtx = STEM2_CONTEXTS[Math.floor(Math.abs(v) / 4) % STEM2_CONTEXTS.length];
+      const [gNameA, gNameB] = dCtx.pairs;
+      const [sNameA, sNameB] = sCtx.pairs;
+
+      if (level === 'facil') {
+        const sub = v % 4;
+        if (sub === 0) {
+          const { gA, gB } = buildTwoDotGroups(dCtx.min, dCtx.max);
+          const askGroupA = v % 8 < 4;
+          const targetGrp = askGroupA ? gNameA : gNameB;
+          const targetPeak = askGroupA ? gA.peakVal : gB.peakVal;
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de puntos "${dCtx.title}". En el grupo "${targetGrp}", ¿qué valor tiene la MAYOR frecuencia (moda)?`,
+            visualType: 'dot_plot',
+            visualData: {
+              title: dCtx.title,
+              axisLabel: dCtx.axisLabel,
+              keyLabel: `× = 1 ${dCtx.noun.slice(0, -1)}`,
+              marker: 'cross',
+              min: dCtx.min,
+              max: dCtx.max,
+              groups: [
+                { name: gNameA, points: gA.pts },
+                { name: gNameB, points: gB.pts },
+              ],
+            },
+            questionType: 'numeric',
+            correctAnswer: targetPeak.toString(),
+            explanation: `En la distribución de ${targetGrp}, la columna sobre ${targetPeak} reúne la mayor cantidad de marcas (×), por lo que ${targetPeak} es la moda.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Lectura Diagrama de Puntos'
+          };
+        } else if (sub === 1) {
+          const { valsA, valsB, rows } = buildDoubleStemData(sCtx.stems, 11, 11);
+          const askLeft = v % 8 < 4;
+          const askMax = v % 2 === 0;
+          const grpLabel = askLeft ? sNameA : sNameB;
+          const arr = askLeft ? valsA : valsB;
+          const ansVal = askMax ? arr[arr.length - 1] : arr[0];
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de tallo y hojas doble "${sCtx.title}". ¿Cuál es el dato ${askMax ? 'MAYOR' : 'MENOR'} registrado en "${grpLabel}"?`,
+            visualType: 'stem_leaf',
+            visualData: {
+              mode: 'double',
+              title: sCtx.title,
+              leftLabel: sNameA,
+              rightLabel: sNameB,
+              stemHeader: 'Tallo',
+              leafHeader: 'Hoja',
+              keyLabel: `Clave: ${valsA[0] % 10} | ${Math.floor(valsA[0] / 10)} = ${valsA[0]} (${sNameA}) · ${Math.floor(valsB[0] / 10)} | ${valsB[0] % 10} = ${valsB[0]} (${sNameB})`,
+              rows,
+            },
+            questionType: 'numeric',
+            correctAnswer: ansVal.toString(),
+            explanation: `Leyendo las hojas de ${grpLabel} junto al tallo correspondiente, el valor ${askMax ? 'mayor' : 'menor'} es ${ansVal} ${sCtx.unit}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Lectura Tallo y Hojas Doble'
+          };
+        } else if (sub === 2) {
+          const { gA, gB } = buildTwoDotGroups(dCtx.min, dCtx.max);
+          const askGroupA = v % 8 < 4;
+          const targetGrp = askGroupA ? gNameA : gNameB;
+          const nonZero = (askGroupA ? gA.pts : gB.pts).filter(p => p.count > 0);
+          const chosenTick = nonZero[v % nonZero.length];
+          return {
+            id: qId,
+            prompt: `Según el diagrama de puntos "${dCtx.title}", ¿cuántos ${dCtx.noun} de "${targetGrp}" registraron exactamente ${chosenTick.value} ${dCtx.unit}?`,
+            visualType: 'dot_plot',
+            visualData: {
+              title: dCtx.title,
+              axisLabel: dCtx.axisLabel,
+              keyLabel: `● = 1 ${dCtx.noun.slice(0, -1)}`,
+              marker: 'dot',
+              min: dCtx.min,
+              max: dCtx.max,
+              groups: [
+                { name: gNameA, points: gA.pts },
+                { name: gNameB, points: gB.pts },
+              ],
+            },
+            questionType: 'numeric',
+            correctAnswer: chosenTick.count.toString(),
+            explanation: `Sobre el valor ${chosenTick.value} en el grupo ${targetGrp} hay ${chosenTick.count} punto(s) apilado(s).`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Frecuencia en Diagrama de Puntos'
+          };
+        } else {
+          const { valsA, valsB, rows } = buildDoubleStemData(sCtx.stems, 11, 11);
+          const nonEmptyRow = rows.find(r => r.leftLeaves.length > 0 && r.rightLeaves.length > 0) || rows[1];
+          const askLeft = v % 2 === 0;
+          const grpLabel = askLeft ? sNameA : sNameB;
+          const countInStem = askLeft ? nonEmptyRow.leftLeaves.length : nonEmptyRow.rightLeaves.length;
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de tallo y hojas doble "${sCtx.title}". ¿Cuántos ${sCtx.noun} de "${grpLabel}" aparecen en la fila del tallo ${nonEmptyRow.stem}?`,
+            visualType: 'stem_leaf',
+            visualData: {
+              mode: 'double',
+              title: sCtx.title,
+              leftLabel: sNameA,
+              rightLabel: sNameB,
+              stemHeader: 'Tallo',
+              leafHeader: 'Hoja',
+              keyLabel: `Clave: ${valsA[0] % 10} | ${Math.floor(valsA[0] / 10)} = ${valsA[0]} (${sNameA}) · ${Math.floor(valsB[0] / 10)} | ${valsB[0] % 10} = ${valsB[0]} (${sNameB})`,
+              rows,
+            },
+            questionType: 'numeric',
+            correctAnswer: countInStem.toString(),
+            explanation: `En la fila del tallo ${nonEmptyRow.stem}, el lado de ${grpLabel} tiene ${countInStem} hoja(s).`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Lectura Tallo y Hojas Doble'
+          };
+        }
+      } else if (level === 'medio') {
+        const sub = v % 4;
+        if (sub === 0) {
+          const { gA, gB } = buildTwoDotGroups(dCtx.min, dCtx.max);
+          const askGroupA = v % 8 < 4;
+          const grpLabel = askGroupA ? gNameA : gNameB;
+          const sorted = askGroupA ? gA.sorted : gB.sorted;
+          const minVal = sorted[0];
+          const maxVal = sorted[sorted.length - 1];
+          const range = maxVal - minVal;
+          return {
+            id: qId,
+            prompt: `Calcula el RANGO (diferencia entre el valor mayor y menor con marcas) del grupo "${grpLabel}" en el diagrama de puntos "${dCtx.title}".`,
+            visualType: 'dot_plot',
+            visualData: {
+              title: dCtx.title,
+              axisLabel: dCtx.axisLabel,
+              keyLabel: `× = 1 ${dCtx.noun.slice(0, -1)}`,
+              marker: 'cross',
+              min: dCtx.min,
+              max: dCtx.max,
+              groups: [
+                { name: gNameA, points: gA.pts },
+                { name: gNameB, points: gB.pts },
+              ],
+            },
+            questionType: 'numeric',
+            correctAnswer: range.toString(),
+            explanation: `En ${grpLabel}, el dato menor con marca es ${minVal} y el mayor es ${maxVal}. Rango = ${maxVal} − ${minVal} = ${range}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Rango en Diagrama de Puntos'
+          };
+        } else if (sub === 1) {
+          const { valsA, valsB, rows } = buildDoubleStemData(sCtx.stems, 11, 11);
+          const askLeft = v % 8 < 4;
+          const grpLabel = askLeft ? sNameA : sNameB;
+          const arr = askLeft ? valsA : valsB;
+          const minV = arr[0];
+          const maxV = arr[arr.length - 1];
+          const range = maxV - minV;
+          return {
+            id: qId,
+            prompt: `En el diagrama de tallo y hojas doble "${sCtx.title}", ¿cuál es el RANGO de los datos de "${grpLabel}"?`,
+            visualType: 'stem_leaf',
+            visualData: {
+              mode: 'double',
+              title: sCtx.title,
+              leftLabel: sNameA,
+              rightLabel: sNameB,
+              stemHeader: 'Tallo',
+              leafHeader: 'Hoja',
+              keyLabel: `Clave: ${valsA[0] % 10} | ${Math.floor(valsA[0] / 10)} = ${valsA[0]} (${sNameA}) · ${Math.floor(valsB[0] / 10)} | ${valsB[0] % 10} = ${valsB[0]} (${sNameB})`,
+              rows,
+            },
+            questionType: 'numeric',
+            correctAnswer: range.toString(),
+            explanation: `En ${grpLabel}, el menor valor es ${minV} y el mayor es ${maxV}. Rango = ${maxV} − ${minV} = ${range} ${sCtx.unit}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Rango en Tallo y Hojas Doble'
+          };
+        } else if (sub === 2) {
+          const { gA, gB } = buildTwoDotGroups(dCtx.min, dCtx.max);
+          const askGroupA = v % 8 < 4;
+          const grpLabel = askGroupA ? gNameA : gNameB;
+          const sorted = askGroupA ? gA.sorted : gB.sorted;
+          const median = sorted[Math.floor(sorted.length / 2)];
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de puntos "${dCtx.title}". ¿Cuál es la MEDIANA de los ${sorted.length} datos del grupo "${grpLabel}"?`,
+            visualType: 'dot_plot',
+            visualData: {
+              title: dCtx.title,
+              axisLabel: dCtx.axisLabel,
+              keyLabel: `● = 1 ${dCtx.noun.slice(0, -1)}`,
+              marker: 'dot',
+              min: dCtx.min,
+              max: dCtx.max,
+              groups: [
+                { name: gNameA, points: gA.pts },
+                { name: gNameB, points: gB.pts },
+              ],
+            },
+            questionType: 'numeric',
+            correctAnswer: median.toString(),
+            explanation: `Ordenando los ${sorted.length} datos de ${grpLabel} de menor a mayor, el valor central (posición ${Math.floor(sorted.length / 2) + 1}) es ${median}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Mediana en Diagrama de Puntos'
+          };
+        } else {
+          const { valsA, valsB, rows } = buildDoubleStemData(sCtx.stems, 11, 11);
+          const askLeft = v % 8 < 4;
+          const grpLabel = askLeft ? sNameA : sNameB;
+          const arr = askLeft ? valsA : valsB;
+          const median = arr[Math.floor(arr.length / 2)];
+          return {
+            id: qId,
+            prompt: `Según el diagrama de tallo y hojas doble "${sCtx.title}", ¿cuál es la MEDIANA de los ${arr.length} datos de "${grpLabel}"?`,
+            visualType: 'stem_leaf',
+            visualData: {
+              mode: 'double',
+              title: sCtx.title,
+              leftLabel: sNameA,
+              rightLabel: sNameB,
+              stemHeader: 'Tallo',
+              leafHeader: 'Hoja',
+              keyLabel: `Clave: ${valsA[0] % 10} | ${Math.floor(valsA[0] / 10)} = ${valsA[0]} (${sNameA}) · ${Math.floor(valsB[0] / 10)} | ${valsB[0] % 10} = ${valsB[0]} (${sNameB})`,
+              rows,
+            },
+            questionType: 'numeric',
+            correctAnswer: median.toString(),
+            explanation: `Al contar hasta el 6° dato ordenado de menor a mayor en ${grpLabel} (de ${arr.length} datos), se obtiene la mediana: ${median}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Mediana en Tallo y Hojas Doble'
+          };
+        }
+      } else {
+        // Nivel 3: Comparación profunda de distribuciones (centros, dispersión, promedios, concentración)
+        const sub = v % 4;
+        if (sub === 0) {
+          // Dot plot: Grupo A más bajo y compacto vs Grupo B más alto y disperso
+          const min = dCtx.min;
+          const ptsA = [
+            { value: min, count: 1 },
+            { value: min + 1, count: 4 },
+            { value: min + 2, count: 3 },
+            { value: min + 3, count: 1 },
+            { value: min + 4, count: 0 },
+            { value: min + 5, count: 0 },
+          ]; // N=9, median = min+1, range = 3
+          const ptsB = [
+            { value: min, count: 1 },
+            { value: min + 1, count: 0 },
+            { value: min + 2, count: 1 },
+            { value: min + 3, count: 2 },
+            { value: min + 4, count: 3 },
+            { value: min + 5, count: 2 },
+          ]; // N=9, median = min+4, range = 5
+          const ans = `${gNameB} presenta mayor mediana (${min + 4} frente a ${min + 1}) y mayor rango (${5} frente a ${3})`;
+          return {
+            id: qId,
+            prompt: `Al comparar la distribución de "${gNameA}" y "${gNameB}" en el diagrama de puntos "${dCtx.title}", ¿qué conclusión es VERDADERA?`,
+            visualType: 'dot_plot',
+            visualData: {
+              title: dCtx.title,
+              axisLabel: dCtx.axisLabel,
+              keyLabel: `× = 1 ${dCtx.noun.slice(0, -1)}`,
+              marker: 'cross',
+              min,
+              max: min + 5,
+              groups: [
+                { name: gNameA, points: ptsA },
+                { name: gNameB, points: ptsB },
+              ],
+            },
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(ans, [
+              `${gNameA} tiene mayor mediana y valores más dispersos que ${gNameB}`,
+              `Ambos grupos tienen exactamente la misma mediana y el mismo rango`,
+              `${gNameB} concentra la mayoría de sus datos en ${min + 1} ${dCtx.unit}`,
+            ]),
+            correctAnswer: ans,
+            explanation: `En ${gNameA} la mediana es ${min + 1} y el rango es (${min + 3}) − ${min} = 3; en ${gNameB} la mediana es ${min + 4} y el rango es (${min + 5}) − ${min} = 5.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Comparación de Distribuciones'
+          };
+        } else if (sub === 1) {
+          // Double stem-leaf: difference between medians of A and B
+          const st0 = sCtx.stems[0];
+          const st1 = sCtx.stems[1];
+          const st2 = sCtx.stems[2];
+          const st3 = sCtx.stems[3];
+          const valsA = [
+            st0 * 10 + 2, st0 * 10 + 5, st0 * 10 + 8,
+            st1 * 10 + 1, st1 * 10 + 4, st1 * 10 + 6, st1 * 10 + 9,
+            st2 * 10 + 0, st2 * 10 + 3,
+          ]; // 9 items, median = st1*10 + 4
+          const valsB = [
+            st1 * 10 + 3, st1 * 10 + 7,
+            st2 * 10 + 1, st2 * 10 + 4, st2 * 10 + 8, st2 * 10 + 9,
+            st3 * 10 + 0, st3 * 10 + 2, st3 * 10 + 6,
+          ]; // 9 items, median = st2*10 + 8
+          const medA = valsA[4];
+          const medB = valsB[4];
+          const diffMed = medB - medA;
+          const rows = sCtx.stems.map(st => ({
+            stem: st,
+            leftLeaves: valsA.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => b - a),
+            rightLeaves: valsB.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => a - b),
+          }));
+          return {
+            id: qId,
+            prompt: `En el diagrama de tallo y hojas doble "${sCtx.title}" (cada grupo tiene 9 datos), ¿en cuánto supera la mediana de "${sNameB}" a la mediana de "${sNameA}"?`,
+            visualType: 'stem_leaf',
+            visualData: {
+              mode: 'double',
+              title: sCtx.title,
+              leftLabel: sNameA,
+              rightLabel: sNameB,
+              stemHeader: 'Tallo',
+              leafHeader: 'Hoja',
+              keyLabel: `Clave: 2 | ${st0} = ${st0 * 10 + 2} (${sNameA}) · ${st1} | 3 = ${st1 * 10 + 3} (${sNameB})`,
+              rows,
+            },
+            questionType: 'numeric',
+            correctAnswer: diffMed.toString(),
+            explanation: `El 5° dato de ${sNameA} es ${medA} y el 5° dato de ${sNameB} es ${medB}. La diferencia es ${medB} − ${medA} = ${diffMed}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Comparación de Medianas'
+          };
+        } else if (sub === 2) {
+          // Dot plot: exact integer means comparison
+          const min = dCtx.min;
+          // Group A: 8 values summing to 8 * (min + 2)
+          const ptsA = [
+            { value: min, count: 1 },
+            { value: min + 1, count: 2 },
+            { value: min + 2, count: 2 },
+            { value: min + 3, count: 2 },
+            { value: min + 4, count: 1 },
+            { value: min + 5, count: 0 },
+          ]; // sum = 8*(min+2), mean = min+2
+          const ptsB = [
+            { value: min, count: 0 },
+            { value: min + 1, count: 0 },
+            { value: min + 2, count: 0 },
+            { value: min + 3, count: 3 },
+            { value: min + 4, count: 2 },
+            { value: min + 5, count: 3 },
+          ]; // sum = 8*(min+4), mean = min+4
+          const meanA = min + 2;
+          const meanB = min + 4;
+          return {
+            id: qId,
+            prompt: `Observa los diagramas de puntos "${dCtx.title}" (ambos grupos tienen 8 datos). ¿Por cuántas unidades supera el promedio de "${gNameB}" al promedio de "${gNameA}"?`,
+            visualType: 'dot_plot',
+            visualData: {
+              title: dCtx.title,
+              axisLabel: dCtx.axisLabel,
+              keyLabel: `● = 1 ${dCtx.noun.slice(0, -1)}`,
+              marker: 'dot',
+              min,
+              max: min + 5,
+              groups: [
+                { name: gNameA, points: ptsA },
+                { name: gNameB, points: ptsB },
+              ],
+            },
+            questionType: 'numeric',
+            correctAnswer: (meanB - meanA).toString(),
+            explanation: `El promedio de ${gNameA} es ${meanA} y el de ${gNameB} es ${meanB}. Diferencia = ${meanB} − ${meanA} = ${meanB - meanA}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Comparación de Promedios'
+          };
+        } else {
+          // Double stem-leaf: analytical comparison statement
+          const st0 = sCtx.stems[0];
+          const st1 = sCtx.stems[1];
+          const st2 = sCtx.stems[2];
+          const st3 = sCtx.stems[3];
+          const valsA = [st0 * 10 + 1, st0 * 10 + 4, st0 * 10 + 7, st1 * 10 + 0, st1 * 10 + 2, st1 * 10 + 5, st1 * 10 + 8, st2 * 10 + 1]; // mostly in st0..st1 (7 of 8 < st2*10)
+          const valsB = [st1 * 10 + 6, st2 * 10 + 0, st2 * 10 + 3, st2 * 10 + 5, st2 * 10 + 9, st3 * 10 + 1, st3 * 10 + 4, st3 * 10 + 7]; // mostly in st2..st3 (7 of 8 >= st2*10)
+          const threshold = st2 * 10;
+          const rows = sCtx.stems.map(st => ({
+            stem: st,
+            leftLeaves: valsA.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => b - a),
+            rightLeaves: valsB.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => a - b),
+          }));
+          const ans = `La mayoría de los datos de ${sNameB} son mayores o iguales a ${threshold}, mientras que en ${sNameA} casi todos son menores que ${threshold}`;
+          return {
+            id: qId,
+            prompt: `Analiza la distribución de ambos grupos en el diagrama de tallo y hojas doble "${sCtx.title}". ¿Qué conclusión es CORRECTA?`,
+            visualType: 'stem_leaf',
+            visualData: {
+              mode: 'double',
+              title: sCtx.title,
+              leftLabel: sNameA,
+              rightLabel: sNameB,
+              stemHeader: 'Tallo',
+              leafHeader: 'Hoja',
+              keyLabel: `Clave: 1 | ${st0} = ${st0 * 10 + 1} (${sNameA}) · ${st1} | 6 = ${st1 * 10 + 6} (${sNameB})`,
+              rows,
+            },
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(ans, [
+              `Los datos de ${sNameA} se concentran en valores más altos que los de ${sNameB}`,
+              `El valor máximo de ${sNameA} supera al valor máximo de ${sNameB}`,
+              `${sNameB} no tiene ningún dato en el tallo ${st3}`,
+            ]),
+            correctAnswer: ans,
+            explanation: `En ${sNameB}, 7 de 8 datos están en los tallos ${st2} y ${st3} (≥ ${threshold}), mientras que en ${sNameA} 7 de 8 datos están en los tallos ${st0} y ${st1} (< ${threshold}).`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Análisis Tallo y Hojas Doble'
+          };
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Rama especializada para 5° Básico OA 27:
+    // "Diagramas de tallo y hojas para muestras aleatorias"
+    // ------------------------------------------------------------------
+    if (grade === '5_basico' && oa.code === 'OA 27') {
+      const absV = Math.abs(v);
+      const S5_CONTEXTS = [
+        { title: 'Número de días enfermo por persona', unit: 'días', noun: 'personas', stems: [1, 2, 3, 5, 6] },
+        { title: 'Edades en un club de lectura', unit: 'años', noun: 'integrantes', stems: [1, 2, 3, 4] },
+        { title: 'Minutos de caminata diaria', unit: 'min', noun: 'estudiantes', stems: [1, 2, 3, 4] },
+        { title: 'Puntajes en desafío de matemática', unit: 'puntos', noun: 'participantes', stems: [2, 3, 4, 5] },
+        { title: 'Cantidad de páginas leídas hoy', unit: 'páginas', noun: 'lectores', stems: [1, 2, 3, 4] },
+        { title: 'Centímetros de salto largo', unit: 'cm', noun: 'estudiantes', stems: [2, 3, 4, 5] },
+      ];
+      const ctx5 = S5_CONTEXTS[Math.floor(absV / 4) % S5_CONTEXTS.length];
+      const stems5 = ctx5.stems;
+      // Build 11 sorted sample values
+      const sampleVals: number[] = [];
+      for (let i = 0; i < 11; i++) {
+        const st = stems5[i % stems5.length];
+        sampleVals.push(st * 10 + randInt(0, 9));
+      }
+      sampleVals.sort((a, b) => a - b);
+      const rows5 = stems5.map(st => ({
+        stem: st,
+        leaves: sampleVals.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => a - b),
+      }));
+      const key5 = `Clave: ${Math.floor(sampleVals[0] / 10)} | ${sampleVals[0] % 10} = ${sampleVals[0]} ${ctx5.unit}`;
+
+      const buildStemBuilderData = (useStems: number[], perStemCounts: number[], includeRepeat = false) => {
+        const rawVals: number[] = [];
+        useStems.forEach((st, idx) => {
+          const cnt = perStemCounts[idx] ?? 2;
+          for (let j = 0; j < cnt; j++) {
+            if (includeRepeat && idx === 1 && j === 1 && rawVals.length > 0) {
+              rawVals.push(rawVals[rawVals.length - 1]);
+            } else {
+              rawVals.push(st * 10 + randInt(0, 9));
+            }
+          }
+        });
+        const sortedVals = [...rawVals].sort((a, b) => a - b);
+        const dataset = shuffle(rawVals);
+        const grouped = useStems.map(st => ({
+          stem: st,
+          leaves: sortedVals.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => a - b),
+        }));
+        return { dataset, sortedVals, grouped };
+      };
+
+      if (level === 'facil') {
+        const sub = absV % 4;
+        if (sub === 0) {
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de tallo y hojas "${ctx5.title}". ¿Cuántos ${ctx5.noun} forman en total la muestra?`,
+            visualType: 'stem_leaf',
+            visualData: { mode: 'single', title: ctx5.title, keyLabel: key5, rows: rows5 },
+            questionType: 'numeric',
+            correctAnswer: sampleVals.length.toString(),
+            explanation: `Contando todas las hojas registradas en el diagrama se obtiene un total de ${sampleVals.length} datos.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Lectura Tallo y Hojas'
+          };
+        } else if (sub === 1) {
+          const askMax = absV % 8 < 4;
+          const ans = askMax ? sampleVals[sampleVals.length - 1] : sampleVals[0];
+          return {
+            id: qId,
+            prompt: `Según el diagrama de tallo y hojas "${ctx5.title}", ¿cuál es el valor ${askMax ? 'MÁXIMO' : 'MÍNIMO'} registrado?`,
+            visualType: 'stem_leaf',
+            visualData: { mode: 'single', title: ctx5.title, keyLabel: key5, rows: rows5 },
+            questionType: 'numeric',
+            correctAnswer: ans.toString(),
+            explanation: `Uniendo el tallo con su hoja correspondiente, el dato ${askMax ? 'mayor' : 'menor'} es ${ans}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Extremos en Tallo y Hojas'
+          };
+        } else if (sub === 2) {
+          const nonEmpty = rows5.filter(r => r.leaves.length > 0);
+          const pickRow = nonEmpty[absV % nonEmpty.length];
+          return {
+            id: qId,
+            prompt: `En el diagrama de tallo y hojas "${ctx5.title}", ¿cuántos datos tienen tallo ${pickRow.stem}?`,
+            visualType: 'stem_leaf',
+            visualData: { mode: 'single', title: ctx5.title, keyLabel: key5, rows: rows5 },
+            questionType: 'numeric',
+            correctAnswer: pickRow.leaves.length.toString(),
+            explanation: `La fila del tallo ${pickRow.stem} muestra ${pickRow.leaves.length} hoja(s).`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Lectura por Tallo'
+          };
+        } else {
+          const useStems = stems5.slice(0, 3);
+          const { dataset, sortedVals, grouped } = buildStemBuilderData(useStems, [3, 3, 2], false);
+          const editIdx = Math.floor(absV / 4) % useStems.length;
+          const editRow = grouped[editIdx];
+          const builderRows = grouped.map((r, idx) => ({
+            stem: r.stem,
+            initialLeaves: idx === editIdx ? [] : r.leaves,
+            targetLeaves: r.leaves,
+            locked: idx !== editIdx,
+          }));
+          const matchingNums = sortedVals.filter(x => Math.floor(x / 10) === editRow.stem);
+          const ansStr = `${editRow.stem}: ${editRow.leaves.join(' ')}`;
+          return {
+            id: qId,
+            prompt: `Organiza los datos de "${ctx5.title}" completando en orden (de menor a mayor) las hojas del tallo ${editRow.stem}.`,
+            visualType: 'stem_leaf_builder',
+            visualData: {
+              title: ctx5.title,
+              keyLabel: `Clave: ${useStems[0]} | ${grouped[0].leaves[0]} = ${useStems[0] * 10 + grouped[0].leaves[0]} ${ctx5.unit}`,
+              dataset,
+              rows: builderRows,
+            },
+            questionType: 'stem_leaf_builder',
+            correctAnswer: ansStr,
+            explanation: `Los datos con tallo ${editRow.stem} son ${matchingNums.join(', ')}; sus hojas ordenadas de menor a mayor son ${editRow.leaves.join(' ')}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Organizar Tallo y Hojas'
+          };
+        }
+      } else if (level === 'medio') {
+        const sub = absV % 4;
+        if (sub === 0) {
+          const range = sampleVals[sampleVals.length - 1] - sampleVals[0];
+          return {
+            id: qId,
+            prompt: `Calcula el RANGO (diferencia entre el valor mayor y el menor) de la muestra representada en "${ctx5.title}".`,
+            visualType: 'stem_leaf',
+            visualData: { mode: 'single', title: ctx5.title, keyLabel: key5, rows: rows5 },
+            questionType: 'numeric',
+            correctAnswer: range.toString(),
+            explanation: `Mayor = ${sampleVals[sampleVals.length - 1]}; menor = ${sampleVals[0]}. Rango = ${sampleVals[sampleVals.length - 1]} − ${sampleVals[0]} = ${range}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Rango en Tallo y Hojas'
+          };
+        } else if (sub === 1) {
+          const cutStem = stems5[Math.floor(stems5.length / 2)];
+          const cutoff = cutStem * 10;
+          const cntGe = sampleVals.filter(x => x >= cutoff).length;
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de tallo y hojas "${ctx5.title}". ¿Cuántos datos son MAYORES O IGUALES a ${cutoff}?`,
+            visualType: 'stem_leaf',
+            visualData: { mode: 'single', title: ctx5.title, keyLabel: key5, rows: rows5 },
+            questionType: 'numeric',
+            correctAnswer: cntGe.toString(),
+            explanation: `Los valores ≥ ${cutoff} corresponden a los tallos ${cutStem} o superiores, sumando ${cntGe} datos.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Conteo por Tramos'
+          };
+        } else if (sub === 2) {
+          // Unique mode stem-leaf
+          const modeStem = stems5[1];
+          const modeLeaf = randInt(2, 7);
+          const modeVal = modeStem * 10 + modeLeaf;
+          const uniquePool = [
+            stems5[0] * 10 + 1, stems5[0] * 10 + 4, stems5[0] * 10 + 8,
+            modeVal, modeVal, modeVal,
+            stems5[2] * 10 + 2, stems5[2] * 10 + 6,
+            stems5[3] * 10 + 3, stems5[3] * 10 + 7,
+          ].sort((a, b) => a - b);
+          const mRows = stems5.map(st => ({
+            stem: st,
+            leaves: uniquePool.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => a - b),
+          }));
+          return {
+            id: qId,
+            prompt: `En el diagrama de tallo y hojas "${ctx5.title}", ¿cuál es la MODA (el dato que más veces se repite)?`,
+            visualType: 'stem_leaf',
+            visualData: { mode: 'single', title: ctx5.title, keyLabel: `Clave: ${stems5[0]} | 1 = ${stems5[0] * 10 + 1} ${ctx5.unit}`, rows: mRows },
+            questionType: 'numeric',
+            correctAnswer: modeVal.toString(),
+            explanation: `En la fila del tallo ${modeStem}, la hoja ${modeLeaf} se repite 3 veces, por lo que ${modeVal} es la moda.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Moda en Tallo y Hojas'
+          };
+        } else {
+          const useStems = stems5.slice(0, 3);
+          const { dataset, grouped } = buildStemBuilderData(useStems, [3, 3, 2], true);
+          const builderRows = grouped.map(r => ({
+            stem: r.stem,
+            initialLeaves: [],
+            targetLeaves: r.leaves,
+            locked: false,
+          }));
+          const ansStr = builderRows.map(r => `${r.stem}: ${r.targetLeaves.join(' ')}`).join(' · ');
+          return {
+            id: qId,
+            prompt: `Construye el diagrama de tallo y hojas completo para "${ctx5.title}" identificando decenas (tallos) y unidades (hojas ordenadas de menor a mayor).`,
+            visualType: 'stem_leaf_builder',
+            visualData: {
+              title: ctx5.title,
+              keyLabel: `Clave: ${useStems[0]} | ${grouped[0].leaves[0]} = ${useStems[0] * 10 + grouped[0].leaves[0]} ${ctx5.unit}`,
+              dataset,
+              rows: builderRows,
+            },
+            questionType: 'stem_leaf_builder',
+            correctAnswer: ansStr,
+            explanation: `Organizando cada dato por decena y ordenando sus unidades de menor a mayor (incluyendo los valores repetidos), queda: ${ansStr}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Construir Tallo y Hojas'
+          };
+        }
+      } else {
+        const sub = absV % 3;
+        if (sub === 0) {
+          const median = sampleVals[5]; // 11 items -> 6th item
+          return {
+            id: qId,
+            prompt: `Determina la MEDIANA de los ${sampleVals.length} datos representados en el diagrama de tallo y hojas "${ctx5.title}".`,
+            visualType: 'stem_leaf',
+            visualData: { mode: 'single', title: ctx5.title, keyLabel: key5, rows: rows5 },
+            questionType: 'numeric',
+            correctAnswer: median.toString(),
+            explanation: `Como son 11 datos ya ordenados en el diagrama, el 6° dato central es ${median}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Mediana en Tallo y Hojas'
+          };
+        } else if (sub === 1) {
+          const nonEmpty = rows5.filter(r => r.leaves.length >= 2);
+          const targetRow = nonEmpty[absV % nonEmpty.length] || rows5[0];
+          const sumRow = targetRow.leaves.reduce<number>((acc, lf) => acc + (targetRow.stem * 10 + Number(lf)), 0);
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de tallo y hojas "${ctx5.title}". ¿Cuánto suman todos los datos representados en la fila del tallo ${targetRow.stem}?`,
+            visualType: 'stem_leaf',
+            visualData: { mode: 'single', title: ctx5.title, keyLabel: key5, rows: rows5 },
+            questionType: 'numeric',
+            correctAnswer: sumRow.toString(),
+            explanation: `Los datos de esa fila son ${targetRow.leaves.map(lf => targetRow.stem * 10 + Number(lf)).join(' + ')} = ${sumRow}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Resolución con Tallo y Hojas'
+          };
+        } else {
+          const useThreeDigits = Math.floor(absV / 3) % 2 === 1;
+          if (useThreeDigits) {
+            const THREE_DIGIT_CTXS = [
+              { title: 'Estaturas de estudiantes (cm)', unit: 'cm', stems: [13, 14, 15] },
+              { title: 'Puntajes en campeonato escolar', unit: 'puntos', stems: [11, 12, 13] },
+              { title: 'Pasos realizados en un circuito', unit: 'pasos', stems: [12, 13, 14] },
+            ];
+            const tdCtx = THREE_DIGIT_CTXS[Math.floor(absV / 6) % THREE_DIGIT_CTXS.length];
+            const { dataset, grouped } = buildStemBuilderData(tdCtx.stems, [3, 3, 3], true);
+            const builderRows = grouped.map(r => ({
+              stem: r.stem,
+              initialLeaves: [],
+              targetLeaves: r.leaves,
+              locked: false,
+            }));
+            const ansStr = builderRows.map(r => `${r.stem}: ${r.targetLeaves.join(' ')}`).join(' · ');
+            return {
+              id: qId,
+              prompt: `Construye el diagrama de tallo y hojas de "${tdCtx.title}" usando los dos primeros dígitos como tallo y la unidad como hoja (ordena las hojas de menor a mayor).`,
+              visualType: 'stem_leaf_builder',
+              visualData: {
+                title: tdCtx.title,
+                keyLabel: `Clave: ${tdCtx.stems[0]} | ${grouped[0].leaves[0]} = ${tdCtx.stems[0] * 10 + grouped[0].leaves[0]} ${tdCtx.unit}`,
+                dataset,
+                rows: builderRows,
+              },
+              questionType: 'stem_leaf_builder',
+              correctAnswer: ansStr,
+              explanation: `En números de 3 cifras, el tallo son las dos primeras cifras (${tdCtx.stems.join(', ')}) y la hoja es la cifra de las unidades: ${ansStr}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 3: Construir Tallo y Hojas'
+            };
+          } else {
+            const useStems = stems5.slice(0, 4);
+            const { dataset, grouped } = buildStemBuilderData(useStems, [2, 3, 3, 2], true);
+            const builderRows = grouped.map(r => ({
+              stem: r.stem,
+              initialLeaves: [],
+              targetLeaves: r.leaves,
+              locked: false,
+            }));
+            const ansStr = builderRows.map(r => `${r.stem}: ${r.targetLeaves.join(' ')}`).join(' · ');
+            return {
+              id: qId,
+              prompt: `Construye el diagrama de tallo y hojas completo con estos ${dataset.length} datos de "${ctx5.title}" (ordena las hojas de menor a mayor en cada tallo).`,
+              visualType: 'stem_leaf_builder',
+              visualData: {
+                title: ctx5.title,
+                keyLabel: `Clave: ${useStems[0]} | ${grouped[0].leaves[0]} = ${useStems[0] * 10 + grouped[0].leaves[0]} ${ctx5.unit}`,
+                dataset,
+                rows: builderRows,
+              },
+              questionType: 'stem_leaf_builder',
+              correctAnswer: ansStr,
+              explanation: `Agrupando todos los datos por su decena (tallo) y ordenando las hojas de menor a mayor, se obtiene: ${ansStr}.`,
+              oaCode: oa.code,
+              difficulty: level,
+              categoryLabel: 'Nivel 3: Construir Tallo y Hojas'
+            };
+          }
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Rama especializada para 3° Básico OA 26:
+    // "Representación de datos en diagramas de puntos"
+    // ------------------------------------------------------------------
+    if (grade === '3_basico' && oa.code === 'OA 26') {
+      const D3_CONTEXTS = [
+        { title: 'Libros de la biblioteca', axisLabel: 'Número de libros', keyItem: 'persona', marker: 'cross' as const, min: 2, max: 7 },
+        { title: 'Minutos para desayunar', axisLabel: 'Minutos para desayunar', keyItem: 'estudiante', marker: 'dot' as const, min: 3, max: 9 },
+        { title: 'Lápices en el estuche', axisLabel: 'Cantidad de lápices', keyItem: 'niño/a', marker: 'cross' as const, min: 1, max: 6 },
+        { title: 'Mascotas por familia', axisLabel: 'Número de mascotas', keyItem: 'familia', marker: 'dot' as const, min: 0, max: 5 },
+        { title: 'Hermanos por estudiante', axisLabel: 'Cantidad de hermanos', keyItem: 'estudiante', marker: 'cross' as const, min: 0, max: 5 },
+      ];
+      const ctx3 = D3_CONTEXTS[v % D3_CONTEXTS.length];
+      const ticks3: number[] = [];
+      for (let t = ctx3.min; t <= ctx3.max; t++) ticks3.push(t);
+      // Create points with 1 guaranteed unique mode and 1 guaranteed zero column
+      const zeroIdx = (v + 2) % ticks3.length;
+      const modeIdx = (v + 4) % ticks3.length === zeroIdx ? (v + 3) % ticks3.length : (v + 4) % ticks3.length;
+      const pts3 = ticks3.map((value, idx) => {
+        if (idx === zeroIdx) return { value, count: 0 };
+        if (idx === modeIdx) return { value, count: 6 };
+        return { value, count: randInt(1, 4) };
+      });
+      const sym = ctx3.marker === 'cross' ? '×' : '●';
+      const key3 = `${sym} = 1 ${ctx3.keyItem}`;
+      const total3 = pts3.reduce((acc, p) => acc + p.count, 0);
+
+      if (level === 'facil') {
+        const sub = v % 3;
+        if (sub === 0) {
+          const modeVal = ticks3[modeIdx];
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de puntos "${ctx3.title}". ¿Cuál es el valor que más se repite (moda)?`,
+            visualType: 'dot_plot',
+            visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
+            questionType: 'numeric',
+            correctAnswer: modeVal.toString(),
+            explanation: `La columna sobre ${modeVal} es la más alta con 6 marcas (${sym}).`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Moda en Diagrama de Puntos'
+          };
+        } else if (sub === 1) {
+          const pickPt = pts3.filter(p => p.count > 0)[v % (pts3.length - 1)];
+          return {
+            id: qId,
+            prompt: `Según el diagrama de puntos "${ctx3.title}", ¿cuántas marcas (${sym}) tiene el número ${pickPt.value}?`,
+            visualType: 'dot_plot',
+            visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
+            questionType: 'numeric',
+            correctAnswer: pickPt.count.toString(),
+            explanation: `Al contar verticalmente sobre el número ${pickPt.value} hay ${pickPt.count} marca(s).`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Lectura Diagrama de Puntos'
+          };
+        } else {
+          const zeroVal = ticks3[zeroIdx];
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de puntos "${ctx3.title}". ¿Qué número del eje NO obtuvo ninguna marca (0)?`,
+            visualType: 'dot_plot',
+            visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
+            questionType: 'numeric',
+            correctAnswer: zeroVal.toString(),
+            explanation: `Sobre el número ${zeroVal} no hay ninguna marca apilada, por lo que su frecuencia es 0.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 1: Frecuencia Cero'
+          };
+        }
+      } else if (level === 'medio') {
+        const sub = v % 3;
+        if (sub === 0) {
+          return {
+            id: qId,
+            prompt: `¿Cuántos datos en total fueron registrados en el diagrama de puntos "${ctx3.title}"?`,
+            visualType: 'dot_plot',
+            visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
+            questionType: 'numeric',
+            correctAnswer: total3.toString(),
+            explanation: `Sumamos la cantidad de marcas de todas las columnas: ${pts3.map(p => p.count).join(' + ')} = ${total3}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Total en Diagrama de Puntos'
+          };
+        } else if (sub === 1) {
+          const nonZero = pts3.filter(p => p.count > 0);
+          const minPt = [...nonZero].sort((a, b) => a.count - b.count)[0];
+          const diff = 6 - minPt.count;
+          return {
+            id: qId,
+            prompt: `En el diagrama "${ctx3.title}", ¿cuántas marcas más tiene el valor ${ticks3[modeIdx]} (6) que el valor ${minPt.value} (${minPt.count})?`,
+            visualType: 'dot_plot',
+            visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
+            questionType: 'numeric',
+            correctAnswer: diff.toString(),
+            explanation: `Restamos las frecuencias: 6 − ${minPt.count} = ${diff}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Comparación en Puntos'
+          };
+        } else {
+          const cutoff = ticks3[Math.floor(ticks3.length / 2)];
+          const geCount = pts3.filter(p => p.value >= cutoff).reduce((a, b) => a + b.count, 0);
+          return {
+            id: qId,
+            prompt: `Observa el diagrama de puntos "${ctx3.title}". ¿Cuántos registros tienen un valor de ${cutoff} o MÁS?`,
+            visualType: 'dot_plot',
+            visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
+            questionType: 'numeric',
+            correctAnswer: geCount.toString(),
+            explanation: `Sumamos las marcas desde ${cutoff} hasta ${ctx3.max}, obteniendo ${geCount}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Conteo Acumulado'
+          };
+        }
+      } else {
+        const sub = v % 2;
+        if (sub === 0) {
+          const nonZeroVals = pts3.filter(p => p.count > 0).map(p => p.value);
+          const range = Math.max(...nonZeroVals) - Math.min(...nonZeroVals);
+          return {
+            id: qId,
+            prompt: `En el diagrama de puntos "${ctx3.title}", ¿cuál es la diferencia entre el valor MAYOR y el valor MENOR que tienen al menos una marca?`,
+            visualType: 'dot_plot',
+            visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
+            questionType: 'numeric',
+            correctAnswer: range.toString(),
+            explanation: `Mayor con marcas = ${Math.max(...nonZeroVals)}; menor con marcas = ${Math.min(...nonZeroVals)}. Diferencia = ${range}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Amplitud en Puntos'
+          };
+        } else {
+          const ans = `El valor ${ticks3[modeIdx]} es el más frecuente con 6 marcas y en ${ticks3[zeroIdx]} no hay datos`;
+          return {
+            id: qId,
+            prompt: `Analiza el diagrama de puntos "${ctx3.title}". ¿Qué afirmación es VERDADERA?`,
+            visualType: 'dot_plot',
+            visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(ans, [
+              `En total se registraron exactamente ${total3 + 5} datos`,
+              `El valor ${ticks3[zeroIdx]} es el que tiene mayor cantidad de marcas`,
+              `Todos los números del eje tienen la misma frecuencia`,
+            ]),
+            correctAnswer: ans,
+            explanation: `En el diagrama, ${ticks3[modeIdx]} acumula 6 marcas (el máximo) y ${ticks3[zeroIdx]} tiene 0 marcas.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Interpretación de Puntos'
+          };
+        }
+      }
+    }
 
     // ------------------------------------------------------------------
     // Rama especializada para 6° Básico OA 24:

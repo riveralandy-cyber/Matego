@@ -2618,7 +2618,15 @@ const TEMPLATES_6B: SimceTemplate[] = [
     axis: 'datos_probabilidades',
     difficulty: 'dificil',
     build: (rng, id) => {
-      const minV = rng.int(12, 18);
+      const ctx = rng.choice([
+        { title: 'Puntajes de cálculo mental', noun: 'puntajes', unit: 'puntos', group: 'Grupo A' },
+        { title: 'Minutos diarios de lectura', noun: 'tiempos', unit: 'min', group: 'Taller 6°A' },
+        { title: 'Edades en un club deportivo', noun: 'edades', unit: 'años', group: 'Equipo Norte' },
+        { title: 'Páginas leídas esta semana', noun: 'registros', unit: 'páginas', group: 'Club Lector' },
+        { title: 'Saltos seguidos con cuerda', noun: 'saltos', unit: 'saltos', group: '6° Básico B' },
+        { title: 'Días de entrenamiento al año', noun: 'registros', unit: 'días', group: 'Selección Escolar' },
+      ]);
+      const minV = rng.int(11, 18);
       const maxV = rng.int(41, 49);
       const range = maxV - minV;
       const { options, correctAnswer } = numericOptions(range, [minV, -4, 4, maxV - range], fmtInt, rng);
@@ -2631,11 +2639,22 @@ const TEMPLATES_6B: SimceTemplate[] = [
         simceSkill: 'Representar',
         simceSource: 'SIMCE 6° Básico · Generador paramétrico (Tallo y hojas)',
         categoryLabel: 'SIMCE · Tallo y hojas',
-        prompt: `Un diagrama de tallo y hojas registra puntajes: Tallo 1 | ${minV % 10}, 9  ·  Tallo 2 | 3, 5, 8  ·  Tallo 3 | 1, 4  ·  Tallo 4 | 0, ${maxV % 10}. ¿Cuál es el RANGO de los puntajes?`,
-        visualType: 'none',
+        prompt: `El diagrama de tallo y hojas "${ctx.title}" registra los ${ctx.noun} de ${ctx.group}. ¿Cuál es el RANGO de este conjunto de datos?`,
+        visualType: 'stem_leaf',
+        visualData: {
+          mode: 'single',
+          title: `${ctx.title} · ${ctx.group}`,
+          keyLabel: `Clave: 1 | ${minV % 10} = ${minV} ${ctx.unit}`,
+          rows: [
+            { stem: 1, leaves: [minV % 10, 9] },
+            { stem: 2, leaves: [2, 5, 8] },
+            { stem: 3, leaves: [1, 4, 7] },
+            { stem: 4, leaves: [0, maxV % 10] },
+          ],
+        },
         options,
         correctAnswer,
-        explanation: `El menor puntaje es ${minV} y el mayor es ${maxV}. El rango es ${maxV} − ${minV} = ${range}.`,
+        explanation: `El menor valor es ${minV} y el mayor es ${maxV}. El rango es ${maxV} − ${minV} = ${range}.`,
       });
     },
   },
@@ -2765,6 +2784,158 @@ const TEMPLATES_6B: SimceTemplate[] = [
         options,
         correctAnswer: correct,
         explanation: `Grupo A obtuvo ${a} puntos y Grupo B obtuvo ${b} puntos (2 × ${a} = ${b}).`,
+      });
+    },
+  },
+  {
+    key: '6b-dat-diagrama-puntos-comparacion',
+    grade: '6_basico',
+    axis: 'datos_probabilidades',
+    difficulty: 'medio',
+    build: (rng, id) => {
+      const ctx = rng.choice([
+        { title: 'Libros leídos en el semestre', axisLabel: 'Número de libros', noun: 'estudiantes', unit: 'libros', gA: '6° A', gB: '6° B', min: 2 },
+        { title: 'Horas semanales de lectura', axisLabel: 'Horas semanales', noun: 'estudiantes', unit: 'horas', gA: 'Taller A', gB: 'Taller B', min: 1 },
+        { title: 'Minutos para desayunar', axisLabel: 'Minutos para desayunar', noun: 'personas', unit: 'min', gA: 'Mañana', gB: 'Tarde', min: 4 },
+        { title: 'Aciertos en dictado matemático', axisLabel: 'Respuestas correctas', noun: 'estudiantes', unit: 'aciertos', gA: 'Curso A', gB: 'Curso B', min: 3 },
+        { title: 'Goles por fecha del campeonato', axisLabel: 'Cantidad de goles', noun: 'partidos', unit: 'goles', gA: 'Equipo Azul', gB: 'Equipo Rojo', min: 0 },
+        { title: 'Prácticas mensuales de música', axisLabel: 'Sesiones al mes', noun: 'integrantes', unit: 'sesiones', gA: 'Grupo 1', gB: 'Grupo 2', min: 2 },
+      ]);
+      const min = ctx.min;
+      const max = min + 5;
+      const modeShiftA = rng.choice([1, 2]);
+      const modeShiftB = rng.choice([3, 4]);
+      const ptsA = [
+        { value: min, count: 1 },
+        { value: min + 1, count: modeShiftA === 1 ? 4 : 2 },
+        { value: min + 2, count: modeShiftA === 2 ? 4 : 2 },
+        { value: min + 3, count: 1 },
+        { value: min + 4, count: 1 },
+        { value: min + 5, count: 0 },
+      ]; // 9 items
+      const ptsB = [
+        { value: min, count: 0 },
+        { value: min + 1, count: 1 },
+        { value: min + 2, count: 1 },
+        { value: min + 3, count: modeShiftB === 3 ? 4 : 2 },
+        { value: min + 4, count: modeShiftB === 4 ? 4 : 2 },
+        { value: min + 5, count: 1 },
+      ]; // 9 items
+      const expand = (pts: { value: number; count: number }[]) =>
+        pts.flatMap(p => Array.from({ length: p.count }, () => p.value)).sort((x, y) => x - y);
+      const arrA = expand(ptsA);
+      const arrB = expand(ptsB);
+      const medA = arrA[4];
+      const medB = arrB[4];
+      const askB = rng.choice([true, false]);
+      const targetName = askB ? ctx.gB : ctx.gA;
+      const targetMed = askB ? medB : medA;
+      const otherMed = askB ? medA : medB;
+      const marker = rng.choice(['cross', 'dot'] as const);
+      const sym = marker === 'cross' ? '×' : '●';
+      const { options, correctAnswer } = numericOptions(
+        targetMed,
+        [otherMed - targetMed || 2, -1, 1, 2],
+        v => `${v} ${ctx.unit}`,
+        rng
+      );
+      return makeItem({
+        id,
+        grade: '6_basico',
+        axis: 'datos_probabilidades',
+        oaCode: 'OA 22',
+        difficulty: 'medio',
+        simceSkill: 'Representar',
+        simceSource: 'SIMCE 6° Básico · Generador paramétrico (Diagrama de puntos)',
+        categoryLabel: 'SIMCE · Diagrama de puntos',
+        prompt: `Los diagramas de puntos "${ctx.title}" muestran las muestras de ${ctx.gA} y ${ctx.gB} (9 datos cada uno). ¿Cuál es la MEDIANA de ${targetName}?`,
+        visualType: 'dot_plot',
+        visualData: {
+          title: ctx.title,
+          axisLabel: ctx.axisLabel,
+          keyLabel: `${sym} = 1 ${ctx.noun.slice(0, -1)}`,
+          marker,
+          min,
+          max,
+          groups: [
+            { name: ctx.gA, points: ptsA },
+            { name: ctx.gB, points: ptsB },
+          ],
+        },
+        options,
+        correctAnswer,
+        explanation: `Ordenando los 9 datos de ${targetName} (${(askB ? arrB : arrA).join(', ')}), el 5° valor central (mediana) es ${targetMed} ${ctx.unit}.`,
+      });
+    },
+  },
+  {
+    key: '6b-dat-tallo-hojas-doble',
+    grade: '6_basico',
+    axis: 'datos_probabilidades',
+    difficulty: 'dificil',
+    build: (rng, id) => {
+      const ctx = rng.choice([
+        { title: 'Estaturas de estudiantes (cm)', unit: 'cm', gA: '6° A', gB: '6° B', stems: [14, 15, 16, 17] },
+        { title: 'Puntajes en ensayo SIMCE', unit: 'pts', gA: 'Curso A', gB: 'Curso B', stems: [1, 2, 3, 4] },
+        { title: 'Minutos de caminata diaria', unit: 'min', gA: 'Grupo Norte', gB: 'Grupo Sur', stems: [2, 3, 4, 5] },
+        { title: 'Saltos consecutivos con cuerda', unit: 'saltos', gA: 'Equipo Rojo', gB: 'Equipo Verde', stems: [1, 2, 3, 4] },
+        { title: 'Páginas leídas por semana', unit: 'pág.', gA: 'Taller 1', gB: 'Taller 2', stems: [2, 3, 4, 5] },
+      ]);
+      const [s0, s1, s2, s3] = ctx.stems;
+      const valsA = [
+        s0 * 10 + rng.int(1, 4),
+        s0 * 10 + rng.int(6, 9),
+        s1 * 10 + rng.int(0, 3),
+        s1 * 10 + rng.int(4, 6),
+        s1 * 10 + rng.int(7, 9),
+        s2 * 10 + rng.int(1, 5),
+        s2 * 10 + rng.int(6, 9),
+      ].sort((a, b) => a - b);
+      const valsB = [
+        s1 * 10 + rng.int(2, 5),
+        s1 * 10 + rng.int(6, 9),
+        s2 * 10 + rng.int(0, 3),
+        s2 * 10 + rng.int(4, 6),
+        s2 * 10 + rng.int(7, 9),
+        s3 * 10 + rng.int(1, 4),
+        s3 * 10 + rng.int(5, 9),
+      ].sort((a, b) => a - b);
+      const rows = ctx.stems.map(st => ({
+        stem: st,
+        leftLeaves: valsA.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => b - a),
+        rightLeaves: valsB.filter(x => Math.floor(x / 10) === st).map(x => x % 10).sort((a, b) => a - b),
+      }));
+      const diffMax = valsB[valsB.length - 1] - valsA[0];
+      const { options, correctAnswer } = numericOptions(
+        diffMax,
+        [valsA[valsA.length - 1] - valsB[0] - diffMax || 4, -3, 3, 6],
+        v => `${v} ${ctx.unit}`,
+        rng
+      );
+      return makeItem({
+        id,
+        grade: '6_basico',
+        axis: 'datos_probabilidades',
+        oaCode: 'OA 22',
+        difficulty: 'dificil',
+        simceSkill: 'Resolver problemas',
+        simceSource: 'SIMCE 6° Básico · Generador paramétrico (Tallo y hojas doble)',
+        categoryLabel: 'SIMCE · Tallo y hojas doble',
+        prompt: `El diagrama de tallo y hojas doble "${ctx.title}" compara las muestras de ${ctx.gA} y ${ctx.gB}. ¿Cuál es la diferencia entre el dato MÁXIMO de ${ctx.gB} y el dato MÍNIMO de ${ctx.gA}?`,
+        visualType: 'stem_leaf',
+        visualData: {
+          mode: 'double',
+          title: ctx.title,
+          leftLabel: ctx.gA,
+          rightLabel: ctx.gB,
+          stemHeader: 'Tallo',
+          leafHeader: 'Hoja',
+          keyLabel: `Clave: ${valsA[0] % 10} | ${Math.floor(valsA[0] / 10)} = ${valsA[0]} (${ctx.gA}) · ${Math.floor(valsB[0] / 10)} | ${valsB[0] % 10} = ${valsB[0]} (${ctx.gB})`,
+          rows,
+        },
+        options,
+        correctAnswer,
+        explanation: `El dato menor de ${ctx.gA} es ${valsA[0]} y el dato mayor de ${ctx.gB} es ${valsB[valsB.length - 1]}. Diferencia = ${valsB[valsB.length - 1]} − ${valsA[0]} = ${diffMax} ${ctx.unit}.`,
       });
     },
   },

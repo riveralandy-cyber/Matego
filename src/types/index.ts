@@ -46,7 +46,10 @@ export type VisualType =
   | 'table_data'
   | 'angle_figure'
   | 'cube_prism'
-  | 'pictogram_builder';
+  | 'pictogram_builder'
+  | 'dot_plot'
+  | 'stem_leaf'
+  | 'stem_leaf_builder';
 
 export type SimceGradeLevel = '4_basico' | '6_basico' | '8_basico';
 
@@ -62,7 +65,7 @@ export interface Question {
   context?: string; // Chilean story context or stimulus expression
   visualType: VisualType;
   visualData?: any;
-  questionType: 'numeric' | 'multiple_choice' | 'pictogram_builder';
+  questionType: 'numeric' | 'multiple_choice' | 'pictogram_builder' | 'stem_leaf_builder';
   options?: string[];
   correctAnswer: string;
   hint?: string;

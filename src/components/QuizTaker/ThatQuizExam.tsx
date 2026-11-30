@@ -71,7 +71,7 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
   };
 
   const normalizeAnswer = (ans: string): string => {
-    return ans.trim().replace(/\./g, ',').toLowerCase();
+    return ans.trim().replace(/\./g, ',').replace(/\s+/g, ' ').toLowerCase();
   };
 
   const isAnswerCorrect = (userAns: string, correctAns: string): boolean => {
@@ -90,8 +90,13 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
   };
 
   const handleSubmitAnswer = () => {
-    if (!currentAnswer.trim() && currentQuestion.questionType === 'numeric') {
-      return; // Do not submit empty numeric answer
+    if (
+      !currentAnswer.trim() &&
+      (currentQuestion.questionType === 'numeric' ||
+        currentQuestion.questionType === 'pictogram_builder' ||
+        currentQuestion.questionType === 'stem_leaf_builder')
+    ) {
+      return; // Do not submit empty numeric or builder answer
     }
 
     const spentOnCurrent = Math.max(1, elapsedSeconds - questionStartSec);
@@ -356,17 +361,41 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
             key={`visual-${currentQuestion.id}-${currentIndex}`}
             visualType={currentQuestion.visualType}
             visualData={currentQuestion.visualData}
-            interactiveValue={currentQuestion.questionType === 'pictogram_builder' ? currentAnswer : undefined}
-            onInteractiveChange={currentQuestion.questionType === 'pictogram_builder' ? setCurrentAnswer : undefined}
+            interactiveValue={
+              currentQuestion.questionType === 'pictogram_builder' ||
+              currentQuestion.questionType === 'stem_leaf_builder'
+                ? currentAnswer
+                : undefined
+            }
+            onInteractiveChange={
+              currentQuestion.questionType === 'pictogram_builder' ||
+              currentQuestion.questionType === 'stem_leaf_builder'
+                ? setCurrentAnswer
+                : undefined
+            }
           />
 
           {/* Answer Input Section */}
-          <div className={currentQuestion.questionType === 'multiple_choice' ? 'max-w-xl mx-auto pt-1' : 'max-w-sm mx-auto pt-1'}>
+          <div
+            className={
+              currentQuestion.questionType === 'multiple_choice' ||
+              currentQuestion.questionType === 'pictogram_builder' ||
+              currentQuestion.questionType === 'stem_leaf_builder'
+                ? 'max-w-xl mx-auto pt-1'
+                : 'max-w-sm mx-auto pt-1'
+            }
+          >
             {currentQuestion.questionType === 'pictogram_builder' ? (
               <div key="pictogram-builder-status" className="text-center text-xs tq-text-muted py-1">
                 {currentAnswer
                   ? <span className="font-mono font-semibold tq-text-2">{currentAnswer}</span>
                   : <span>Completa el pictograma arriba antes de continuar.</span>}
+              </div>
+            ) : currentQuestion.questionType === 'stem_leaf_builder' ? (
+              <div key="stem-leaf-builder-status" className="text-center text-xs tq-text-muted py-1">
+                {currentAnswer
+                  ? <span className="font-mono font-semibold tq-text-2">{currentAnswer}</span>
+                  : <span>Escribe las hojas ordenadas de menor a mayor en cada tallo antes de continuar.</span>}
               </div>
             ) : currentQuestion.questionType === 'multiple_choice' ? (
               <div key="mc-options" className="space-y-2">

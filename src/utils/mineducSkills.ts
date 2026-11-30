@@ -193,6 +193,7 @@ export function inferMineducSkill(
   // 3. Representar: COPISI pictorial/graphic/tabular/number-line/coordinates/notation conversions
   if (
     question.questionType === 'pictogram_builder' ||
+    question.questionType === 'stem_leaf_builder' ||
     hasAny(label, [
       'representa',
       'pictóric',

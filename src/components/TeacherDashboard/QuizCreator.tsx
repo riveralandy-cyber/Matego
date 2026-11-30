@@ -191,6 +191,7 @@ export const QuizCreator: React.FC = () => {
   const mcCount = generatedQuestions.filter(q => q.questionType === 'multiple_choice').length;
   const numCount = generatedQuestions.filter(q => q.questionType === 'numeric').length;
   const picCount = generatedQuestions.filter(q => q.questionType === 'pictogram_builder').length;
+  const stemCount = generatedQuestions.filter(q => q.questionType === 'stem_leaf_builder').length;
   const visualCount = generatedQuestions.filter(q => q.visualType && q.visualType !== 'none').length;
 
   const formatQuestionTypeLabel = (qt: Question['questionType']) =>
@@ -198,6 +199,8 @@ export const QuizCreator: React.FC = () => {
       ? 'Alternativas'
       : qt === 'pictogram_builder'
       ? 'Pictograma Interactivo'
+      : qt === 'stem_leaf_builder'
+      ? 'Tallo y Hojas Interactivo'
       : 'Respuesta Numérica';
 
   return (
@@ -539,6 +542,7 @@ export const QuizCreator: React.FC = () => {
                   {' · '}
                   {numCount} numéricas
                   {picCount > 0 ? ` · ${picCount} pictograma interactivo` : ''}
+                  {stemCount > 0 ? ` · ${stemCount} tallo y hojas interactivo` : ''}
                   {visualCount > 0 ? ` · ${visualCount} con apoyo visual` : ''}
                 </p>
                 {mineducSkillBreakdown.length > 0 && (

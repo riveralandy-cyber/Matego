@@ -2639,6 +2639,122 @@ export const EXPANDED_TEMPLATES_6B: SimceTemplate[] = [
       });
     },
   },
+  {
+    key: '6b-exp-dat-puntos-comparar',
+    grade: '6_basico',
+    axis: 'datos_probabilidades',
+    difficulty: 'medio',
+    themeTag: 'dot_plot_comparacion',
+    build: (rng, id) => {
+      const ctx = rng.choice([
+        { title: 'Minutos de lectura diaria', axisLabel: 'Minutos diarios', unit: 'min', gA: '6° A', gB: '6° B', min: 10 },
+        { title: 'Libros leídos en el año', axisLabel: 'Cantidad de libros', unit: 'libros', gA: 'Taller 1', gB: 'Taller 2', min: 1 },
+        { title: 'Goles por partido del torneo', axisLabel: 'Goles por partido', unit: 'goles', gA: 'Equipo Norte', gB: 'Equipo Sur', min: 0 },
+        { title: 'Días de ejercicio semanal', axisLabel: 'Días por semana', unit: 'días', gA: 'Grupo AM', gB: 'Grupo PM', min: 1 },
+      ]);
+      const min = ctx.min;
+      const max = min + 5;
+      const modeA = min + rng.choice([1, 2]);
+      const modeB = min + rng.choice([3, 4]);
+      const ticks = [0, 1, 2, 3, 4, 5].map(d => min + d);
+      const ptsA = ticks.map(val => ({
+        value: val,
+        count: val === modeA ? 5 : val === min + 5 ? 0 : 1,
+      }));
+      const ptsB = ticks.map(val => ({
+        value: val,
+        count: val === modeB ? 5 : val === min ? 0 : 1,
+      }));
+      const askB = rng.choice([true, false]);
+      const targetName = askB ? ctx.gB : ctx.gA;
+      const ansMode = askB ? modeB : modeA;
+      const otherMode = askB ? modeA : modeB;
+      const { options, correctAnswer } = numericOptions(
+        ansMode,
+        [otherMode - ansMode || 2, -1, 1, 2],
+        v => `${v} ${ctx.unit}`,
+        rng
+      );
+      return makeItem({
+        id,
+        grade: '6_basico',
+        axis: 'datos_probabilidades',
+        oaCode: 'OA 22',
+        difficulty: 'medio',
+        simceSkill: 'Representar',
+        simceSource: 'SIMCE 6° Básico · Moda comparada en diagramas de puntos',
+        prompt: `En los diagramas de puntos "${ctx.title}", ¿cuál es la MODA del grupo ${targetName}?`,
+        visualType: 'dot_plot',
+        visualData: {
+          title: ctx.title,
+          axisLabel: ctx.axisLabel,
+          keyLabel: '× = 1 dato',
+          marker: 'cross',
+          min,
+          max,
+          groups: [
+            { name: ctx.gA, points: ptsA },
+            { name: ctx.gB, points: ptsB },
+          ],
+        },
+        options,
+        correctAnswer,
+        explanation: `En ${targetName}, el valor ${ansMode} concentra 5 marcas (×), superando a todos los demás valores.`,
+      });
+    },
+  },
+  {
+    key: '6b-exp-dat-tallo-hojas-mediana',
+    grade: '6_basico',
+    axis: 'datos_probabilidades',
+    difficulty: 'dificil',
+    themeTag: 'tallo_hojas_mediana',
+    build: (rng, id) => {
+      const ctx = rng.choice([
+        { title: 'Edades en taller comunitario', unit: 'años', group: 'Grupo A' },
+        { title: 'Puntajes en desafío escolar', unit: 'puntos', group: '6° Básico B' },
+        { title: 'Minutos de traslado al colegio', unit: 'min', group: 'Curso 6°A' },
+        { title: 'Cantidad de hojas leídas ayer', unit: 'hojas', group: 'Club Lector' },
+      ]);
+      const vals = [
+        10 + rng.int(2, 5),
+        10 + rng.int(7, 9),
+        20 + rng.int(0, 2),
+        20 + rng.int(3, 5),
+        20 + rng.int(6, 9),
+        30 + rng.int(1, 4),
+        30 + rng.int(5, 8),
+        40 + rng.int(0, 3),
+        40 + rng.int(5, 9),
+      ].sort((a, b) => a - b); // 9 items -> median is vals[4]
+      const median = vals[4];
+      const rows = [1, 2, 3, 4].map(st => ({
+        stem: st,
+        leaves: vals.filter(x => Math.floor(x / 10) === st).map(x => x % 10),
+      }));
+      const { options, correctAnswer } = numericOptions(median, [-2, 2, vals[3] - median || -3, vals[5] - median || 3], v => `${v} ${ctx.unit}`, rng);
+      return makeItem({
+        id,
+        grade: '6_basico',
+        axis: 'datos_probabilidades',
+        oaCode: 'OA 22',
+        difficulty: 'dificil',
+        simceSkill: 'Resolver problemas',
+        simceSource: 'SIMCE 6° Básico · Mediana en diagrama de tallo y hojas',
+        prompt: `El diagrama de tallo y hojas "${ctx.title}" (${ctx.group}) muestra 9 datos ordenados. ¿Cuál es la MEDIANA?`,
+        visualType: 'stem_leaf',
+        visualData: {
+          mode: 'single',
+          title: `${ctx.title} · ${ctx.group}`,
+          keyLabel: `Clave: 1 | ${vals[0] % 10} = ${vals[0]} ${ctx.unit}`,
+          rows,
+        },
+        options,
+        correctAnswer,
+        explanation: `Con 9 datos ordenados, el 5° valor ocupa el lugar central. Contando desde el menor (${vals[0]}), el 5° dato es ${median} ${ctx.unit}.`,
+      });
+    },
+  },
 ];
 
 // ===========================================================================
