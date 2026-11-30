@@ -11,6 +11,7 @@ export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isIOSChrome, setIsIOSChrome] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
 
   useEffect(() => {
@@ -27,8 +28,8 @@ export function usePWAInstall() {
     const isIOSDevice =
       /iPad|iPhone|iPod/.test(ua) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|Chrome/.test(ua);
-    setIsIOS(isIOSDevice && isSafari);
+    setIsIOS(isIOSDevice);
+    setIsIOSChrome(isIOSDevice && /CriOS|EdgiOS/.test(ua));
 
     try {
       if (localStorage.getItem(DISMISS_KEY) === '1') {
@@ -84,6 +85,7 @@ export function usePWAInstall() {
     canInstall,
     isInstalled,
     isIOS,
+    isIOSChrome,
     hasNativePrompt: Boolean(deferredPrompt),
     installApp,
     dismissPrompt,

@@ -3,7 +3,7 @@ import { Download, Share, PlusSquare, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export const PWAInstallButton: React.FC = () => {
-  const { canInstall, isIOS, hasNativePrompt, installApp } = usePWAInstall();
+  const { canInstall, isIOS, isIOSChrome, hasNativePrompt, installApp } = usePWAInstall();
   const [showIOSModal, setShowIOSModal] = useState(false);
 
   if (!canInstall) return null;
@@ -65,11 +65,16 @@ export const PWAInstallButton: React.FC = () => {
                   1
                 </span>
                 <span>
-                  Toca el botón{' '}
+                  Primero presiona{' '}
+                  <strong className="tq-text">Entendido</strong> abajo para cerrar este aviso y luego toca el botón{' '}
                   <strong className="inline-flex items-center gap-1 tq-text">
                     <Share className="w-3.5 h-3.5 tq-text-accent" /> Compartir
                   </strong>{' '}
-                  en la barra inferior o superior de Safari.
+                  (cuadrado con flecha hacia arriba{' '}
+                  {isIOSChrome
+                    ? 'arriba a la derecha junto a la dirección web en Chrome'
+                    : 'en la barra inferior de Safari'}
+                  ).
                 </span>
               </li>
               <li className="flex items-start gap-2.5 p-2.5 tq-subtle border rounded-xl">
@@ -77,7 +82,7 @@ export const PWAInstallButton: React.FC = () => {
                   2
                 </span>
                 <span>
-                  Desliza hacia abajo y selecciona{' '}
+                  <strong className="tq-text">Dentro del menú de Compartir que se abre</strong> (no en la página web), desliza hacia abajo y elige{' '}
                   <strong className="inline-flex items-center gap-1 tq-text">
                     <PlusSquare className="w-3.5 h-3.5 tq-text-accent" /> Agregar a inicio
                   </strong>
