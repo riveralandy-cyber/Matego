@@ -211,7 +211,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const initialUrlState = useMemo(() => parseQrParamsFromUrl(), []);
   const [role, setRole] = useState<'teacher' | 'student' | 'practice'>(initialUrlState.initialRole);
   const [urlCourseJoinCode, setUrlCourseJoinCode] = useState<string | null>(initialUrlState.courseJoinCode);
-  const [activeTeacherTab, setActiveTeacherTab] = useState<TeacherTab>('matrix');
+  const [activeTeacherTab, setActiveTeacherTab] = useState<TeacherTab>('create_quiz');
   const [activeOAForCreation, setActiveOAForCreation] = useState<string | null>(null);
 
   // Firebase Auth & Cloud Sync state
@@ -278,8 +278,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>(() => {
+    if (sessionStorage.getItem(SESSION_AUTH_KEY) !== 'true') {
+      return '';
+    }
     const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}selected_course`);
-    return saved || 'course-7a';
+    return saved || '';
   });
 
   const [localStudents, setLocalStudents] = useState<Student[]>(() => {
@@ -731,7 +734,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [courses]);
 
   useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY_PREFIX}selected_course`, selectedCourseId);
+    if (selectedCourseId) {
+      localStorage.setItem(`${STORAGE_KEY_PREFIX}selected_course`, selectedCourseId);
+    } else {
+      localStorage.removeItem(`${STORAGE_KEY_PREFIX}selected_course`);
+    }
   }, [selectedCourseId]);
 
   useEffect(() => {
@@ -745,14 +752,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem(`${STORAGE_KEY_PREFIX}attempts`, JSON.stringify(localAttempts));
   }, [localAttempts]);
-
-  const focusTeacherDefaultCourse = (teacherId: string, sourceStudents: Student[]) => {
-    const newTeacherStudents = sourceStudents.filter(s => s.teacherId === teacherId);
-    const hasInCurrent = newTeacherStudents.some(s => s.courseId === selectedCourseId);
-    if (!hasInCurrent && newTeacherStudents.length > 0) {
-      setSelectedCourseId(newTeacherStudents[0].courseId);
-    }
-  };
 
   // Cloud Auth Helpers
   const loginTeacherWithGoogle = async (): Promise<AuthActionResult> => {
@@ -791,6 +790,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setIsTeacherAuthenticated(true);
       setIsTeacherLoginModalOpen(false);
       setActiveQuizTaking(null);
+      setActiveTeacherTab('create_quiz');
+      setSelectedCourseId('');
       setRole('teacher');
       return { ok: true };
     } catch (error) {
@@ -918,8 +919,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsTeacherAuthenticated(true);
     setIsTeacherLoginModalOpen(false);
     setActiveQuizTaking(null);
+    setActiveTeacherTab('create_quiz');
+    setSelectedCourseId('');
     setRole('teacher');
-    focusTeacherDefaultCourse(found.id, localStudents);
     return { ok: true };
   };
 
@@ -981,6 +983,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsTeacherAuthenticated(true);
     setIsTeacherLoginModalOpen(false);
     setActiveQuizTaking(null);
+    setActiveTeacherTab('create_quiz');
+    setSelectedCourseId('');
     setRole('teacher');
     return { ok: true };
   };
@@ -1052,6 +1056,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsTeacherLoginModalOpen(false);
     setActiveQuizTaking(null);
     setPendingEntryTheme(null);
+    setActiveTeacherTab('create_quiz');
+    setSelectedCourseId('');
     setRole('teacher');
     if (firebaseUser) {
       void signOut(auth);
@@ -1210,7 +1216,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { ok: true };
   };
 
-  const selectedCourse = courses.find(c => c.id === selectedCourseId) || courses[0];
+  const selectedCourse = courses.find(c => c.id === selectedCourseId);
 
   const addStudentsToCourse = (courseId: string, rawText: string): number => {
     if (!isTeacherAuthenticated) return 0;

@@ -29,8 +29,8 @@ export const QuizCreator: React.FC = () => {
     teacherStudents,
   } = useApp();
 
-  const selectedCourse = courses.find(c => c.id === selectedCourseId) || courses[0];
-  const gradeLevel = selectedCourse?.grade || '5_basico';
+  const selectedCourse = courses.find(c => c.id === selectedCourseId);
+  const gradeLevel = selectedCourse?.grade || '1_basico';
 
   // Filter available OAs for this grade
   const availableOAs = MINEDUC_OBJECTIVES.filter(oa => oa.grade === gradeLevel);
@@ -81,9 +81,13 @@ export const QuizCreator: React.FC = () => {
     }
   }, [gradeLevel, availableOAs, selectedOA]);
 
-  // Auto-generate questions whenever OA, difficulty or count changes
+  // Auto-generate questions whenever course, OA, difficulty or count changes
   useEffect(() => {
-    if (!currentOAObj) return;
+    if (!selectedCourse || !currentOAObj) {
+      setGeneratedQuestions([]);
+      setActivePreviewIndex(0);
+      return;
+    }
     const questions = generateQuestionsForOA({
       grade: gradeLevel,
       oaCode: currentOAObj.code,
@@ -96,7 +100,7 @@ export const QuizCreator: React.FC = () => {
     if (!customTitle || customTitle.startsWith('Evaluación:') || customTitle.startsWith('Evaluación MateClic:')) {
       setCustomTitle(`Evaluación MateClic: ${currentOAObj.title}`);
     }
-  }, [selectedCourseId, gradeLevel, selectedOA, difficulty, questionCount]);
+  }, [selectedCourseId, selectedCourse, gradeLevel, selectedOA, difficulty, questionCount]);
 
   const handleRegenerate = () => {
     if (!currentOAObj) return;
@@ -223,8 +227,11 @@ export const QuizCreator: React.FC = () => {
             <select
               value={selectedCourseId}
               onChange={e => setSelectedCourseId(e.target.value)}
-              className="w-full text-xs border tq-input rounded-lg p-2.5 font-medium focus:outline-hidden"
+              className={`w-full text-xs border tq-input rounded-lg p-2.5 font-medium focus:outline-hidden ${
+                !selectedCourse ? 'border-[var(--tq-border-strong)] ring-2 ring-[var(--tq-accent)]/20' : ''
+              }`}
             >
+              <option value="">-- Selecciona un curso --</option>
               {courses.map(c => {
                 const myCount = teacherStudents.filter(s => s.courseId === c.id).length;
                 return (
@@ -242,17 +249,22 @@ export const QuizCreator: React.FC = () => {
               Objetivo de Aprendizaje (OA MINEDUC):
             </label>
             <select
-              value={selectedOA}
+              value={selectedCourse ? selectedOA : ''}
+              disabled={!selectedCourse}
               onChange={e => setSelectedOA(e.target.value)}
-              className="w-full text-xs border tq-input rounded-lg p-2.5 font-medium focus:outline-hidden"
+              className="w-full text-xs border tq-input rounded-lg p-2.5 font-medium focus:outline-hidden disabled:opacity-55 disabled:cursor-not-allowed"
             >
-              {availableOAs.map(oa => (
-                <option key={oa.code} value={oa.code}>
-                  {oa.code}: {oa.title} ({formatAxisName(oa.axis)})
-                </option>
-              ))}
+              {!selectedCourse ? (
+                <option value="">Primero selecciona un curso destino...</option>
+              ) : (
+                availableOAs.map(oa => (
+                  <option key={oa.code} value={oa.code}>
+                    {oa.code}: {oa.title} ({formatAxisName(oa.axis)})
+                  </option>
+                ))
+              )}
             </select>
-            {currentOAObj && (
+            {selectedCourse && currentOAObj && (
               <div className="mt-1.5 space-y-1.5">
                 <p className="text-[11px] tq-text-muted p-2 tq-subtle rounded border tq-border italic">
                   {currentOAObj.description}
@@ -476,8 +488,9 @@ export const QuizCreator: React.FC = () => {
               </div>
               <button
                 type="button"
+                disabled={!selectedCourse}
                 onClick={() => setIsExceptionsModalOpen(true)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                   exceptionSummary.hasExceptions
                     ? 'tq-tint border-[var(--tq-border-strong)] tq-text-accent'
                     : 'tq-card tq-border tq-text-2 hover:border-[var(--tq-border-strong)]'
@@ -490,12 +503,15 @@ export const QuizCreator: React.FC = () => {
 
             <button
               type="button"
+              disabled={!selectedCourse || generatedQuestions.length === 0}
               onClick={handleSaveAndAssign}
-              className="w-full py-2.5 tq-btn-primary font-semibold text-xs md:text-sm rounded-lg shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full py-2.5 tq-btn-primary disabled:opacity-45 disabled:cursor-not-allowed font-semibold text-xs md:text-sm rounded-lg shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Check className="w-4 h-4" />
               <span>
-                {exceptionSummary.hasExceptions
+                {!selectedCourse
+                  ? 'Selecciona un curso para publicar'
+                  : exceptionSummary.hasExceptions
                   ? `Publicar y Asignar (${exceptionSummary.badgeLabel})`
                   : 'Publicar y Asignar al Curso'}
               </span>
@@ -567,8 +583,9 @@ export const QuizCreator: React.FC = () => {
 
                 <button
                   type="button"
+                  disabled={!selectedCourse}
                   onClick={() => setIsExceptionsModalOpen(true)}
-                  className={`px-3 py-1.5 text-xs border rounded-lg flex items-center gap-1.5 transition-colors font-bold cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs border rounded-lg flex items-center gap-1.5 transition-colors font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                     exceptionSummary.hasExceptions
                       ? 'tq-tint border-[var(--tq-border-strong)] tq-text-accent'
                       : 'tq-card tq-border tq-text-2 hover:border-[var(--tq-border-strong)]'
@@ -585,8 +602,9 @@ export const QuizCreator: React.FC = () => {
 
                 <button
                   type="button"
+                  disabled={!selectedCourse}
                   onClick={handleRegenerate}
-                  className="px-3 py-1.5 text-xs tq-text-2 tq-muted hover:opacity-85 rounded-lg flex items-center gap-1.5 transition-colors font-medium cursor-pointer"
+                  className="px-3 py-1.5 text-xs tq-text-2 tq-muted hover:opacity-85 disabled:opacity-45 disabled:cursor-not-allowed rounded-lg flex items-center gap-1.5 transition-colors font-medium cursor-pointer"
                   title="Generar otro set completo de ejercicios aleatorios"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -595,7 +613,16 @@ export const QuizCreator: React.FC = () => {
               </div>
             </div>
 
-            {previewMode === 'list' ? (
+            {!selectedCourse ? (
+              <div className="p-8 sm:p-10 text-center tq-subtle border tq-border rounded-xl space-y-2">
+                <p className="text-sm font-bold tq-text">
+                  Selecciona un Curso Destino para comenzar
+                </p>
+                <p className="text-xs tq-text-muted max-w-md mx-auto">
+                  Elige el curso en el panel izquierdo (o en el selector superior del menú lateral) para cargar sus Objetivos de Aprendizaje MINEDUC y generar la vista previa de ejercicios.
+                </p>
+              </div>
+            ) : previewMode === 'list' ? (
               <div className="border tq-border rounded-xl divide-y tq-border max-h-[540px] overflow-y-auto">
                 {generatedQuestions.map((q, idx) => {
                   const qSkill = getQuestionMineducSkill(q, currentOAObj?.axis);
@@ -822,7 +849,7 @@ export const QuizCreator: React.FC = () => {
           </div>
 
           {/* Navigation between preview questions (card mode) */}
-          {previewMode === 'card' && (
+          {selectedCourse && previewMode === 'card' && generatedQuestions.length > 0 && (
             <div className="flex items-center justify-between pt-4 border-t tq-border mt-4 text-xs">
               <button
                 type="button"

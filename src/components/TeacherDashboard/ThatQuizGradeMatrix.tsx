@@ -18,6 +18,7 @@ import {
 import { formatGrade } from '../../utils/chileanGrades';
 import { QuizAssignment, Student } from '../../types';
 import { EvaluationDetailModal } from './EvaluationDetailModal';
+import { QuizReportModal, MatrixQuizReportTarget } from './QuizReportModal';
 import {
   GRADE_PERIOD_OPTIONS,
   GRADE_PERIOD_TABS,
@@ -96,6 +97,8 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
   const [showAllAttemptsInStudentModal, setShowAllAttemptsInStudentModal] = useState<boolean>(false);
   const [selectedAttemptIdForDetail, setSelectedAttemptIdForDetail] = useState<string | null>(null);
   const [openedFromStudentModal, setOpenedFromStudentModal] = useState<boolean>(false);
+  const [selectedQuizForReport, setSelectedQuizForReport] = useState<MatrixQuizReportTarget | null>(null);
+  const [openedFromQuizReport, setOpenedFromQuizReport] = useState<boolean>(false);
 
   // Grade marking & deletion state
   const [isSelectMode, setIsSelectMode] = useState<boolean>(false);
@@ -148,6 +151,8 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
     setModalDeleteNotice(null);
     setSelectedAttemptIdForDetail(null);
     setOpenedFromStudentModal(false);
+    setSelectedQuizForReport(null);
+    setOpenedFromQuizReport(false);
     setShowAllAttemptsInStudentModal(false);
   }, [selectedCourseId]);
 
@@ -535,7 +540,7 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
             <div className="flex items-center gap-1.5">
               <span className="text-xs tq-text-muted font-medium hidden sm:inline">Curso:</span>
               <span className="px-3 py-1 tq-accent-soft border tq-border rounded-xl text-sm font-black tracking-tight">
-                {selectedCourse?.section.replace('° Básico ', '°')}
+                {selectedCourse ? selectedCourse.section.replace('° Básico ', '°') : 'Sin curso'}
               </span>
             </div>
           </div>
@@ -761,7 +766,7 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
             <span>
               {isSelectMode
                 ? 'Haz clic sobre cualquier nota para marcarla o desmarcarla.'
-                : 'Pincha cualquier nota para ver su detalle completo, haz clic en un estudiante para ver su ficha, o usa «Marcar notas» para borrar.'}
+                : 'Pincha una prueba arriba para ver su reportaje y estadísticas, una nota para su detalle, o un estudiante para su ficha.'}
             </span>
           </div>
 
@@ -853,14 +858,18 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
                   return (
                     <th
                       key={q.id}
-                      title={`${q.title}${q.shortDate ? ` · ${q.shortDate}` : ''}${
-                        q.isDeleted ? ' (Evaluación eliminada)' : ''
-                      }`}
                       className="border-r tq-border p-0 h-44 w-12 align-bottom relative tq-subtle"
                     >
-                      <div className="w-12 h-40 relative overflow-visible flex flex-col items-center justify-end pb-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedQuizForReport(q)}
+                        title={`Pincha para ver el Reportaje y Estadísticas de «${q.title}»${
+                          q.shortDate ? ` · ${q.shortDate}` : ''
+                        }${q.isDeleted ? ' (Evaluación eliminada)' : ''}`}
+                        className="w-12 h-44 relative overflow-visible flex flex-col items-center justify-end pb-1.5 hover:bg-[var(--tq-tint-bg)] focus-visible:bg-[var(--tq-tint-bg)] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--tq-accent)] transition-colors cursor-pointer group"
+                      >
                         <div
-                          className={`whitespace-nowrap transform -rotate-45 origin-bottom-left text-[11px] font-bold ${tintClass} absolute bottom-5 left-6 tracking-tight max-w-[145px] truncate`}
+                          className={`whitespace-nowrap transform -rotate-45 origin-bottom-left text-[11px] font-bold ${tintClass} group-hover:underline absolute bottom-5 left-6 tracking-tight max-w-[145px] truncate`}
                         >
                           {q.isDeleted ? `${q.title} (Elim.)` : q.title}
                         </div>
@@ -869,7 +878,7 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
                             {q.shortDate}
                           </span>
                         )}
-                      </div>
+                      </button>
                     </th>
                   );
                 })}
@@ -891,7 +900,13 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
                     className="py-12 text-center tq-text-muted font-sans space-y-3"
                   >
                     <p className="font-medium tq-text-2">
-                      No tienes una lista cargada para <strong className="tq-text">{selectedCourse?.section}</strong> con tu cuenta (Prof. {currentTeacher?.name}).
+                      {selectedCourse ? (
+                        <>
+                          No tienes una lista cargada para <strong className="tq-text">{selectedCourse.section}</strong> con tu cuenta (Prof. {currentTeacher?.name}).
+                        </>
+                      ) : (
+                        'Selecciona un curso en el menú lateral para ver su matriz de notas.'
+                      )}
                     </p>
                     <div className="flex items-center justify-center gap-2 pt-1">
                       <button
@@ -1308,9 +1323,11 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
             onClose={() => {
               setSelectedAttemptIdForDetail(null);
               setOpenedFromStudentModal(false);
+              setOpenedFromQuizReport(false);
             }}
             onBackToStudent={
-              openedFromStudentModal && selectedStudentDetail
+              (openedFromStudentModal && selectedStudentDetail) ||
+              (openedFromQuizReport && selectedQuizForReport)
                 ? () => setSelectedAttemptIdForDetail(null)
                 : undefined
             }
@@ -1331,12 +1348,30 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
             onOpenReport={sId => {
               setSelectedAttemptIdForDetail(null);
               setSelectedStudentDetail(null);
+              setSelectedQuizForReport(null);
               setOpenedFromStudentModal(false);
+              setOpenedFromQuizReport(false);
               onSelectStudentForReport(sId);
             }}
           />
         );
       })()}
+
+      {/* Per-Exam Reportaje & Statistics Modal (when clicking an exam header in Notas) */}
+      <QuizReportModal
+        quiz={!selectedAttemptIdForDetail ? selectedQuizForReport : null}
+        courseSection={selectedCourse?.section || 'Curso'}
+        students={courseStudents}
+        attempts={teacherAttempts.filter(a => a.courseId === selectedCourseId)}
+        onClose={() => {
+          setSelectedQuizForReport(null);
+          setOpenedFromQuizReport(false);
+        }}
+        onOpenAttemptDetail={attemptId => {
+          setOpenedFromQuizReport(true);
+          setSelectedAttemptIdForDetail(attemptId);
+        }}
+      />
 
       {/* Graph Modal */}
       {showGraphModal && (

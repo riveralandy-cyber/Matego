@@ -213,14 +213,20 @@ export const QuizListView: React.FC = () => {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-0.5">
               <h1 className="text-lg font-bold tq-text">
-                Exámenes Enviados · {selectedCourse?.section || 'Curso'}
+                Exámenes Enviados · {selectedCourse?.section || 'Selecciona un curso'}
               </h1>
               <span className="font-mono text-xs tq-accent-soft px-2 py-0.5 rounded border tq-border font-bold">
                 {courseAssignments.length} {courseAssignments.length === 1 ? 'examen' : 'exámenes'}
               </span>
             </div>
             <p className="text-xs tq-text-muted">
-              Visualizando los exámenes asignados a <strong className="tq-text-2">{selectedCourse?.section}</strong> por <strong className="tq-text-2">Prof. {currentTeacher?.name}</strong>.
+              {selectedCourse ? (
+                <>
+                  Visualizando los exámenes asignados a <strong className="tq-text-2">{selectedCourse.section}</strong> por <strong className="tq-text-2">Prof. {currentTeacher?.name}</strong>.
+                </>
+              ) : (
+                'Elige un curso en el selector de la derecha o en el menú lateral para ver sus exámenes asignados.'
+              )}
             </p>
           </div>
 
@@ -231,6 +237,7 @@ export const QuizListView: React.FC = () => {
               className="text-xs font-semibold tq-input border rounded-lg px-2.5 py-1.5 focus:outline-hidden"
               title="Cambiar de curso para ver sus exámenes"
             >
+              <option value="">-- Selecciona un curso --</option>
               {courses.map(c => {
                 const count = teacherAssignments.filter(a => a.courseId === c.id).length;
                 return (
@@ -372,19 +379,23 @@ export const QuizListView: React.FC = () => {
         <div className="p-12 text-center tq-card border rounded-xl">
           <BookOpen className="w-12 h-12 tq-text-muted opacity-50 mx-auto mb-3" />
           <h3 className="text-base font-bold tq-text">
-            No hay exámenes enviados para {selectedCourse?.section}
+            {selectedCourse
+              ? `No hay exámenes enviados para ${selectedCourse.section}`
+              : 'Selecciona un curso para ver sus exámenes'}
           </h3>
           <p className="text-xs tq-text-muted mt-1 mb-4 max-w-md mx-auto">
-            {coursesWithExams.length > 0
-              ? `Prof. ${currentTeacher?.name}, en este curso aún no has asignado evaluaciones. Puedes cambiar de curso arriba o crear una nueva evaluación para ${selectedCourse?.section}.`
-              : `Crea una evaluación de 5 a 20 ejercicios alineada con los Objetivos de Aprendizaje MINEDUC para ${selectedCourse?.section}.`}
+            {!selectedCourse
+              ? 'Elige un curso en el selector superior o en el menú lateral para revisar o asignar evaluaciones.'
+              : coursesWithExams.length > 0
+              ? `Prof. ${currentTeacher?.name}, en este curso aún no has asignado evaluaciones. Puedes cambiar de curso arriba o crear una nueva evaluación para ${selectedCourse.section}.`
+              : `Crea una evaluación de 5 a 20 ejercicios alineada con los Objetivos de Aprendizaje MINEDUC para ${selectedCourse.section}.`}
           </p>
           <button
             type="button"
             onClick={() => setActiveTeacherTab('create_quiz')}
             className="px-4 py-2 text-xs font-semibold tq-btn-primary rounded-lg shadow-xs cursor-pointer"
           >
-            Crear Evaluación para {selectedCourse?.section}
+            {selectedCourse ? `Crear Evaluación para ${selectedCourse.section}` : 'Ir a Crear Evaluación'}
           </button>
         </div>
       ) : (

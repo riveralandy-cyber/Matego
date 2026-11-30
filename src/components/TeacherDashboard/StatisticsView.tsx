@@ -94,6 +94,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({ onSelectStudentF
               onChange={e => setSelectedCourseId(e.target.value)}
               className="text-xs font-semibold tq-input border rounded-lg px-2.5 py-1.5 focus:outline-hidden"
             >
+              <option value="">-- Selecciona un curso --</option>
               {courses.map(c => (
                 <option key={c.id} value={c.id}>
                   {c.section}

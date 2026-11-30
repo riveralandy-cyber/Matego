@@ -4,12 +4,15 @@ import {
   generateFreshParametricSimceBatch,
   generateSingleFreshSimceItem,
 } from './simceGenerator';
+import { EXPANDED_SIMCE_ITEMS } from './simceExpandedBank';
 
 export interface SimceBankQuestion extends Question {
   grade: SimceGradeLevel;
   axis: ThematicAxis;
   simceSkill: SimceSkill;
   simceSource: string;
+  templateKey?: string;
+  themeTag?: string;
 }
 
 /**
@@ -4908,6 +4911,7 @@ export const SIMCE_QUESTION_BANK: SimceBankQuestion[] = [
     correctAnswer: 'Porque tiene sesgo al elegir solo a quienes practican deporte frecuentemente',
     explanation: 'Una muestra debe elegirse aleatoriamente entre toda la población; encuestar solo a deportistas sobrestimaría las horas de deporte.',
   },
+  ...EXPANDED_SIMCE_ITEMS,
 ];
 
 export const SIMCE_GRADES: { id: SimceGradeLevel; label: string; short: string; targetDesc: string }[] = [
@@ -4942,6 +4946,46 @@ function shuffleArray<T>(items: T[]): T[] {
 
 const GRADE_BANK_CACHE: Partial<Record<SimceGradeLevel, SimceBankQuestion[]>> = {};
 
+function inferSimceSignature(
+  q: Partial<SimceBankQuestion> & { prompt: string; visualType?: string; visualData?: any }
+): { archetype: string; theme: string | null } {
+  const prompt = (q.prompt || '').trim();
+  const title = String(q.visualData?.title || '');
+  const combined = `${prompt} ${title}`;
+
+  let theme: string | null = q.themeTag || null;
+  if (!theme) {
+    if (/mascota|perro|gato|h[aá]mster/i.test(combined)) {
+      theme = 'mascotas';
+    } else if (/\bcm\b/i.test(prompt) && /\bmetros?\b/i.test(prompt)) {
+      theme = 'longitud_cm_m';
+    } else if (/moda\b/i.test(prompt) && q.visualType === 'table_data') {
+      theme = 'tabla_moda';
+    } else if (/(fruta|manzana|pl[aá]tano|naranja|frutilla)/i.test(combined) && q.visualType !== 'none') {
+      theme = 'frutas';
+    } else if (/(deporte|f[uú]tbol|b[aá]squetbol|v[oó]leibol|atletismo|nataci[oó]n)/i.test(combined) && q.visualType !== 'none') {
+      theme = 'deportes';
+    } else if (/(transporte|caminando|bicicleta|furg[oó]n)/i.test(combined) && q.visualType !== 'none') {
+      theme = 'transporte_escolar';
+    } else if (/bolita/i.test(prompt) && /(rojas|azules|verdes)/i.test(prompt)) {
+      theme = 'caja_bolitas';
+    }
+  }
+
+  let archetype: string;
+  if (q.templateKey) {
+    archetype = `tpl:${q.templateKey}`;
+  } else if (theme === 'longitud_cm_m') {
+    archetype = 'sem:longitud_cm_m';
+  } else if (q.id) {
+    archetype = `cur:${q.id}`;
+  } else {
+    archetype = `txt:${prompt.replace(/\d+/g, '#').slice(0, 60)}`;
+  }
+
+  return { archetype, theme };
+}
+
 export function getSimceBankForGrade(grade: SimceGradeLevel): SimceBankQuestion[] {
   const cached = GRADE_BANK_CACHE[grade];
   if (cached) return cached;
@@ -4958,7 +5002,7 @@ export function getSimceBankForGrade(grade: SimceGradeLevel): SimceBankQuestion[
     countByAxis[q.axis] = (countByAxis[q.axis] || 0) + 1;
   });
 
-  const seededExtras = generateSeededParametricSimceForGrade(grade, countByAxis, 50);
+  const seededExtras = generateSeededParametricSimceForGrade(grade, countByAxis, 100);
   const combined = [...curated, ...seededExtras];
   GRADE_BANK_CACHE[grade] = combined;
   return combined;
@@ -4967,7 +5011,7 @@ export function getSimceBankForGrade(grade: SimceGradeLevel): SimceBankQuestion[
 /**
  * Construye una evaluación tipo SIMCE equilibrada para 4°, 6° u 8° básico,
  * combinando preguntas oficiales liberadas del banco curado con variaciones
- * paramétricas frescas (números, contextos, tablas y gráficos nuevos en cada ensayo).
+ * paramétricas frescas, evitando repetir formatos o temáticas en la misma prueba.
  */
 export function buildSimceExamQuestions(params: {
   grade: SimceGradeLevel;
@@ -4982,7 +5026,7 @@ export function buildSimceExamQuestions(params: {
   const curatedPool = SIMCE_QUESTION_BANK.filter(
     q => q.grade === grade && (axisFilter === 'all' || q.axis === axisFilter)
   );
-  const rounds = axisFilter === 'all' ? 3 : Math.max(5, Math.ceil(count / 4));
+  const rounds = axisFilter === 'all' ? 1 : Math.max(2, Math.ceil(count / 12));
   const freshPool = generateFreshParametricSimceBatch({
     grade,
     axisFilter,
@@ -5032,6 +5076,27 @@ export function buildSimceExamQuestions(params: {
   const seenPool = pool.filter(q => excludedSet.has(q.prompt.trim()));
   const orderedCandidates = [...orderByDifficulty(unseenPool), ...orderByDifficulty(seenPool)];
 
+  const usedPrompts = new Set<string>();
+  const usedArchetypes = new Set<string>();
+  const usedThemes = new Set<string>();
+
+  const registerSelection = (q: SimceBankQuestion) => {
+    const sig = inferSimceSignature(q);
+    usedPrompts.add(q.prompt.trim());
+    usedArchetypes.add(sig.archetype);
+    if (sig.theme) usedThemes.add(sig.theme);
+  };
+
+  const canPick = (q: SimceBankQuestion, strictThemeAndArchetype: boolean): boolean => {
+    const pKey = q.prompt.trim();
+    if (usedPrompts.has(pKey)) return false;
+    if (!strictThemeAndArchetype) return true;
+    const sig = inferSimceSignature(q);
+    if (usedArchetypes.has(sig.archetype)) return false;
+    if (sig.theme && usedThemes.has(sig.theme)) return false;
+    return true;
+  };
+
   // If Ensayo Integral ('all'), pick in round-robin across axes first so every axis is represented!
   if (axisFilter === 'all') {
     const axesOrder: ThematicAxis[] = [
@@ -5054,14 +5119,34 @@ export function buildSimceExamQuestions(params: {
     });
 
     const selected: SimceBankQuestion[] = [];
+
+    // Pass 1: Strict uniqueness (unique prompt, unique archetype/template, unique theme)
     let added = true;
     while (selected.length < safeCount && added) {
       added = false;
       for (const ax of axesOrder) {
         if (selected.length >= safeCount) break;
-        const nextItem = buckets[ax].shift();
-        if (nextItem) {
-          selected.push(nextItem);
+        const idx = buckets[ax].findIndex(q => canPick(q, true));
+        if (idx !== -1) {
+          const [picked] = buckets[ax].splice(idx, 1);
+          selected.push(picked);
+          registerSelection(picked);
+          added = true;
+        }
+      }
+    }
+
+    // Pass 2: Relaxed fallback only if safeCount exceeds unique archetypes/themes
+    added = true;
+    while (selected.length < safeCount && added) {
+      added = false;
+      for (const ax of axesOrder) {
+        if (selected.length >= safeCount) break;
+        const idx = buckets[ax].findIndex(q => canPick(q, false));
+        if (idx !== -1) {
+          const [picked] = buckets[ax].splice(idx, 1);
+          selected.push(picked);
+          registerSelection(picked);
           added = true;
         }
       }
@@ -5075,45 +5160,112 @@ export function buildSimceExamQuestions(params: {
     return selected;
   }
 
-  return orderedCandidates.slice(0, safeCount);
+  // Single-axis selection with same strict-first then relaxed deduplication
+  const selectedSingle: SimceBankQuestion[] = [];
+  for (const q of orderedCandidates) {
+    if (selectedSingle.length >= safeCount) break;
+    if (canPick(q, true)) {
+      selectedSingle.push(q);
+      registerSelection(q);
+    }
+  }
+  if (selectedSingle.length < safeCount) {
+    for (const q of orderedCandidates) {
+      if (selectedSingle.length >= safeCount) break;
+      if (canPick(q, false)) {
+        selectedSingle.push(q);
+        registerSelection(q);
+      }
+    }
+  }
+  return selectedSingle;
 }
 
 /**
  * Reemplaza una pregunta específica dentro de un ensayo SIMCE por otra del mismo eje
- * (combinando ítems curados y variaciones paramétricas recién generadas) sin duplicar.
+ * evitando duplicar enunciados, arquetipos o temáticas presentes en la evaluación.
  */
 export function pickReplacementSimceQuestion(params: {
   grade: SimceGradeLevel;
   axisFilter: ThematicAxis | 'all';
   existingIds: string[];
   preferredAxis?: ThematicAxis;
+  existingQuestions?: Question[];
 }): SimceBankQuestion | null {
-  const { grade, axisFilter, existingIds, preferredAxis } = params;
-  const usedSet = new Set(existingIds);
+  const { grade, axisFilter, existingIds, preferredAxis, existingQuestions = [] } = params;
+  const usedIds = new Set(existingIds);
+  const usedPrompts = new Set<string>();
+  const usedTemplateKeys = new Set<string>();
+  const usedArchetypes = new Set<string>();
+  const usedThemes = new Set<string>();
+
+  existingQuestions.forEach(q => {
+    const sq = q as Partial<SimceBankQuestion>;
+    if (q.prompt) usedPrompts.add(q.prompt.trim());
+    if (sq.templateKey) usedTemplateKeys.add(sq.templateKey);
+    const sig = inferSimceSignature({
+      ...sq,
+      prompt: q.prompt || '',
+      visualType: q.visualType,
+      visualData: q.visualData,
+    });
+    usedArchetypes.add(sig.archetype);
+    if (sig.theme) usedThemes.add(sig.theme);
+  });
+
   const targetAxis: ThematicAxis =
     preferredAxis || (axisFilter === 'all' ? 'numeros_operaciones' : axisFilter);
 
+  const isCleanCandidate = (q: SimceBankQuestion, strict: boolean): boolean => {
+    if (usedIds.has(q.id)) return false;
+    if (usedPrompts.has(q.prompt.trim())) return false;
+    if (!strict) return true;
+    const sig = inferSimceSignature(q);
+    if (usedArchetypes.has(sig.archetype)) return false;
+    if (sig.theme && usedThemes.has(sig.theme)) return false;
+    return true;
+  };
+
   // 65% chance to serve a brand-new live parametric variation so swaps feel inexhaustible
   if (Math.random() < 0.65) {
-    const fresh = generateSingleFreshSimceItem({ grade, axis: targetAxis });
-    if (fresh && !usedSet.has(fresh.id)) {
+    const fresh = generateSingleFreshSimceItem({
+      grade,
+      axis: targetAxis,
+      excludePrompts: usedPrompts,
+      excludeTemplateKeys: usedTemplateKeys,
+      excludeThemeTags: usedThemes,
+    });
+    if (fresh && isCleanCandidate(fresh, true)) {
       return fresh;
     }
   }
 
   const gradeBank = getSimceBankForGrade(grade);
-  const candidatesSameAxis = gradeBank.filter(
-    q => !usedSet.has(q.id) && (preferredAxis ? q.axis === preferredAxis : true)
+  const strictSameAxis = gradeBank.filter(
+    q => (preferredAxis ? q.axis === preferredAxis : true) && isCleanCandidate(q, true)
   );
-  if (candidatesSameAxis.length > 0) {
-    return candidatesSameAxis[Math.floor(Math.random() * candidatesSameAxis.length)];
+  if (strictSameAxis.length > 0) {
+    return strictSameAxis[Math.floor(Math.random() * strictSameAxis.length)];
   }
 
-  const freshFallback = generateSingleFreshSimceItem({ grade, axis: targetAxis });
-  if (freshFallback) return freshFallback;
+  const freshFallback = generateSingleFreshSimceItem({
+    grade,
+    axis: targetAxis,
+    excludePrompts: usedPrompts,
+    excludeTemplateKeys: usedTemplateKeys,
+    excludeThemeTags: usedThemes,
+  });
+  if (freshFallback && isCleanCandidate(freshFallback, false)) return freshFallback;
+
+  const relaxedSameAxis = gradeBank.filter(
+    q => (preferredAxis ? q.axis === preferredAxis : true) && isCleanCandidate(q, false)
+  );
+  if (relaxedSameAxis.length > 0) {
+    return relaxedSameAxis[Math.floor(Math.random() * relaxedSameAxis.length)];
+  }
 
   const fallbackCandidates = gradeBank.filter(
-    q => !usedSet.has(q.id) && (axisFilter === 'all' || q.axis === axisFilter)
+    q => !usedIds.has(q.id) && (axisFilter === 'all' || q.axis === axisFilter)
   );
   if (fallbackCandidates.length > 0) {
     return fallbackCandidates[Math.floor(Math.random() * fallbackCandidates.length)];

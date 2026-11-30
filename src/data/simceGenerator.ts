@@ -1,150 +1,26 @@
 import {
-  DifficultyLevel,
   SimceGradeLevel,
-  SimceSkill,
   ThematicAxis,
 } from '../types';
 import type { SimceBankQuestion } from './simceQuestionBank';
-
-// ---------------------------------------------------------------------------
-// Seeded & Live RNG Abstraction
-// ---------------------------------------------------------------------------
-interface Rng {
-  next: () => number;
-  int: (min: number, max: number) => number;
-  choice: <T>(arr: readonly T[]) => T;
-  shuffle: <T>(arr: readonly T[]) => T[];
-}
-
-function createMulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeRng(seed?: number): Rng {
-  const next = seed !== undefined ? createMulberry32(seed) : Math.random;
-  const int = (min: number, max: number) => Math.floor(next() * (max - min + 1)) + min;
-  const choice = <T>(arr: readonly T[]): T => arr[Math.floor(next() * arr.length)];
-  const shuffle = <T>(arr: readonly T[]): T[] => {
-    const copy = [...arr];
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(next() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy;
-  };
-  return { next, int, choice, shuffle };
-}
-
-// ---------------------------------------------------------------------------
-// Formatting Helpers (Chilean School Conventions)
-// ---------------------------------------------------------------------------
-const NAMES = [
-  'Camila', 'Tomás', 'Florencia', 'Diego', 'Martina', 'Benjamín',
-  'Sofía', 'Lucas', 'Javiera', 'Vicente', 'Isidora', 'Agustín',
-  'Catalina', 'Mateo', 'Emilia', 'Joaquín', 'Valentina', 'Matías',
-  'Antonia', 'Sebastián', 'Renata', 'Gabriel', 'Maite', 'Alonso',
-];
-
-function fmtCLP(n: number): string {
-  return '$' + Math.round(n).toLocaleString('es-CL').replace(/\./g, ' ');
-}
-
-function fmtInt(n: number): string {
-  const absStr = Math.abs(Math.round(n)).toString();
-  const formatted = absStr.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return n < 0 ? `−${formatted}` : formatted;
-}
-
-function fmtDec(n: number, decimals = 2): string {
-  const rounded = Number(n.toFixed(decimals));
-  return rounded.toString().replace('.', ',');
-}
-
-function gcd(a: number, b: number): number {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-
-function lcm(a: number, b: number): number {
-  return Math.abs(a * b) / gcd(a, b);
-}
-
-function buildOptions(
-  correct: string,
-  candidates: string[],
-  rng: Rng,
-  fallbackGen?: (idx: number) => string
-): string[] {
-  const uniqueDistractors: string[] = [];
-  for (const c of candidates) {
-    if (c && c !== correct && !uniqueDistractors.includes(c)) {
-      uniqueDistractors.push(c);
-    }
-  }
-  let guard = 1;
-  while (uniqueDistractors.length < 3 && guard < 40) {
-    const fallback = fallbackGen ? fallbackGen(guard) : `${correct} (${guard})`;
-    if (fallback !== correct && !uniqueDistractors.includes(fallback)) {
-      uniqueDistractors.push(fallback);
-    }
-    guard++;
-  }
-  return rng.shuffle([correct, ...uniqueDistractors.slice(0, 3)]);
-}
-
-function numericOptions(
-  correctVal: number,
-  offsets: number[],
-  formatter: (v: number) => string,
-  rng: Rng,
-  allowNegative = false
-): { options: string[]; correctAnswer: string } {
-  const correct = formatter(correctVal);
-  const candidates = offsets
-    .map(o => correctVal + o)
-    .filter(v => allowNegative || v >= 0)
-    .map(formatter);
-  const options = buildOptions(correct, candidates, rng, idx =>
-    formatter(Math.max(allowNegative ? -9999 : 1, correctVal + idx * 3 + 1))
-  );
-  return { options, correctAnswer: correct };
-}
-
-type TemplateFn = (rng: Rng, id: string) => SimceBankQuestion;
-
-interface SimceTemplate {
-  key: string;
-  grade: SimceGradeLevel;
-  axis: ThematicAxis;
-  difficulty: DifficultyLevel;
-  build: TemplateFn;
-}
-
-function makeItem(
-  base: Omit<SimceBankQuestion, 'isSimce' | 'questionType' | 'categoryLabel'> & {
-    categoryLabel?: string;
-  }
-): SimceBankQuestion {
-  return {
-    ...base,
-    isSimce: true,
-    questionType: 'multiple_choice',
-    categoryLabel: base.categoryLabel || 'SIMCE · Variación paramétrica',
-  };
-}
+import {
+  makeRng,
+  NAMES,
+  fmtCLP,
+  fmtInt,
+  fmtDec,
+  gcd,
+  lcm,
+  buildOptions,
+  numericOptions,
+  SimceTemplate,
+  makeItem,
+} from './simceGeneratorHelpers';
+import {
+  EXPANDED_TEMPLATES_4B,
+  EXPANDED_TEMPLATES_6B,
+  EXPANDED_TEMPLATES_8B,
+} from './simceExpandedTemplates';
 
 // ===========================================================================
 // 4° BÁSICO TEMPLATES (41 arquetipos paramétricos across 5 axes)
@@ -1001,9 +877,17 @@ const TEMPLATES_4B: SimceTemplate[] = [
     grade: '4_basico',
     axis: 'medicion',
     difficulty: 'facil',
+    themeTag: 'longitud_cm_m',
     build: (rng, id) => {
       const meters = rng.int(2, 9);
       const cm = meters * 100;
+      const contextObj = rng.choice([
+        'Una cinta de atletismo del colegio',
+        'Una cuerda para saltar del gimnasio',
+        'La pista de salto largo del patio',
+        'Un listón de madera del taller',
+        'Una guirnalda decorativa de la sala',
+      ]);
       const { options, correctAnswer } = numericOptions(meters, [meters * 9, meters * 99, 1, -1], v => `${fmtInt(v)} m`, rng);
       return makeItem({
         id,
@@ -1014,7 +898,7 @@ const TEMPLATES_4B: SimceTemplate[] = [
         simceSkill: 'Resolver problemas',
         simceSource: 'SIMCE 4° Básico · Generador paramétrico (Conversión longitud)',
         categoryLabel: 'SIMCE · Longitud',
-        prompt: `Una cinta de atletismo del colegio mide ${fmtInt(cm)} cm de largo. ¿A cuántos metros equivale esa longitud?`,
+        prompt: `${contextObj} mide ${fmtInt(cm)} cm de largo. ¿A cuántos metros equivale esa longitud?`,
         visualType: 'number_line',
         visualData: { start: 0, end: cm },
         options,
@@ -1352,12 +1236,39 @@ const TEMPLATES_4B: SimceTemplate[] = [
     grade: '4_basico',
     axis: 'datos_probabilidades',
     difficulty: 'facil',
+    themeTag: 'tabla_moda',
     build: (rng, id) => {
-      const pets = ['Perro', 'Gato', 'Hámster', 'Ave'];
+      const topics = [
+        {
+          title: 'Fruta Favorita',
+          col: 'Fruta',
+          noun: 'la fruta favorita',
+          items: ['Manzana', 'Plátano', 'Naranja', 'Frutilla'],
+        },
+        {
+          title: 'Taller Escolar Preferido',
+          col: 'Taller',
+          noun: 'el taller preferido',
+          items: ['Robótica', 'Pintura', 'Ajedrez', 'Teatro'],
+        },
+        {
+          title: 'Género de Lectura Favorito',
+          col: 'Género',
+          noun: 'el género de lectura favorito',
+          items: ['Aventura', 'Cómics', 'Ciencia', 'Misterio'],
+        },
+        {
+          title: 'Sabor de Helado Favorito',
+          col: 'Sabor',
+          noun: 'el sabor de helado favorito',
+          items: ['Vainilla', 'Chocolate', 'Frutilla', 'Lúcuma'],
+        },
+      ];
+      const topic = rng.choice(topics);
       const winnerIdx = rng.int(0, 3);
-      const counts = pets.map((_, i) => (i === winnerIdx ? rng.int(16, 24) : rng.int(4, 13)));
-      const correct = pets[winnerIdx];
-      const options = buildOptions(correct, pets, rng);
+      const counts = topic.items.map((_, i) => (i === winnerIdx ? rng.int(16, 24) : rng.int(4, 13)));
+      const correct = topic.items[winnerIdx];
+      const options = buildOptions(correct, topic.items, rng);
       return makeItem({
         id,
         grade: '4_basico',
@@ -1367,12 +1278,12 @@ const TEMPLATES_4B: SimceTemplate[] = [
         simceSkill: 'Representar',
         simceSource: 'SIMCE 4° Básico · Generador paramétrico (Tabla y moda)',
         categoryLabel: 'SIMCE · Tablas',
-        prompt: `La tabla registra la mascota favorita de los alumnos de 4° Básico. ¿Cuál es la moda (dato con mayor frecuencia)?`,
+        prompt: `La tabla registra ${topic.noun} de los estudiantes de 4° Básico. ¿Cuál es la moda (dato con mayor frecuencia)?`,
         visualType: 'table_data',
         visualData: {
-          title: 'Mascota Favorita',
-          headers: ['Mascota', 'Cantidad'],
-          rows: pets.map((p, i) => [p, String(counts[i])]),
+          title: topic.title,
+          headers: [topic.col, 'Cantidad'],
+          rows: topic.items.map((item, i) => [item, String(counts[i])]),
         },
         options,
         correctAnswer: correct,
@@ -4202,9 +4113,9 @@ const TEMPLATES_8B: SimceTemplate[] = [
 ];
 
 const ALL_SIMCE_TEMPLATES: Record<SimceGradeLevel, SimceTemplate[]> = {
-  '4_basico': TEMPLATES_4B,
-  '6_basico': TEMPLATES_6B,
-  '8_basico': TEMPLATES_8B,
+  '4_basico': [...TEMPLATES_4B, ...EXPANDED_TEMPLATES_4B],
+  '6_basico': [...TEMPLATES_6B, ...EXPANDED_TEMPLATES_6B],
+  '8_basico': [...TEMPLATES_8B, ...EXPANDED_TEMPLATES_8B],
 };
 
 const AXES: ThematicAxis[] = [
@@ -4215,15 +4126,23 @@ const AXES: ThematicAxis[] = [
   'datos_probabilidades',
 ];
 
+function stampTemplateMeta(q: SimceBankQuestion, tpl: SimceTemplate): SimceBankQuestion {
+  return {
+    ...q,
+    templateKey: q.templateKey || tpl.key,
+    themeTag: q.themeTag || tpl.themeTag,
+  };
+}
+
 /**
  * Genera variaciones paramétricas deterministas (con semilla fija por nivel y eje)
- * para nutrir el banco base hasta alcanzar ~50 ítems por eje (~250 por nivel, >750 totales),
+ * para nutrir el banco base hasta alcanzar ~100 ítems por eje (~500 por nivel, >1500 totales),
  * manteniendo consistencia visual en contadores y selector de cantidad de preguntas.
  */
 export function generateSeededParametricSimceForGrade(
   grade: SimceGradeLevel,
   existingCountByAxis: Record<ThematicAxis, number>,
-  targetPerAxis = 50
+  targetPerAxis = 100
 ): SimceBankQuestion[] {
   const gradeSeed = grade === '4_basico' ? 40100 : grade === '6_basico' ? 60100 : 80100;
   const templates = ALL_SIMCE_TEMPLATES[grade];
@@ -4237,11 +4156,11 @@ export function generateSeededParametricSimceForGrade(
 
     let generated = 0;
     let attempt = 0;
-    while (generated < needed && attempt < needed * 6 && axisTemplates.length > 0) {
+    while (generated < needed && attempt < needed * 8 && axisTemplates.length > 0) {
       const tpl = axisTemplates[attempt % axisTemplates.length];
       attempt++;
       const id = `simce-gen-${grade}-${axis}-${generated + 1}`;
-      const q = tpl.build(rng, id);
+      const q = stampTemplateMeta(tpl.build(rng, id), tpl);
       const pKey = q.prompt.trim();
       if (usedPrompts.has(pKey)) continue;
       usedPrompts.add(pKey);
@@ -4262,7 +4181,7 @@ export function generateFreshParametricSimceBatch(params: {
   axisFilter: ThematicAxis | 'all';
   roundsPerTemplate?: number;
 }): SimceBankQuestion[] {
-  const { grade, axisFilter, roundsPerTemplate = 2 } = params;
+  const { grade, axisFilter, roundsPerTemplate = 1 } = params;
   const rng = makeRng();
   const templates = ALL_SIMCE_TEMPLATES[grade].filter(
     t => axisFilter === 'all' || t.axis === axisFilter
@@ -4275,7 +4194,7 @@ export function generateFreshParametricSimceBatch(params: {
   for (let round = 0; round < roundsPerTemplate; round++) {
     for (const tpl of rng.shuffle(templates)) {
       const id = `simce-dyn-${grade}-${tpl.key}-${stamp}-${round}-${Math.floor(rng.next() * 9999)}`;
-      const q = tpl.build(rng, id);
+      const q = stampTemplateMeta(tpl.build(rng, id), tpl);
       const pKey = q.prompt.trim();
       if (!usedPrompts.has(pKey)) {
         usedPrompts.add(pKey);
@@ -4289,25 +4208,38 @@ export function generateFreshParametricSimceBatch(params: {
 
 /**
  * Genera un único ítem paramétrico SIMCE nuevo para el botón "Cambiar ítem",
- * evitando colisionar con los enunciados ya presentes en el ensayo.
+ * evitando colisionar con los enunciados, arquetipos o temáticas ya presentes en el ensayo.
  */
 export function generateSingleFreshSimceItem(params: {
   grade: SimceGradeLevel;
   axis: ThematicAxis;
   excludePrompts?: Set<string>;
+  excludeTemplateKeys?: Set<string>;
+  excludeThemeTags?: Set<string>;
 }): SimceBankQuestion | null {
-  const { grade, axis, excludePrompts } = params;
+  const { grade, axis, excludePrompts, excludeTemplateKeys, excludeThemeTags } = params;
   const templates = ALL_SIMCE_TEMPLATES[grade].filter(t => t.axis === axis);
   if (templates.length === 0) return null;
 
   const rng = makeRng();
-  for (let i = 0; i < 15; i++) {
-    const tpl = rng.choice(templates);
+  const preferredTemplates = templates.filter(t => {
+    if (excludeTemplateKeys?.has(t.key)) return false;
+    if (t.themeTag && excludeThemeTags?.has(t.themeTag)) return false;
+    return true;
+  });
+  const candidatePool = preferredTemplates.length > 0 ? preferredTemplates : templates;
+
+  for (let i = 0; i < 20; i++) {
+    const tpl = rng.choice(candidatePool);
     const id = `simce-swap-${grade}-${tpl.key}-${Date.now().toString(36)}-${i}`;
-    const q = tpl.build(rng, id);
+    const q = stampTemplateMeta(tpl.build(rng, id), tpl);
     if (!excludePrompts || !excludePrompts.has(q.prompt.trim())) {
       return q;
     }
   }
-  return templates[0].build(rng, `simce-swap-${grade}-${Date.now().toString(36)}`);
+  const fallbackTpl = rng.choice(candidatePool);
+  return stampTemplateMeta(
+    fallbackTpl.build(rng, `simce-swap-${grade}-${Date.now().toString(36)}`),
+    fallbackTpl
+  );
 }

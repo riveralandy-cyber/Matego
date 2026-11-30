@@ -7,6 +7,7 @@ import React, { useState, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navigation } from './components/Navigation';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { ThatQuizSidebar } from './components/TeacherDashboard/ThatQuizSidebar';
 import { ThatQuizGradeMatrix } from './components/TeacherDashboard/ThatQuizGradeMatrix';
 import { QuizListView } from './components/TeacherDashboard/QuizListView';
@@ -378,6 +379,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AppProvider>
+        <OfflineIndicator />
         <MainAppContent />
       </AppProvider>
     </ErrorBoundary>

@@ -165,6 +165,7 @@ export const SimceCreatorView: React.FC = () => {
       axisFilter,
       existingIds: questions.map(q => q.id),
       preferredAxis: targetQ.axis,
+      existingQuestions: questions,
     });
     if (!replacement) return;
 

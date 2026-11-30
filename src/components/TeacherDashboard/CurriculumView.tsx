@@ -8,14 +8,14 @@ import { BookOpen, Search, Sparkles, PlusCircle, CheckCircle2, Filter, Layers, A
 export const CurriculumView: React.FC = () => {
   const {
     courses,
-    selectedCourseId,
+    selectedCourse,
     setSelectedCourseId,
     setActiveTeacherTab,
     setActiveOAForCreation,
     currentTeacher,
   } = useApp();
 
-  const [selectedGrade, setSelectedGrade] = useState<GradeLevel>('7_basico');
+  const [selectedGrade, setSelectedGrade] = useState<GradeLevel>(() => selectedCourse?.grade || '1_basico');
   const [selectedAxis, setSelectedAxis] = useState<ThematicAxis | 'todos'>('todos');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -27,7 +27,7 @@ export const CurriculumView: React.FC = () => {
     { id: '4_basico', label: '4° Básico', badge: '4°B', pastelActive: 'bg-orange-100 dark:bg-orange-900/70 border-orange-400 text-orange-950 dark:text-orange-100 font-black shadow-xs', pastelIdle: 'hover:bg-orange-50/70 dark:hover:bg-orange-950/50 border-[var(--tq-border)] text-orange-900 dark:text-orange-200' },
     { id: '5_basico', label: '5° Básico', badge: '5°B', pastelActive: 'bg-indigo-100 dark:bg-indigo-900/70 border-indigo-400 text-indigo-950 dark:text-indigo-100 font-black shadow-xs', pastelIdle: 'hover:bg-indigo-50/70 dark:hover:bg-indigo-950/50 border-[var(--tq-border)] text-indigo-900 dark:text-indigo-200' },
     { id: '6_basico', label: '6° Básico', badge: '6°B', pastelActive: 'bg-purple-100 dark:bg-purple-900/70 border-purple-400 text-purple-950 dark:text-purple-100 font-black shadow-xs', pastelIdle: 'hover:bg-purple-50/70 dark:hover:bg-purple-950/50 border-[var(--tq-border)] text-purple-900 dark:text-purple-200' },
-    { id: '7_basico', label: '7° Básico', badge: '7°B', pastelActive: 'bg-pink-100 dark:bg-pink-900/70 border-pink-400 text-pink-950 dark:text-pink-100 font-black ring-2 ring-pink-300 dark:ring-pink-700 shadow-xs', pastelIdle: 'hover:bg-pink-50/70 dark:hover:bg-pink-950/50 border-[var(--tq-border)] text-pink-900 dark:text-pink-200' },
+    { id: '7_basico', label: '7° Básico', badge: '7°B', pastelActive: 'bg-pink-100 dark:bg-pink-900/70 border-pink-400 text-pink-950 dark:text-pink-100 font-black shadow-xs', pastelIdle: 'hover:bg-pink-50/70 dark:hover:bg-pink-950/50 border-[var(--tq-border)] text-pink-900 dark:text-pink-200' },
     { id: '8_basico', label: '8° Básico', badge: '8°B', pastelActive: 'bg-teal-100 dark:bg-teal-900/70 border-teal-400 text-teal-950 dark:text-teal-100 font-black shadow-xs', pastelIdle: 'hover:bg-teal-50/70 dark:hover:bg-teal-950/50 border-[var(--tq-border)] text-teal-900 dark:text-teal-200' },
   ];
 

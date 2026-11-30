@@ -21,11 +21,11 @@ export const ThatQuizSidebar: React.FC = () => {
   const coursesWithMyListsCount = new Set(teacherStudents.map(s => s.courseId)).size;
 
   const navItems = [
+    { id: 'create_quiz' as const, label: 'Crear examen', icon: PlusCircle, chip: 'bg-amber-200/80 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200' },
     { id: 'matrix' as const, label: 'Ver notas', icon: Table, chip: 'bg-sky-200/80 dark:bg-sky-900/70 text-sky-800 dark:text-sky-200' },
     { id: 'courses' as const, label: 'Lista del curso', icon: List, chip: 'bg-indigo-200/80 dark:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200' },
     { id: 'curriculum' as const, label: 'Objetivos MINEDUC', icon: BookOpen, chip: 'bg-teal-200/80 dark:bg-teal-900/70 text-teal-800 dark:text-teal-200' },
     { id: 'quizzes' as const, label: 'Ver exámenes', icon: BookOpen, chip: 'bg-emerald-200/80 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200' },
-    { id: 'create_quiz' as const, label: 'Crear examen', icon: PlusCircle, chip: 'bg-amber-200/80 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200' },
     { id: 'simce' as const, label: 'SIMCE 4°·6°·8°', icon: Award, chip: 'bg-cyan-200/80 dark:bg-cyan-900/70 text-cyan-800 dark:text-cyan-200' },
     { id: 'stats' as const, label: 'Observar / Progreso', icon: BarChart2, chip: 'bg-purple-200/80 dark:bg-purple-900/70 text-purple-800 dark:text-purple-200' },
     { id: 'reports' as const, label: 'Informes Apoderados', icon: FileText, chip: 'bg-rose-200/80 dark:bg-rose-900/70 text-rose-800 dark:text-rose-200' },
@@ -41,6 +41,7 @@ export const ThatQuizSidebar: React.FC = () => {
             onChange={e => setSelectedCourseId(e.target.value)}
             className="flex-1 min-w-0 tq-input border text-xs font-bold px-2.5 py-1.5 rounded-lg focus:outline-hidden"
           >
+            <option value="">Seleccionar curso...</option>
             {courses.map(c => {
               const count = teacherStudents.filter(s => s.courseId === c.id).length;
               return (
@@ -136,6 +137,7 @@ export const ThatQuizSidebar: React.FC = () => {
               onChange={e => setSelectedCourseId(e.target.value)}
               className="w-full tq-input border text-xs font-bold px-2.5 py-1.5 rounded-lg shadow-2xs focus:outline-hidden transition-all"
             >
+              <option value="">-- Selecciona un curso --</option>
               {courses.map(c => {
                 const count = teacherStudents.filter(s => s.courseId === c.id).length;
                 return (

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { UserCheck, GraduationCap, RotateCcw, Sparkles, LogOut, Lock, PlayCircle, Cloud } from 'lucide-react';
+import { UserCheck, GraduationCap, Sparkles, LogOut, Lock, PlayCircle, Cloud } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export const Navigation: React.FC = () => {
   const {
@@ -15,7 +16,6 @@ export const Navigation: React.FC = () => {
     activeTeacherTab,
     setActiveTeacherTab,
     setActiveQuizTaking,
-    resetDemoData,
     currentTeacher,
     setIsTeacherLoginModalOpen,
   } = useApp();
@@ -160,19 +160,10 @@ export const Navigation: React.FC = () => {
                 <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden lg:inline whitespace-nowrap">Salir</span>
               </button>
-
-              {!isCloudTeacher && (
-                <button
-                  type="button"
-                  onClick={resetDemoData}
-                  title="Restablecer datos demo locales"
-                  className="p-1.5 tq-text-muted hover:tq-text hover:bg-[var(--tq-muted-bg)] rounded-lg transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              )}
             </>
           )}
+
+          <PWAInstallButton />
 
           {role !== 'practice' && (
             <button

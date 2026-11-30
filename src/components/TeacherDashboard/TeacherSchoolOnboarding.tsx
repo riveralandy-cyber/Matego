@@ -58,9 +58,7 @@ export const TeacherSchoolOnboarding: React.FC = () => {
         setErrorMsg(res.error || 'No se pudieron guardar los datos de tu establecimiento.');
         return;
       }
-      if (teacherStudents.length === 0) {
-        setActiveTeacherTab('courses');
-      }
+      setActiveTeacherTab('create_quiz');
     } finally {
       setIsSaving(false);
     }

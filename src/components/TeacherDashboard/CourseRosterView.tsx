@@ -81,12 +81,12 @@ export const CourseRosterView: React.FC = () => {
     { id: '4_basico', name: '4° Básico', pastelActive: 'bg-orange-100 dark:bg-orange-900/70 border-orange-400 text-orange-950 dark:text-orange-100 font-black', pastelIdle: 'hover:bg-orange-50/70 dark:hover:bg-orange-950/50 border-orange-200/80 dark:border-orange-800/70 text-orange-900 dark:text-orange-200' },
     { id: '5_basico', name: '5° Básico', pastelActive: 'bg-indigo-100 dark:bg-indigo-900/70 border-indigo-400 text-indigo-950 dark:text-indigo-100 font-black', pastelIdle: 'hover:bg-indigo-50/70 dark:hover:bg-indigo-950/50 border-indigo-200/80 dark:border-indigo-800/70 text-indigo-900 dark:text-indigo-200' },
     { id: '6_basico', name: '6° Básico', pastelActive: 'bg-purple-100 dark:bg-purple-900/70 border-purple-400 text-purple-950 dark:text-purple-100 font-black', pastelIdle: 'hover:bg-purple-50/70 dark:hover:bg-purple-950/50 border-purple-200/80 dark:border-purple-800/70 text-purple-900 dark:text-purple-200' },
-    { id: '7_basico', name: '7° Básico', pastelActive: 'bg-pink-100 dark:bg-pink-900/70 border-pink-400 text-pink-950 dark:text-pink-100 font-black ring-2 ring-pink-300 dark:ring-pink-700', pastelIdle: 'hover:bg-pink-50/70 dark:hover:bg-pink-950/50 border-pink-200/80 dark:border-pink-800/70 text-pink-900 dark:text-pink-200' },
+    { id: '7_basico', name: '7° Básico', pastelActive: 'bg-pink-100 dark:bg-pink-900/70 border-pink-400 text-pink-950 dark:text-pink-100 font-black', pastelIdle: 'hover:bg-pink-50/70 dark:hover:bg-pink-950/50 border-pink-200/80 dark:border-pink-800/70 text-pink-900 dark:text-pink-200' },
     { id: '8_basico', name: '8° Básico', pastelActive: 'bg-teal-100 dark:bg-teal-900/70 border-teal-400 text-teal-950 dark:text-teal-100 font-black', pastelIdle: 'hover:bg-teal-50/70 dark:hover:bg-teal-950/50 border-teal-200/80 dark:border-teal-800/70 text-teal-900 dark:text-teal-200' },
   ];
 
-  const currentGrade = selectedCourse?.grade || '7_basico';
-  const coursesInCurrentGrade = courses.filter(c => c.grade === currentGrade);
+  const currentGrade = selectedCourse?.grade || '';
+  const coursesInCurrentGrade = currentGrade ? courses.filter(c => c.grade === currentGrade) : [];
 
   // Courses where THIS teacher has loaded at least 1 student
   const myLoadedCourses = courses
@@ -414,14 +414,16 @@ export const CourseRosterView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2.5 mb-1">
             <h1 className="text-lg font-bold tq-text">
-              Mi Lista del Curso: {selectedCourse?.section}
+              {selectedCourse ? `Mi Lista del Curso: ${selectedCourse.section}` : 'Selecciona un nivel y paralelo arriba'}
             </h1>
             <span className="text-xs font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-900 dark:text-sky-100 px-2.5 py-0.5 rounded-full border border-sky-200 dark:border-sky-800">
               {courseStudents.length} estudiantes
             </span>
           </div>
           <p className="text-xs tq-text-muted">
-            Cargada por <strong className="tq-text-2">{teacherDisplay}</strong> · Al guardar la lista se genera automáticamente su código QR para compartir
+            {selectedCourse
+              ? <>Cargada por <strong className="tq-text-2">{teacherDisplay}</strong> · Al guardar la lista se genera automáticamente su código QR para compartir</>
+              : 'Elige un nivel (1° a 8° Básico) arriba o en el menú lateral para gestionar su lista de curso.'}
           </p>
         </div>
 
@@ -429,8 +431,9 @@ export const CourseRosterView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            disabled={!selectedCourse}
             onClick={() => setIsAddModalOpen(true)}
-            className="px-4 py-2 text-xs font-bold tq-btn-primary rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+            className="px-4 py-2 text-xs font-bold tq-btn-primary disabled:opacity-45 disabled:cursor-not-allowed rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
             <span>Cargar Lista de Curso (Pegar de Excel)</span>
@@ -533,7 +536,7 @@ export const CourseRosterView: React.FC = () => {
               </span>
             ) : (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
-                Modo local
+                Sin conexión a la nube
               </span>
             )}
           </div>
