@@ -15,6 +15,7 @@ import {
   ThematicAxis,
 } from '../../types';
 import { MathVisuals } from '../QuizTaker/MathVisuals';
+import { MathText } from '../MathText';
 import {
   Award,
   BookOpen,
@@ -657,11 +658,11 @@ export const SimceCreatorView: React.FC = () => {
                 {/* Stem & Stimulus */}
                 <div className="space-y-3 text-center">
                   <h3 className="text-base md:text-lg font-bold tq-text leading-relaxed max-w-2xl mx-auto">
-                    {currentQ.prompt}
+                    <MathText text={currentQ.prompt} />
                   </h3>
                   {currentQ.context && (
                     <div className="inline-block px-4 py-2 tq-card border rounded-xl font-mono text-lg font-black tq-text-accent">
-                      {currentQ.context}
+                      <MathText text={currentQ.context} />
                     </div>
                   )}
                 </div>
@@ -695,7 +696,7 @@ export const SimceCreatorView: React.FC = () => {
                         >
                           {letter}
                         </span>
-                        <span className="flex-1">{opt}</span>
+                        <span className="flex-1"><MathText text={opt} /></span>
                         {isCorrect && <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-300 shrink-0" />}
                       </div>
                     );
@@ -709,7 +710,7 @@ export const SimceCreatorView: React.FC = () => {
                     <span>{formatDifficultyName(currentQ.difficulty)}</span>
                   </div>
                   <p className="tq-text-2 leading-relaxed">
-                    <strong className="tq-text">Clave y análisis pedagógico:</strong> {currentQ.explanation}
+                    <strong className="tq-text">Clave y análisis pedagógico:</strong> <MathText text={currentQ.explanation} />
                   </p>
                 </div>
               </div>

@@ -5,6 +5,7 @@ import { generateSpecializedGeometryQuestion } from './oaGeneratorsGeometry';
 import { generateSpecializedMeasurementQuestion } from './oaGeneratorsMeasurement';
 import { generateSpecializedDataProbQuestion } from './oaGeneratorsDataProb';
 import { inferMineducSkill } from './mineducSkills';
+import { toSuperscript as sup } from './mathFormatting';
 
 export interface GenerationParams {
   grade: GradeLevel;
@@ -866,19 +867,34 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
     } else if (level === 'medio') {
       const arch = v % 4;
       if (arch === 0) {
-        const d = Math.floor(n / 10) * 10;
-        const u = n % 10;
+        const tens = Math.floor((n % 100) / 10);
+        const ones = n % 10;
+        const hundreds = Math.floor((n % 1000) / 100);
+        if (grade === '2_basico' || grade === '3_basico') {
+          return {
+            id: qId,
+            prompt: `Observa los bloques multibase (base 10). ¿Qué número representan exactamente?`,
+            visualType: 'base_ten_blocks',
+            visualData: { hundreds: grade === '3_basico' ? hundreds : 0, tens, ones, showPlaceLabels: false },
+            questionType: 'numeric',
+            correctAnswer: n.toString(),
+            explanation: `Representan ${grade === '3_basico' ? `${hundreds} centenas, ` : ''}${tens} decenas y ${ones} unidades, formando el ${n}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Representación con Bloques Base 10'
+          };
+        }
         return {
           id: qId,
-          prompt: `¿Qué número se forma al componer ${d} y ${u}?`,
-          context: `${d} + ${u} = ?`,
+          prompt: `Escribe con cifras el número "${words}":`,
+          context: `"${words}"`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: n.toString(),
-          explanation: `${d} + ${u} = ${n}.`,
+          explanation: `"${words}" escrito en cifras es ${n}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Aplicación Intermedia'
+          categoryLabel: 'Nivel 2: Lectura y Escritura'
         };
       } else if (arch === 1) {
         if (grade === '1_basico') {
@@ -899,7 +915,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           };
         }
         const d1 = randInt(1, 9);
-        const d2 = randInt(0, 9);
+        let d2 = randInt(1, 9);
+        if (d1 === d2) d2 = (d1 % 9) + 1;
         const d3 = grade === '2_basico' ? null : randInt(1, 9);
         const digits = d3 !== null ? [d1, d2, d3] : [d1, d2];
         const sortedDesc = [...digits].sort((a, b) => b - a);
@@ -928,69 +945,96 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const askTens = v % 2 === 0;
         return {
           id: qId,
-          prompt: `El número "${words}" tiene un cero o cifra específica. ¿Cuál dígito está en la posición de las ${askTens ? 'DECENAS' : 'UNIDADES'} de ${n}?`,
+          prompt: `Lee el número "${words}". ¿Cuál dígito ocupa la posición de las ${askTens ? 'DECENAS' : 'UNIDADES'}?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: (askTens ? tens % 10 : units).toString(),
-          explanation: `En ${n}, las unidades son ${units} y el dígito de las decenas es ${tens % 10}.`,
+          explanation: `"${words}" es ${n}, donde las unidades son ${units} y el dígito de las decenas es ${tens % 10}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Escritura y Posición'
         };
       } else {
-        const partA = Math.floor(n / 2);
-        const partB = n - partA;
+        const tricky = grade === '1_basico'
+          ? randInt(10, 20)
+          : grade === '2_basico'
+            ? randChoice([14, 20, 30, 41, 50, 60, 70, 80, 90, 100])
+            : randChoice([105, 208, 340, 506, 709, 820, 1000]);
+        const trickyWords = numberToSpanishWords(tricky);
         return {
           id: qId,
-          prompt: `En una boleta dice "${words}". Si se descompone como ${partA} + ___, ¿qué número falta?`,
-          context: `"${words}" = ${partA} + [ ? ]`,
+          prompt: `¿Cuál de las siguientes escrituras en cifras corresponde exactamente a "${trickyWords}"?`,
           visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: partB.toString(),
-          explanation: `"${words}" equivale a ${n}. Restamos ${n} - ${partA} = ${partB}.`,
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(tricky), [
+            String(tricky + 10),
+            String(Math.max(1, tricky - 10)),
+            String(Number(String(tricky).split('').reverse().join('')) || tricky + 1),
+          ]),
+          correctAnswer: String(tricky),
+          explanation: `"${trickyWords}" corresponde exactamente al número ${tricky}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Equivalencias Numéricas'
+          categoryLabel: 'Nivel 2: Lectura Precisa'
         };
       }
     } else {
       const name = randChoice(CHILEAN_NAMES);
-      const extra = grade === '1_basico' ? randInt(1, 5) : grade === '2_basico' ? randChoice([10, 20, 30]) : randChoice([100, 200, 500, 1000]);
-      const safeN = grade === '1_basico' ? Math.min(n, 15) : grade === '2_basico' ? Math.min(n, 70) : n;
+      const safeN = grade === '1_basico' ? Math.min(n, 20) : grade === '2_basico' ? randInt(15, 99) : n;
       const safeWords = numberToSpanishWords(safeN);
-      const stories = [
-        {
-          prompt: `${name} anotó en su libreta que reunió "${safeWords}" pesos y luego recibió ${formatCLP(extra)} más. ¿Cuánto dinero tiene ahora en total?`,
-          ans: safeN + extra,
-          exp: `"${safeWords}" equivale a ${safeN}. Sumando ${extra}: ${safeN} + ${extra} = ${safeN + extra}.`,
-          cat: 'Nivel 3: Lectura y Adición en Contexto'
-        },
+      const tens = Math.floor((safeN % 100) / 10);
+      const units = safeN % 10;
+      const hundreds = Math.floor((safeN % 1000) / 100);
+      const stories: Array<{
+        prompt: string;
+        ans: string;
+        exp: string;
+        cat: string;
+        visType?: VisualType;
+        visData?: any;
+      }> = [
         {
           prompt: `En un cheque simbólico de la kermesse escolar dice: Páguese la cantidad de "${safeWords} pesos". ¿Qué número en cifras debe registrar la tesorera?`,
-          ans: safeN,
+          ans: String(safeN),
           exp: `"${safeWords}" escrito en cifras es ${safeN}.`,
           cat: 'Nivel 3: Traducción Palabras a Cifras'
         },
         {
-          prompt: `El número de entrada para la rifa de la escuela de ${name} es el sucesor de "${safeWords}". ¿Cuál es el número de su boleto en cifras?`,
-          ans: safeN + 1,
-          exp: `"${safeWords}" es ${safeN}, y su sucesor es ${safeN} + 1 = ${safeN + 1}.`,
-          cat: 'Nivel 3: Sucesor en Contexto'
+          prompt: `El boleto de la rifa de la escuela de ${name} tiene escrito con palabras el número "${safeWords}". ¿Qué número en cifras debe buscar en la lista?`,
+          ans: String(safeN),
+          exp: `"${safeWords}" escrito en cifras es ${safeN}.`,
+          cat: 'Nivel 3: Lectura en Contexto'
         },
         {
-          prompt: `El letrero de kilometraje de la carretera marca "${safeWords}" km. Si ya avanzaron ${Math.min(extra, safeN - 1)} km menos desde el origen, ¿cuántos km faltan si la meta está ${extra} km más adelante? (Indica la marca de la meta)`,
-          ans: safeN + extra,
-          exp: `${safeN} + ${extra} = ${safeN + extra} km.`,
-          cat: 'Nivel 3: Kilometraje y Registro'
-        }
+          prompt: `En la puerta de la biblioteca dice "Sala número ${safeWords}". ¿Cuál es el dígito de las DECENAS en el número de la sala?`,
+          ans: String(tens),
+          exp: `"${safeWords}" corresponde a ${safeN}, cuyo dígito en las decenas es ${tens}.`,
+          cat: 'Nivel 3: Posición a partir de Palabras'
+        },
+        grade === '2_basico' || grade === '3_basico'
+          ? {
+              prompt: `${name} representó con bloques multibase el número de libros del curso (ver figura). ¿Qué número representó?`,
+              ans: String(safeN),
+              exp: `Los bloques representan ${safeN}.`,
+              cat: 'Nivel 3: Bloques Multibase en Contexto',
+              visType: 'base_ten_blocks',
+              visData: { hundreds: grade === '3_basico' ? hundreds : 0, tens, ones: units, showPlaceLabels: false }
+            }
+          : {
+              prompt: `En la camiseta de ${name} dice el número "${safeWords}". ¿Qué dígito ocupa el lugar de las UNIDADES?`,
+              ans: String(units),
+              exp: `"${safeWords}" es ${safeN}, con ${units} en las unidades.`,
+              cat: 'Nivel 3: Lectura y Posición'
+            }
       ];
       const chosen = stories[v % stories.length];
       return {
         id: qId,
         prompt: chosen.prompt,
-        visualType: 'none',
+        visualType: chosen.visType || 'none',
+        visualData: chosen.visData,
         questionType: 'numeric',
-        correctAnswer: chosen.ans.toString(),
+        correctAnswer: chosen.ans,
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
@@ -2121,15 +2165,30 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       } else if (grade === '2_basico') {
         return {
           id: qId,
-          prompt: `¿Qué número se forma al juntar ${dDigit} decena${dDigit === 1 ? '' : 's'} y ${u} unidad${u === 1 ? '' : 'es'}?`,
+          prompt: `Observa los bloques multibase. ¿Qué número se forma al juntar ${dDigit} decena${dDigit === 1 ? '' : 's'} y ${u} unidad${u === 1 ? '' : 'es'}?`,
           context: `${dDigit * 10} + ${u} = ?`,
-          visualType: 'none',
+          visualType: 'base_ten_blocks',
+          visualData: { tens: dDigit, ones: u, showPlaceLabels: true },
           questionType: 'numeric',
           correctAnswer: n.toString(),
           explanation: `${dDigit} decenas (${dDigit * 10}) + ${u} unidades = ${n}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Composición Numérica'
+        };
+      } else if (grade === '3_basico' && v % 8 < 4) {
+        const val3 = cDigit * 100 + dDigit * 10 + u;
+        return {
+          id: qId,
+          prompt: `Observa los bloques base 10. ¿Qué número de tres cifras se forma al componer ${cDigit} centenas, ${dDigit} decenas y ${u} unidades?`,
+          visualType: 'base_ten_blocks',
+          visualData: { hundreds: cDigit, tens: dDigit, ones: u, showPlaceLabels: true },
+          questionType: 'numeric',
+          correctAnswer: val3.toString(),
+          explanation: `${cDigit} centenas (${cDigit * 100}) + ${dDigit} decenas (${dDigit * 10}) + ${u} unidades = ${val3}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Valor Posicional Base 10'
         };
       } else {
         const askCen = umDigit === 0 || v % 2 === 0;
@@ -3164,30 +3223,52 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
     if (level === 'facil') {
       const arch = v % 4;
       if (arch === 0) {
+        const useMultibase = grade === '2_basico' && v % 8 < 4;
         return {
           id: qId,
-          prompt: `Resuelve la siguiente adición:`,
+          prompt: useMultibase
+            ? `Observa los bloques multibase y resuelve la adición:`
+            : `Resuelve la siguiente adición:`,
           context: `${a} + ${b} = ?`,
-          visualType: 'none',
+          visualType: useMultibase ? 'base_ten_blocks' : 'none',
+          visualData: useMultibase
+            ? {
+                layout: 'operation',
+                operator: '+',
+                groupA: { tens: Math.floor(a / 10), ones: a % 10, label: String(a) },
+                groupB: { tens: Math.floor(b / 10), ones: b % 10, label: String(b) },
+              }
+            : undefined,
           questionType: 'numeric',
           correctAnswer: sum.toString(),
           explanation: `${a} + ${b} = ${sum}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Adición'
+          categoryLabel: useMultibase ? 'Nivel 1: Adición con Bloques Multibase' : 'Nivel 1: Adición'
         };
       } else if (arch === 1) {
+        const useMultibase = grade === '2_basico' && v % 8 >= 4;
         return {
           id: qId,
-          prompt: `Resuelve la siguiente sustracción:`,
+          prompt: useMultibase
+            ? `Apóyate en los bloques multibase y resuelve la sustracción:`
+            : `Resuelve la siguiente sustracción:`,
           context: `${sum} - ${b} = ?`,
-          visualType: 'none',
+          visualType: useMultibase ? 'base_ten_blocks' : 'none',
+          visualData: useMultibase
+            ? {
+                layout: 'operation',
+                operator: '-',
+                groupA: { tens: Math.floor(sum / 10), ones: sum % 10, label: String(sum) },
+                groupB: { tens: Math.floor(b / 10), ones: b % 10, label: String(b) },
+              }
+            : undefined,
           questionType: 'numeric',
           correctAnswer: a.toString(),
           explanation: `${sum} - ${b} = ${a}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Sustracción'
+          categoryLabel: useMultibase ? 'Nivel 1: Sustracción con Bloques Multibase' : 'Nivel 1: Sustracción'
         };
       } else if (arch === 2) {
         const p1 = Math.max(1, Math.floor(a / 2));
@@ -5502,11 +5583,11 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         return {
           id: qId,
           prompt: `Calcula el valor de la siguiente potencia:`,
-          context: `${base}^${exp} = ?`,
+          context: `${base}${sup(exp)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: potVal.toString(),
-          explanation: `${base}^${exp} significa multiplicar ${base} por sí mismo ${exp} veces: ${potVal}.`,
+          explanation: `${base}${sup(exp)} significa multiplicar ${base} por sí mismo ${exp} veces: ${potVal}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Cálculo de Potencias'
@@ -5516,11 +5597,11 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         return {
           id: qId,
           prompt: `Calcula el valor de esta potencia de base 10:`,
-          context: `10^${exp10} = ?`,
+          context: `10${sup(exp10)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: Math.pow(10, exp10).toString(),
-          explanation: `10^${exp10} equivale al número 1 seguido de ${exp10} ceros: ${Math.pow(10, exp10).toLocaleString('es-CL')}.`,
+          explanation: `10${sup(exp10)} equivale al número 1 seguido de ${exp10} ceros: ${Math.pow(10, exp10).toLocaleString('es-CL')}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Potencias de 10'
@@ -5529,14 +5610,14 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const bRep = randInt(2, 9);
         const eRep = randInt(3, 5);
         const prodStr = Array(eRep).fill(bRep).join(' × ');
-        const correct = `${bRep}^${eRep}`;
+        const correct = `${bRep}${sup(eRep)}`;
         return {
           id: qId,
           prompt: `¿Qué potencia representa la multiplicación iterada ${prodStr}?`,
           context: prodStr,
           visualType: 'none',
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(correct, [`${eRep}^${bRep}`, `${bRep}^${eRep + 1}`, `${bRep} × ${eRep}`, `${bRep}^${eRep - 1}`]),
+          options: uniqueMcOptions(correct, [`${eRep}${sup(bRep)}`, `${bRep}${sup(eRep + 1)}`, `${bRep} × ${eRep}`, `${bRep}${sup(eRep - 1)}`]),
           correctAnswer: correct,
           explanation: `La base es ${bRep} y se multiplica ${eRep} veces, por lo tanto se escribe ${correct}.`,
           oaCode: oa.code,
@@ -5583,11 +5664,11 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         return {
           id: qId,
           prompt: `Aplica la propiedad de multiplicación de potencias de igual base y calcula el resultado:`,
-          context: `${b1}^${e1} × ${b1}^${e2} = ?`,
+          context: `${b1}${sup(e1)} × ${b1}${sup(e2)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `Se conserva la base y se suman los exponentes: ${b1}^(${e1}+${e2}) = ${b1}^${e1 + e2} = ${ans}.`,
+          explanation: `Se conserva la base y se suman los exponentes (${e1} + ${e2} = ${e1 + e2}): ${b1}${sup(e1 + e2)} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Propiedades de Potencias'
@@ -5601,11 +5682,11 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         return {
           id: qId,
           prompt: `Aplica la propiedad de división de potencias de igual base y calcula el valor:`,
-          context: `${b1}^${e1} ÷ ${b1}^${e2} = ?`,
+          context: `${b1}${sup(e1)} ÷ ${b1}${sup(e2)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `Se conserva la base y se restan exponentes: ${b1}^(${e1}-${e2}) = ${b1}^${eDiff} = ${ans}.`,
+          explanation: `Se conserva la base y se restan exponentes (${e1} − ${e2} = ${eDiff}): ${b1}${sup(eDiff)} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: División de Potencias'
@@ -5643,9 +5724,9 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           cat: 'Nivel 3: Lado desde el Área'
         },
         {
-          prompt: `Una célula en laboratorio se duplica cada hora. Si al inicio había 1 célula y transcurren ${dias} horas, ¿cuántas células habrá (2^${dias})?`,
+          prompt: `Una célula en laboratorio se duplica cada hora. Si al inicio había 1 célula y transcurren ${dias} horas, ¿cuántas células habrá (2${sup(dias)})?`,
           ans: bacterias,
-          exp: `2^${dias} = ${bacterias} células.`,
+          exp: `2${sup(dias)} = ${bacterias} células.`,
           cat: 'Nivel 3: Crecimiento Exponencial'
         },
         {

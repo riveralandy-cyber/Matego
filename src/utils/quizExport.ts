@@ -16,6 +16,136 @@ import {
   WidthType,
 } from 'docx';
 import { Question } from '../types';
+import { splitMathSegments, hasMathSuperscript } from './mathFormatting';
+
+type PdfLine = Array<{ text: string; isSup: boolean }>;
+
+function layoutMathPdfLines(doc: jsPDF, text: string, maxWidth: number): PdfLine[] {
+  if (!hasMathSuperscript(text)) {
+    return doc.splitTextToSize(text, maxWidth).map((l: string) => [{ text: l, isSup: false }]);
+  }
+  const baseFontSize = doc.getFontSize();
+  const supFontSize = baseFontSize * 0.68;
+  const segments = splitMathSegments(text);
+  const units: Array<{ segs: PdfLine; isSpace: boolean; width: number }> = [];
+  let currentWord: PdfLine = [];
+
+  const flushWord = () => {
+    if (currentWord.length === 0) return;
+    let width = 0;
+    for (const s of currentWord) {
+      doc.setFontSize(s.isSup ? supFontSize : baseFontSize);
+      width += doc.getTextWidth(s.text);
+    }
+    doc.setFontSize(baseFontSize);
+    units.push({ segs: currentWord, isSpace: false, width });
+    currentWord = [];
+  };
+
+  for (const seg of segments) {
+    if (seg.isSup) {
+      currentWord.push(seg);
+      continue;
+    }
+    const parts = seg.text.split(/(\s+)/);
+    for (const part of parts) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) {
+        flushWord();
+        doc.setFontSize(baseFontSize);
+        units.push({
+          segs: [{ text: ' ', isSup: false }],
+          isSpace: true,
+          width: doc.getTextWidth(' '),
+        });
+      } else {
+        currentWord.push({ text: part, isSup: false });
+      }
+    }
+  }
+  flushWord();
+
+  const lines: PdfLine[] = [];
+  let curLine: PdfLine = [];
+  let curW = 0;
+
+  for (const u of units) {
+    if (curLine.length === 0 && u.isSpace) continue;
+    if (curW + u.width > maxWidth && curLine.length > 0 && !u.isSpace) {
+      if (curLine.length > 0 && !curLine[curLine.length - 1].isSup && curLine[curLine.length - 1].text === ' ') {
+        curLine.pop();
+      }
+      lines.push(curLine);
+      curLine = [...u.segs];
+      curW = u.width;
+    } else {
+      curLine.push(...u.segs);
+      curW += u.width;
+    }
+  }
+  if (curLine.length > 0) {
+    if (!curLine[curLine.length - 1].isSup && curLine[curLine.length - 1].text === ' ') {
+      curLine.pop();
+    }
+    lines.push(curLine);
+  }
+  return lines.length > 0 ? lines : [[{ text: '', isSup: false }]];
+}
+
+function drawMathPdfLines(
+  doc: jsPDF,
+  lines: PdfLine[],
+  x: number,
+  startY: number,
+  lineHeight: number,
+  align: 'left' | 'center' = 'left'
+): void {
+  const baseFontSize = doc.getFontSize();
+  const supFontSize = baseFontSize * 0.68;
+  const supLift = baseFontSize * 0.14;
+
+  lines.forEach((line, idx) => {
+    const lineY = startY + idx * lineHeight;
+    let totalW = 0;
+    if (align === 'center') {
+      for (const seg of line) {
+        doc.setFontSize(seg.isSup ? supFontSize : baseFontSize);
+        totalW += doc.getTextWidth(seg.text);
+      }
+      doc.setFontSize(baseFontSize);
+    }
+    let curX = align === 'center' ? x - totalW / 2 : x;
+    for (const seg of line) {
+      if (seg.isSup) {
+        doc.setFontSize(supFontSize);
+        doc.text(seg.text, curX, lineY - supLift);
+        curX += doc.getTextWidth(seg.text);
+        doc.setFontSize(baseFontSize);
+      } else {
+        doc.text(seg.text, curX, lineY);
+        curX += doc.getTextWidth(seg.text);
+      }
+    }
+  });
+}
+
+function buildDocxMathRuns(
+  text: string,
+  options: { bold?: boolean; italics?: boolean; size?: number; color?: string; font?: string }
+): TextRun[] {
+  const segments = splitMathSegments(text);
+  if (segments.length === 0) {
+    return [new TextRun({ text: '', ...options })];
+  }
+  return segments.map(
+    seg =>
+      new TextRun({
+        text: seg.text,
+        ...options,
+        superScript: seg.isSup || undefined,
+      })
+  );
+}
 
 export const MATECLIC_LOGO_PATH =
   '/assets/aistudio/Logo_Mateclic___19_Nov_2026__11.16_am_fde2aa63.png';
@@ -378,6 +508,17 @@ function getTableRepresentation(q: Question): {
     };
   }
 
+  if (q.visualType === 'tens_grouping_builder') {
+    const vd = q.visualData;
+    const total = Number(vd.totalCount ?? 14);
+    const plural = vd.itemPlural || 'objetos';
+    return {
+      title: vd.title || `Agrupar 1 decena con ${total} ${plural}`,
+      headers: ['Grupo de 1 Decena (10)', 'Unidades sueltas'],
+      rows: [['10 objetos agrupados: __________', 'Sueltos: __________']],
+    };
+  }
+
   return null;
 }
 
@@ -502,27 +643,29 @@ export async function exportQuizToPdf(
   // --- QUESTIONS ---
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i];
-    const promptLines = doc.splitTextToSize(`${i + 1}. ${q.prompt}`, contentW - 4);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    const promptLines = layoutMathPdfLines(doc, `${i + 1}. ${q.prompt}`, contentW - 4);
     const estHeight = 14 + promptLines.length * 4.5 + (q.visualType !== 'none' ? 42 : 0) + 18;
     ensureSpace(Math.min(estHeight, 95));
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(15, 23, 42);
-    doc.text(promptLines, margin, y);
+    drawMathPdfLines(doc, promptLines, margin, y, 4.6, 'left');
     y += promptLines.length * 4.6 + 1.5;
 
     if (q.context) {
       doc.setFont('courier', 'bold');
       doc.setFontSize(10.5);
       doc.setTextColor(67, 56, 202);
-      const ctxLines = doc.splitTextToSize(q.context, contentW - 12);
+      const ctxLines = layoutMathPdfLines(doc, q.context, contentW - 12);
       const boxH = ctxLines.length * 5 + 4;
       ensureSpace(boxH + 4);
       doc.setDrawColor(199, 210, 254);
       doc.setFillColor(238, 242, 255);
       doc.roundedRect(margin + 4, y, contentW - 8, boxH, 1.5, 1.5, 'FD');
-      doc.text(ctxLines, pageW / 2, y + 4.5, { align: 'center' });
+      drawMathPdfLines(doc, ctxLines, pageW / 2, y + 4.5, 5, 'center');
       y += boxH + 3;
     }
 
@@ -662,13 +805,13 @@ export async function exportQuizToPdf(
           oIdx + 1 < q.options.length
             ? `${String.fromCharCode(66 + oIdx)}) ${q.options[oIdx + 1]}`
             : '';
-        const leftLines = doc.splitTextToSize(leftOpt, colW);
-        const rightLines = rightOpt ? doc.splitTextToSize(rightOpt, colW) : [];
+        const leftLines = layoutMathPdfLines(doc, leftOpt, colW);
+        const rightLines = rightOpt ? layoutMathPdfLines(doc, rightOpt, colW) : [];
         const linesCount = Math.max(leftLines.length, rightLines.length);
         ensureSpace(linesCount * 4.5 + 2);
-        doc.text(leftLines, margin + 5, y);
+        drawMathPdfLines(doc, leftLines, margin + 5, y, 4.5, 'left');
         if (rightOpt) {
-          doc.text(rightLines, margin + 8 + colW, y);
+          drawMathPdfLines(doc, rightLines, margin + 8 + colW, y, 4.5, 'left');
         }
         y += linesCount * 4.5 + 1;
       }
@@ -710,7 +853,10 @@ export async function exportQuizToPdf(
         optLetter >= 0
           ? `${String.fromCharCode(65 + optLetter)}) ${q.correctAnswer}`
           : q.correctAnswer;
-      const expLines = doc.splitTextToSize(
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      const expLines = layoutMathPdfLines(
+        doc,
         `${idx + 1}. Respuesta: ${ansLabel}${q.explanation ? ` — ${q.explanation}` : ''}`,
         contentW
       );
@@ -718,7 +864,7 @@ export async function exportQuizToPdf(
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
       doc.setTextColor(30, 41, 59);
-      doc.text(expLines, margin, y);
+      drawMathPdfLines(doc, expLines, margin, y, 4.2, 'left');
       y += expLines.length * 4.2 + 2;
     });
   }
@@ -980,15 +1126,12 @@ export async function exportQuizToWord(
       new Paragraph({
         spacing: { before: 140, after: 80 },
         keepNext: true,
-        children: [
-          new TextRun({
-            text: `${i + 1}. ${q.prompt}`,
-            bold: true,
-            size: 21,
-            color: '0F172A',
-            font: 'Calibri',
-          }),
-        ],
+        children: buildDocxMathRuns(`${i + 1}. ${q.prompt}`, {
+          bold: true,
+          size: 21,
+          color: '0F172A',
+          font: 'Calibri',
+        }),
       })
     );
 
@@ -997,15 +1140,12 @@ export async function exportQuizToWord(
         new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { before: 40, after: 80 },
-          children: [
-            new TextRun({
-              text: q.context,
-              bold: true,
-              size: 22,
-              color: '4338CA',
-              font: 'Consolas',
-            }),
-          ],
+          children: buildDocxMathRuns(q.context, {
+            bold: true,
+            size: 22,
+            color: '4338CA',
+            font: 'Consolas',
+          }),
         })
       );
     }
@@ -1181,8 +1321,7 @@ export async function exportQuizToWord(
                 size: 20,
                 font: 'Calibri',
               }),
-              new TextRun({
-                text: opt,
+              ...buildDocxMathRuns(opt, {
                 size: 20,
                 font: 'Calibri',
               }),
@@ -1273,7 +1412,7 @@ export async function exportQuizToWord(
                 borders: { top: keyBorder, bottom: keyBorder, left: keyBorder, right: keyBorder },
                 children: [
                   new Paragraph({
-                    children: [new TextRun({ text: ansText, bold: true, size: 18, color: '047857' })],
+                    children: buildDocxMathRuns(ansText, { bold: true, size: 18, color: '047857' }),
                   }),
                 ],
               }),
@@ -1282,7 +1421,7 @@ export async function exportQuizToWord(
                 borders: { top: keyBorder, bottom: keyBorder, left: keyBorder, right: keyBorder },
                 children: [
                   new Paragraph({
-                    children: [new TextRun({ text: q.explanation || '', size: 17, color: '334155' })],
+                    children: buildDocxMathRuns(q.explanation || '', { size: 17, color: '334155' }),
                   }),
                 ],
               }),

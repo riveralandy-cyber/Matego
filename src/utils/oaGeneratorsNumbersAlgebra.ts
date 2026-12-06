@@ -5,12 +5,14 @@ import {
   OAGenFn,
   formatCLP,
   formatDec,
+  numberToSpanishWords,
   randChoice,
   randInt,
   shuffle,
   simplifyFrac,
   uniqueMcOptions,
 } from './oaGeneratorHelpers';
+import { toSuperscript as sup } from './mathFormatting';
 
 const makeKey = (grade: GradeLevel, code: string) => `${grade}::${code}`;
 
@@ -317,6 +319,1325 @@ const GENERATORS: Record<string, OAGenFn> = {
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Conteo y Secuencia',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 1° BÁSICO OA 08: Unidades y decenas en números del 0 al 20
+  // =========================================================
+  '1_basico::OA 08': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const obj = CONCRETE_OBJECTS[absV % CONCRETE_OBJECTS.length];
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+    const u = randInt(1, 9);
+    const n = 10 + u;
+
+    if (level === 'facil') {
+      const sub = absV % 4;
+      if (sub === 0) {
+        return {
+          id: qId,
+          prompt: `Observa los bloques multibase (1 barra de 10 y ${u} cubito${u === 1 ? '' : 's'} de 1). ¿Qué número representan en total?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens: 1, ones: u, showPlaceLabels: true },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `1 decena (10) y ${u} unidad${u === 1 ? '' : 'es'} forman el número ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Decena y Unidades con Bloques',
+        };
+      } else if (sub === 1) {
+        return {
+          id: qId,
+          prompt: `${name} agrupó 10 ${obj.plural} en una caja (1 decena) y dejó ${u} suelta${u === 1 ? '' : 's'}. ¿Cuántas ${obj.plural} hay en total?`,
+          visualType: 'object_collection',
+          visualData: {
+            item: obj.item,
+            count: n,
+            layout: 'two_groups',
+            groupACount: 10,
+            groupBCount: u,
+            groupALabel: '1 decena (10)',
+            groupBLabel: 'Unidades sueltas',
+          },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `1 decena (10) + ${u} unidad${u === 1 ? '' : 'es'} = ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Agrupar de a 10',
+        };
+      } else if (sub === 2) {
+        const askTens = absV % 8 < 4;
+        return {
+          id: qId,
+          prompt: askTens
+            ? `Observa los bloques que representan el número ${n}. ¿Cuántas DECENAS completas (barras de 10) tiene?`
+            : `Observa los bloques que representan el número ${n}. ¿Cuántas UNIDADES sueltas (cubitos de 1) tiene?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens: 1, ones: u, showPlaceLabels: true },
+          questionType: 'numeric',
+          correctAnswer: String(askTens ? 1 : u),
+          explanation: `En ${n} hay 1 decena (10) y ${u} unidad${u === 1 ? '' : 'es'}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Identificar Decena y Unidad',
+        };
+      } else {
+        const ans = `1 decena y ${u} unidad${u === 1 ? '' : 'es'}`;
+        return {
+          id: qId,
+          prompt: `¿Cómo se forma el número ${n} con decenas y unidades?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens: 1, ones: u, showPlaceLabels: false },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [
+            `${u} decenas y 1 unidad`,
+            `2 decenas y ${u} unidades`,
+            `1 decena y ${u === 9 ? 8 : u + 1} unidades`,
+          ]),
+          correctAnswer: ans,
+          explanation: `${n} tiene 1 decena (10) y ${u} unidad${u === 1 ? '' : 'es'}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Valor Posicional hasta 20',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 5;
+      if (sub === 0) {
+        const altU = u === 5 ? 4 : 5;
+        const pickA = absV % 2 === 0;
+        const target = pickA ? n : 10 + altU;
+        const ans = pickA ? 'Opción A' : 'Opción B';
+        return {
+          id: qId,
+          prompt: `Observa las dos representaciones con bloques multibase. ¿Cuál muestra exactamente ${target}?`,
+          visualType: 'base_ten_blocks',
+          visualData: {
+            layout: 'compare',
+            groupA: { tens: 1, ones: u, label: 'Opción A' },
+            groupB: { tens: 1, ones: altU, label: 'Opción B' },
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [
+            pickA ? 'Opción B' : 'Opción A',
+            'Ambas representan el mismo número',
+            'Ninguna de las dos',
+          ]),
+          correctAnswer: ans,
+          explanation: `La Opción A muestra 1 decena y ${u} unidades (${n}), y la Opción B muestra 1 decena y ${altU} unidades (${10 + altU}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparar Representaciones',
+        };
+      } else if (sub === 1 || sub === 4) {
+        const groupingPrompts = [
+          `En la mesa hay ${n} ${obj.plural}. Arrastra o toca 10 ${obj.plural} para guardarlas en la caja de 1 decena y deja sueltas las demás.`,
+          `${name} juntó ${n} ${obj.plural}. Mueve exactamente 10 a la caja de 1 decena y deja afuera las unidades sueltas.`,
+          `Organiza estas ${n} ${obj.plural}: agrupa 1 decena (10) dentro de la caja y deja el resto en objetos sueltos.`,
+        ];
+        const promptText = groupingPrompts[Math.floor(absV / 5) % groupingPrompts.length];
+        return {
+          id: qId,
+          prompt: promptText,
+          visualType: 'tens_grouping_builder',
+          visualData: {
+            item: obj.item,
+            totalCount: n,
+            itemPlural: obj.plural,
+            itemSingular: obj.singular,
+            title: `Agrupa 1 decena con ${n} ${obj.plural}`,
+          },
+          questionType: 'tens_grouping_builder',
+          correctAnswer: `10 en decena · ${u} sueltos`,
+          explanation: `Para formar 1 decena debes agrupar exactamente 10 ${obj.plural} dentro de la caja; así quedan ${n} − 10 = ${u} ${u === 1 ? obj.singular : obj.plural} sueltas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Agrupar Objetos en Decena',
+        };
+      } else if (sub === 2) {
+        return {
+          id: qId,
+          prompt: `En el número ${n}, el dígito 1 está en la posición de las DECENAS. ¿A cuántas unidades equivale ese 1?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens: 1, ones: u, showPlaceLabels: true },
+          questionType: 'numeric',
+          correctAnswer: '10',
+          explanation: `Una barra de decena equivale exactamente a 10 unidades.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Valor de la Decena',
+        };
+      } else {
+        const isTwenty = absV % 10 >= 5;
+        const targetN = isTwenty ? 20 : n;
+        const missing = isTwenty ? 0 : 10 - u;
+        return {
+          id: qId,
+          prompt: isTwenty
+            ? `¿Cuántas decenas completas forman el número 20?`
+            : `Si en la mesa hay 1 decena y ${u} unidades (${targetN}), ¿cuántos cubitos faltan para formar otra decena y llegar a 20?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens: isTwenty ? 2 : 1, ones: isTwenty ? 0 : u, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(isTwenty ? 2 : missing),
+          explanation: isTwenty
+            ? `20 equivale exactamente a 2 barras de decena (2 × 10 = 20).`
+            : `Para completar la segunda barra de 10 faltan 10 − ${u} = ${missing} cubitos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Completar Decenas',
+        };
+      }
+    } else {
+      const sub = absV % 3;
+      if (sub === 0) {
+        const altU = randInt(1, 9);
+        const total = 10 + altU;
+        return {
+          id: qId,
+          prompt: `${name} juntó ${total} lápices y los guardó en cajas de 10 lápices cada una. ¿Cuántas cajas llenó y cuántos lápices quedaron sueltos?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            `1 caja llena y ${altU} sueltos`,
+            [
+              `${altU} cajas llenas y 1 suelto`,
+              `2 cajas llenas y ${altU} sueltos`,
+              `1 caja llena y ${altU === 9 ? 8 : altU + 1} sueltos`,
+            ]
+          ),
+          correctAnswer: `1 caja llena y ${altU} sueltos`,
+          explanation: `Como ${total} = 10 + ${altU}, se forma 1 decena (1 caja) y quedan ${altU} lápices sueltos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Agrupación en Decenas',
+        };
+      } else if (sub === 1) {
+        const wrongNum = u * 10 + 1;
+        return {
+          id: qId,
+          prompt: `${name} dice que el número ${n} tiene "${u} decenas y 1 unidad". ¿Qué número describió realmente ${name} sin darse cuenta?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(wrongNum),
+          explanation: `${u} decenas (${u * 10}) más 1 unidad forman el ${wrongNum}, en cambio ${n} tiene 1 decena y ${u} unidades.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Valor Posicional Invertido',
+        };
+      } else {
+        const loose = randInt(12, 19);
+        return {
+          id: qId,
+          prompt: `En una bolsa hay ${loose} cubitos sueltos. Si ${name} canjea 10 cubitos por 1 barra de decena, ¿cuántos cubitos sueltos le quedan?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(loose - 10),
+          explanation: `Al cambiar 10 cubitos por 1 barra de decena, quedan ${loose} − 10 = ${loose - 10} cubitos sueltos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Canje de Unidades a Decena',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 2° BÁSICO OA 02: Lectura y representación de números hasta 100
+  // (Bloques multibase decenas/unidades y lectura/escritura, SIN problemas de suma)
+  // =========================================================
+  '2_basico::OA 02': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+    const buildNumDistractors = (target: number): string[] => {
+      const tens = Math.floor(target / 10);
+      const ones = target % 10;
+      const swapped = tens > 0 && ones > 0 && tens !== ones ? ones * 10 + tens : target + 10;
+      const candidates = [
+        swapped,
+        target + 10,
+        target - 10,
+        target + 1,
+        target - 1,
+        target === 100 ? 10 : target < 10 ? target * 10 : ones,
+        target + 2,
+      ].filter(x => x >= 0 && x <= 100 && x !== target);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 4) {
+        const extra = randInt(1, 100);
+        if (extra !== target && !unique.includes(extra)) unique.push(extra);
+      }
+      return unique.map(String);
+    };
+
+    if (level === 'facil') {
+      const sub = absV % 5;
+      const alt = Math.floor(absV / 5) % 2;
+      if (sub === 0) {
+        const tens = randInt(1, 9);
+        const ones = randInt(0, 9);
+        const n = tens * 10 + ones;
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `Observa los bloques multibase (barras de 10 y cubitos de 1). ¿Qué número representan en total?`
+            : `Cuenta las barras de decena y los cubitos de unidad del dibujo. ¿Cuál número está representado?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens, ones, showPlaceLabels: true },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `Hay ${tens} barra${tens === 1 ? '' : 's'} de decena (${tens * 10}) y ${ones} cubito${ones === 1 ? '' : 's'} de unidad (${ones}), formando el ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Bloques Multibase hasta 100',
+        };
+      } else if (sub === 1) {
+        const tens = randInt(1, 9);
+        const ones = randInt(1, 9);
+        const n = tens * 10 + ones;
+        const words = numberToSpanishWords(n);
+        const distNums = buildNumDistractors(n).slice(0, 3).map(x => numberToSpanishWords(Number(x)));
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `Observa los bloques multibase. ¿Cómo se escribe con palabras el número representado?`
+            : `Mira las barras de decena y los cubitos de unidad. Selecciona el nombre correcto del número:`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens, ones, showPlaceLabels: false },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(words, distNums),
+          correctAnswer: words,
+          explanation: `${tens} decenas y ${ones} unidades forman ${n}, que se escribe "${words}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Lectura de Bloques Multibase',
+        };
+      } else if (sub === 2) {
+        const poolTricky = [0, 15, 20, 27, 30, 38, 40, 46, 50, 59, 60, 64, 70, 75, 80, 83, 90, 96, 100];
+        const n = alt === 0 ? randInt(11, 99) : poolTricky[(absV + randInt(0, 5)) % poolTricky.length];
+        const words = numberToSpanishWords(n);
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `Escribe en cifras el siguiente número leído en palabras:`
+            : `Lee el número escrito con palabras y anótalo usando cifras:`,
+          context: `"${words}"`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `La escritura "${words}" corresponde al número ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Escritura en Cifras',
+        };
+      } else if (sub === 3) {
+        const n = alt === 0 ? randInt(12, 99) : randChoice([14, 19, 28, 30, 47, 50, 68, 74, 80, 92, 100]);
+        const words = numberToSpanishWords(n);
+        const distWords = buildNumDistractors(n).slice(0, 3).map(x => numberToSpanishWords(Number(x)));
+        return {
+          id: qId,
+          prompt: `¿Cómo se lee correctamente el número ${n}?`,
+          context: String(n),
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(words, distWords),
+          correctAnswer: words,
+          explanation: `El número ${n} se lee "${words}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Lectura en Palabras',
+        };
+      } else {
+        const tens = randInt(2, 9);
+        let ones = randInt(1, 9);
+        if (tens === ones) ones = (tens % 9) + 1;
+        const n = tens * 10 + ones;
+        const swap = ones * 10 + tens;
+        const ans = `${tens} barras de decena y ${ones} cubito${ones === 1 ? '' : 's'} de unidad`;
+        const alt1 = `${ones} barras de decena y ${tens} cubito${tens === 1 ? '' : 's'} de unidad`;
+        const alt2 = `${Math.max(1, tens - 1)} barras de decena y ${ones} cubito${ones === 1 ? '' : 's'} de unidad`;
+        const alt3 = `${tens} barras de decena y ${(ones % 9) + 1} cubitos de unidad`;
+        const alt4 = `${tens === 9 ? 8 : tens + 1} barras de decena y ${ones} cubito${ones === 1 ? '' : 's'} de unidad`;
+        return {
+          id: qId,
+          prompt: `¿Con qué bloques multibase se representa exactamente el número ${n}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [alt1, alt2, alt3], [alt4]),
+          correctAnswer: ans,
+          explanation: `En ${n}, el dígito ${tens} indica ${tens} decenas (barras de 10) y ${ones} indica ${ones} unidades (cubitos de 1). (${alt1} formaría ${swap}).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Representación Multibase',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 5;
+      const alt = Math.floor(absV / 5) % 2;
+      if (sub === 0) {
+        const tens = randInt(2, 8);
+        let ones = randInt(1, 8);
+        if (tens === ones) ones = (tens % 8) + 1;
+        const n = tens * 10 + ones;
+        const words = numberToSpanishWords(n);
+        const pickA = absV % 2 === 0;
+        const groupA = pickA ? { tens, ones, label: 'Opción A' } : { tens: ones, ones: tens, label: 'Opción A' };
+        const groupB = pickA ? { tens: ones, ones: tens, label: 'Opción B' } : { tens, ones, label: 'Opción B' };
+        const ans = pickA ? 'Solo la Opción A' : 'Solo la Opción B';
+        return {
+          id: qId,
+          prompt: `Observa las dos tarjetas con bloques multibase. ¿Cuál representa exactamente al número "${words}"?`,
+          visualType: 'base_ten_blocks',
+          visualData: { layout: 'compare', groupA, groupB },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [
+            pickA ? 'Solo la Opción B' : 'Solo la Opción A',
+            'Ambas tarjetas representan ese número',
+            'Ninguna de las dos tarjetas',
+          ]),
+          correctAnswer: ans,
+          explanation: `"${words}" es ${n} (${tens} barras de decena y ${ones} cubitos de unidad), que corresponde a ${ans.toLowerCase()}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparar Bloques Multibase',
+        };
+      } else if (sub === 1) {
+        // Non-canonical multibase representation (e.g., 2 tens + 14 ones = 34)
+        const targetTens = randInt(2, 8);
+        const ones = randInt(1, 8);
+        const n = targetTens * 10 + ones;
+        const shownTens = targetTens - 1;
+        const shownOnes = ones + 10;
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `Observa estos bloques multibase (hay más de 9 cubitos sueltos sin agrupar). ¿Qué número en total representan?`
+            : `Cuenta las barras de 10 y todos los cubitos de 1 del dibujo (puedes agrupar 10 cubitos en una decena). ¿Qué número forman?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens: shownTens, ones: shownOnes, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `Hay ${shownTens} barras de 10 (${shownTens * 10}) y ${shownOnes} cubitos de 1. Al agrupar 10 cubitos en 1 decena se obtienen ${targetTens} decenas y ${ones} unidades = ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Equivalencias Multibase',
+        };
+      } else if (sub === 2) {
+        const tens = randInt(1, 9);
+        const ones = randInt(0, 9);
+        const n = tens * 10 + ones;
+        const words = numberToSpanishWords(n);
+        const askTens = alt === 0;
+        return {
+          id: qId,
+          prompt: askTens
+            ? `En el cartel aparece escrito el número "${words}". ¿Qué dígito ocupa el lugar de las DECENAS?`
+            : `En la ficha dice "${words}". ¿Qué dígito corresponde al lugar de las UNIDADES?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens, ones, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(askTens ? tens : ones),
+          explanation: `Los bloques muestran ${tens} barras de decena y ${ones} cubitos de unidad, que forman ${n} ("${words}").`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Lectura y Valor Posicional',
+        };
+      } else if (sub === 3) {
+        const d1 = randInt(1, 9);
+        let d2 = randInt(1, 9);
+        if (d1 === d2) d2 = (d1 % 9) + 1;
+        const maxNum = Number([d1, d2].sort((a, b) => b - a).join(''));
+        const minNum = Number([d1, d2].sort((a, b) => a - b).join(''));
+        const askMax = alt === 0;
+        return {
+          id: qId,
+          prompt: `Con las dos tarjetas de dígitos [ ${d1} ] y [ ${d2} ] usadas una sola vez, ¿cuál es el ${askMax ? 'MAYOR' : 'MENOR'} número de dos cifras que puedes formar?`,
+          context: `Tarjetas: [ ${d1} ] [ ${d2} ]`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(askMax ? maxNum : minNum),
+          explanation: `Colocando el dígito ${askMax ? 'mayor' : 'menor'} en las decenas se forma ${askMax ? maxNum : minNum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Construcción con Dígitos',
+        };
+      } else {
+        const tricky = randChoice([14, 16, 20, 30, 41, 50, 60, 61, 70, 80, 90, 100]);
+        const words = numberToSpanishWords(tricky);
+        return {
+          id: qId,
+          prompt: `Selecciona la escritura en cifras que representa exactamente el número "${words}":`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(tricky), buildNumDistractors(tricky)),
+          correctAnswer: String(tricky),
+          explanation: `El nombre "${words}" corresponde en cifras a ${tricky}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Lectura Precisa hasta 100',
+        };
+      }
+    } else {
+      const sub = absV % 6;
+      const alt = Math.floor(absV / 6) % 2;
+      if (sub === 0) {
+        const targetTens = randInt(3, 8);
+        const ones = randInt(2, 8);
+        const n = targetTens * 10 + ones;
+        const useCanje = alt === 1;
+        const showT = useCanje ? targetTens - 1 : targetTens;
+        const showO = useCanje ? ones + 10 : ones;
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `En la sala de 2° básico, ${name} representó con bloques multibase la cantidad de libros de la biblioteca de aula (ver figura). ¿Cuántos libros representó?`
+            : `Para registrar cuántos estudiantes asistieron al acto escolar, ${name} colocó sobre la mesa estos bloques multibase. ¿Cuántos estudiantes asistieron?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens: showT, ones: showO, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `${showT} barras de decena (${showT * 10}) y ${showO} cubitos de unidad (${showO}) equivalen al número ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Representación Multibase en Contexto',
+        };
+      } else if (sub === 1) {
+        const d = randInt(2, 9);
+        let u = randInt(1, 9);
+        if (d === u) u = (d % 9) + 1;
+        const n = d * 10 + u;
+        const wrongN = u * 10 + d;
+        const words = numberToSpanishWords(n);
+        if (alt === 0) {
+          return {
+            id: qId,
+            prompt: `La profesora pidió representar con bloques multibase el número "${words}". Si ${name} puso ${u} barras de decena y ${d} cubitos de unidad, ¿qué número representó en realidad?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(wrongN),
+            explanation: `Al colocar ${u} decenas y ${d} unidades formó el número ${wrongN}, cuando "${words}" es ${n} (${d} decenas y ${u} unidades).`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Análisis de Error Multibase',
+          };
+        } else {
+          const ans = `Poner ${d} barras de decena y ${u} cubitos de unidad`;
+          return {
+            id: qId,
+            prompt: `${name} quería representar el número "${words}" con bloques multibase, pero colocó ${u} barras de decena y ${d} cubitos de unidad. ¿Qué debe hacer para corregirlo?`,
+            visualType: 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(ans, [
+              `Poner ${u} barras de decena y ${d} cubitos de unidad`,
+              `Agregar ${d} barras de decena más`,
+              `Dejar solo ${d + u} cubitos de unidad`,
+            ]),
+            correctAnswer: ans,
+            explanation: `"${words}" corresponde a ${n}, que se representa con ${d} barras de decena y ${u} cubitos de unidad.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Corrección de Representación',
+          };
+        }
+      } else if (sub === 2) {
+        const tens = randInt(2, 9);
+        const ones = randInt(1, 9);
+        const n = tens * 10 + ones;
+        const words = numberToSpanishWords(n);
+        const distWords = buildNumDistractors(n).slice(0, 3).map(x => numberToSpanishWords(Number(x)));
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `${name} armó con bloques multibase el número de su departamento (ver imagen). ¿Cómo se escribe ese número con palabras en la puerta?`
+            : `El curso representó con bloques multibase el número del casillero escolar. ¿Cómo se lee ese número con palabras?`,
+          visualType: 'base_ten_blocks',
+          visualData: { tens, ones, showPlaceLabels: false },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(words, distWords),
+          correctAnswer: words,
+          explanation: `Los bloques representan ${n} (${tens} decenas y ${ones} unidades), que se lee "${words}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Bloques Multibase a Palabras',
+        };
+      } else if (sub === 3) {
+        const n = randChoice([19, 27, 30, 48, 54, 60, 73, 85, 90, 97, 100]);
+        const words = numberToSpanishWords(n);
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `El boleto de la rifa escolar de ${name} dice impreso en letras "${words}". ¿Qué número en cifras debe buscar en la lista de resultados?`
+            : `En la puerta de la sala de computación hay un letrero que dice "Sala ${words}". ¿Qué número en cifras corresponde a esa sala?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `"${words}" escrito con cifras es ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Lectura de Números Cotidianos',
+        };
+      } else if (sub === 4) {
+        // Pure multibase equivalence in classroom workshop (no arithmetic story, pure block representation!)
+        const targetD = randInt(3, 8);
+        const targetU = randInt(1, 9);
+        const n = targetD * 10 + targetU;
+        const words = numberToSpanishWords(n);
+        const haveD = randInt(1, targetD - 1);
+        const neededOnes = n - haveD * 10;
+        return {
+          id: qId,
+          prompt: `En un taller con material multibase, ${name} solo tiene ${haveD} barra${haveD === 1 ? '' : 's'} de decena (de 10) y bastantes cubitos de unidad (de 1). Para representar el número "${words}", ¿cuántos cubitos de unidad necesitará usar junto a esas barras?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(neededOnes),
+          explanation: `"${words}" es ${n}. Con ${haveD} barra${haveD === 1 ? '' : 's'} de 10 ya tiene ${haveD * 10}, por lo que necesita ${neededOnes} cubitos de unidad para representar ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Canje y Representación Multibase',
+        };
+      } else {
+        const tens = randInt(2, 9);
+        const ones = randInt(0, 9);
+        const n = tens * 10 + ones;
+        const words = numberToSpanishWords(n);
+        const askTens = alt === 0;
+        return {
+          id: qId,
+          prompt: askTens
+            ? `En la camiseta deportiva de ${name} aparece el número "${words}". ¿Qué dígito ocupa el lugar de las DECENAS en su camiseta?`
+            : `El número de la casa de ${name} se lee "${words}". ¿Qué dígito va en la posición de las UNIDADES?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(askTens ? tens : ones),
+          explanation: `"${words}" es ${n}: tiene ${tens} en las decenas y ${ones} en las unidades.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Interpretación Numérica en Contexto',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 3° BÁSICO OA 02: Lectura y escritura de números hasta 1.000
+  // (Bloques base 10 centenas/decenas/unidades y palabras/cifras, SIN problemas de suma)
+  // =========================================================
+  '3_basico::OA 02': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+    const build3DDistractors = (target: number): string[] => {
+      const c = Math.floor(target / 100);
+      const d = Math.floor((target % 100) / 10);
+      const u = target % 10;
+      const swapDU = c * 100 + u * 10 + d;
+      const swapCD = d > 0 ? d * 100 + c * 10 + u : target + 100;
+      const dropZero = Number(String(target).replace(/0/g, '')) || target + 10;
+      const candidates = [
+        swapDU,
+        swapCD,
+        dropZero,
+        target + 100,
+        target - 100,
+        target + 10,
+        target - 10,
+        target === 1000 ? 100 : target + 1,
+      ].filter(x => x >= 10 && x <= 1000 && x !== target);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 4) {
+        const extra = randInt(100, 999);
+        if (extra !== target && !unique.includes(extra)) unique.push(extra);
+      }
+      return unique.map(String);
+    };
+
+    if (level === 'facil') {
+      const sub = absV % 5;
+      const alt = Math.floor(absV / 5) % 2;
+      if (sub === 0) {
+        const hundreds = randInt(1, 6);
+        const tens = randInt(0, 7);
+        const ones = randInt(0, 8);
+        const n = hundreds * 100 + tens * 10 + ones;
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `Observa los bloques base 10 (placas de 100, barras de 10 y cubitos de 1). ¿Qué número representan en total?`
+            : `Cuenta las centenas, decenas y unidades representadas con bloques base 10. ¿Qué número forman?`,
+          visualType: 'base_ten_blocks',
+          visualData: { hundreds, tens, ones, showPlaceLabels: true },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `${hundreds} centena${hundreds === 1 ? '' : 's'} (${hundreds * 100}) + ${tens} decena${tens === 1 ? '' : 's'} (${tens * 10}) + ${ones} unidad${ones === 1 ? '' : 'es'} = ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Bloques Base 10 hasta 1.000',
+        };
+      } else if (sub === 1) {
+        const hundreds = randInt(1, 5);
+        const tens = randInt(1, 6);
+        const ones = randInt(1, 8);
+        const n = hundreds * 100 + tens * 10 + ones;
+        const words = numberToSpanishWords(n);
+        const distWords = build3DDistractors(n).slice(0, 3).map(x => numberToSpanishWords(Number(x)));
+        return {
+          id: qId,
+          prompt: `Observa los bloques base 10 del dibujo. ¿Cómo se escribe con palabras el número representado?`,
+          visualType: 'base_ten_blocks',
+          visualData: { hundreds, tens, ones, showPlaceLabels: false },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(words, distWords),
+          correctAnswer: words,
+          explanation: `Los bloques representan ${n}, que se escribe "${words}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Lectura de Bloques Base 10',
+        };
+      } else if (sub === 2) {
+        const tricky3D = [105, 208, 304, 430, 507, 620, 700, 809, 950, 1000];
+        const n = alt === 0 ? randInt(101, 999) : randChoice(tricky3D);
+        const words = numberToSpanishWords(n);
+        return {
+          id: qId,
+          prompt: `Escribe con cifras el número expresado en palabras:`,
+          context: `"${words}"`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `"${words}" en cifras se escribe ${n === 1000 ? '1.000' : n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Escritura en Cifras hasta 1.000',
+        };
+      } else if (sub === 3) {
+        const n = alt === 0 ? randInt(112, 995) : randChoice([104, 209, 340, 508, 670, 803, 900, 1000]);
+        const words = numberToSpanishWords(n);
+        const distWords = build3DDistractors(n).slice(0, 3).map(x => numberToSpanishWords(Number(x)));
+        return {
+          id: qId,
+          prompt: `¿Cómo se lee correctamente el número ${n.toLocaleString('es-CL')}?`,
+          context: n.toLocaleString('es-CL'),
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(words, distWords),
+          correctAnswer: words,
+          explanation: `El número ${n.toLocaleString('es-CL')} se lee "${words}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Lectura en Palabras',
+        };
+      } else {
+        const c = randInt(2, 8);
+        let d = randInt(0, 9);
+        if (d === c) d = (c + 1) % 10;
+        let u = randInt(1, 9);
+        if (u === d) u = (d % 9) + 1;
+        const n = c * 100 + d * 10 + u;
+        const ans = `${c} placas de 100, ${d} barras de 10 y ${u} cubitos de 1`;
+        return {
+          id: qId,
+          prompt: `¿Con qué bloques base 10 se representa exactamente el número ${n}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            ans,
+            [
+              `${d === 0 ? 1 : d} placas de 100, ${c} barras de 10 y ${u} cubitos de 1`,
+              `${c} placas de 100, ${u} barras de 10 y ${d} cubitos de 1`,
+              `${c} placas de 100, ${(d + 1) % 10} barras de 10 y ${u} cubitos de 1`,
+            ],
+            [
+              `${c - 1} placas de 100, ${d} barras de 10 y ${u} cubitos de 1`,
+              `${c + 1} placas de 100, ${d} barras de 10 y ${u} cubitos de 1`,
+            ]
+          ),
+          correctAnswer: ans,
+          explanation: `${n} tiene ${c} centenas (placas de 100), ${d} decenas (barras de 10) y ${u} unidades (cubitos de 1).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Representación Base 10',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 5;
+      const alt = Math.floor(absV / 5) % 2;
+      if (sub === 0) {
+        const c = randInt(1, 5);
+        let d = randInt(1, 5);
+        const u = randInt(1, 5);
+        if (d === c) d = (c % 5) + 1;
+        const n = c * 100 + d * 10 + u;
+        const words = numberToSpanishWords(n);
+        const pickA = absV % 2 === 0;
+        const gGood = { hundreds: c, tens: d, ones: u };
+        const gBad = { hundreds: d, tens: c, ones: u };
+        const ans = pickA ? 'Solo la Opción A' : 'Solo la Opción B';
+        return {
+          id: qId,
+          prompt: `Observa las dos tarjetas con bloques base 10. ¿Cuál representa exactamente al número "${words}"?`,
+          visualType: 'base_ten_blocks',
+          visualData: {
+            layout: 'compare',
+            groupA: { ...(pickA ? gGood : gBad), label: 'Opción A' },
+            groupB: { ...(pickA ? gBad : gGood), label: 'Opción B' },
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [
+            pickA ? 'Solo la Opción B' : 'Solo la Opción A',
+            'Ambas representan el mismo número',
+            'Ninguna de las dos',
+          ]),
+          correctAnswer: ans,
+          explanation: `"${words}" es ${n} (${c} placas de 100, ${d} barras de 10 y ${u} cubitos de 1).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparar Bloques Base 10',
+        };
+      } else if (sub === 1) {
+        // Non-canonical base 10 exchange (e.g., 2 placas + 12 barras + 4 cubitos = 324)
+        const targetC = randInt(2, 6);
+        const targetD = randInt(1, 6);
+        const u = randInt(1, 8);
+        const n = targetC * 100 + targetD * 10 + u;
+        const shownC = targetC - 1;
+        const shownD = targetD + 10;
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `Observa estos bloques base 10 (hay más de 9 barras de decena sin agrupar en placa). ¿Qué número en total representan?`
+            : `Si agrupas 10 barras de decena como 1 placa de centena en este dibujo, ¿qué número total queda representado?`,
+          visualType: 'base_ten_blocks',
+          visualData: { hundreds: shownC, tens: shownD, ones: u, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `${shownC} placas (${shownC * 100}) + ${shownD} barras (${shownD * 10}) + ${u} cubitos = ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Equivalencias Base 10',
+        };
+      } else if (sub === 2) {
+        const tricky = randChoice([105, 207, 309, 402, 506, 608, 740, 801, 905, 1000]);
+        const words = numberToSpanishWords(tricky);
+        const dist = build3DDistractors(tricky).map(x => Number(x).toLocaleString('es-CL'));
+        return {
+          id: qId,
+          prompt: `Selecciona la escritura en cifras correcta para "${words}":`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(tricky.toLocaleString('es-CL'), dist),
+          correctAnswer: tricky.toLocaleString('es-CL'),
+          explanation: `"${words}" se escribe en cifras como ${tricky.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Ceros Intermedios hasta 1.000',
+        };
+      } else if (sub === 3) {
+        const d1 = randInt(1, 9);
+        let d2 = randInt(0, 9);
+        if (d2 === d1) d2 = (d1 + 2) % 10;
+        let d3 = randInt(1, 9);
+        if (d3 === d1 || d3 === d2) d3 = ((Math.max(d1, d2) + 1) % 9) + 1;
+        const digits = [d1, d2, d3];
+        const maxNum = Number([...digits].sort((a, b) => b - a).join(''));
+        const nonZero = digits.filter(x => x > 0).sort((a, b) => a - b);
+        const zeros = digits.filter(x => x === 0);
+        const minNum = Number([nonZero[0], ...zeros, ...nonZero.slice(1)].join(''));
+        const askMax = alt === 0;
+        return {
+          id: qId,
+          prompt: `Usando las tarjetas [ ${digits.join(' ] [ ')} ] una sola vez, ¿cuál es el ${askMax ? 'MAYOR' : 'MENOR'} número de tres cifras que puedes formar?`,
+          context: `Tarjetas: [ ${digits.join(' ] [ ')} ]`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(askMax ? maxNum : minNum),
+          explanation: `Ordenando las tarjetas ${askMax ? 'de mayor a menor' : 'de menor a mayor (sin comenzar con 0)'} se obtiene ${askMax ? maxNum : minNum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Formación de Números de 3 Cifras',
+        };
+      } else {
+        const c = randInt(2, 8);
+        const d = randInt(0, 9);
+        const u = randInt(1, 9);
+        const n = c * 100 + d * 10 + u;
+        const words = numberToSpanishWords(n);
+        const pos = alt === 0 ? 'CENTENAS' : 'DECENAS';
+        return {
+          id: qId,
+          prompt: `El número escrito en la ficha dice "${words}". ¿Qué dígito ocupa el lugar de las ${pos}?`,
+          visualType: 'base_ten_blocks',
+          visualData: { hundreds: c, tens: d, ones: u, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(alt === 0 ? c : d),
+          explanation: `"${words}" es ${n}, donde el dígito de las ${pos.toLowerCase()} es ${alt === 0 ? c : d}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Lectura y Posición',
+        };
+      }
+    } else {
+      const sub = absV % 6;
+      const alt = Math.floor(absV / 6) % 2;
+      if (sub === 0) {
+        const targetC = randInt(2, 6);
+        const d = randInt(1, 6);
+        const u = randInt(1, 8);
+        const n = targetC * 100 + d * 10 + u;
+        const showC = alt === 1 ? targetC - 1 : targetC;
+        const showD = alt === 1 ? d + 10 : d;
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `En la biblioteca de la escuela, ${name} representó con bloques base 10 la cantidad total de cuentos disponibles (ver imagen). ¿Cuántos cuentos hay?`
+            : `${name} representó con placas de 100, barras de 10 y cubitos de 1 la cantidad de puntos que reunió su alianza en el aniversario. ¿Qué puntaje representó?`,
+          visualType: 'base_ten_blocks',
+          visualData: { hundreds: showC, tens: showD, ones: u, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `${showC} placas (${showC * 100}) + ${showD} barras (${showD * 10}) + ${u} cubitos = ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Representación Base 10 en Contexto',
+        };
+      } else if (sub === 1) {
+        const c = randInt(2, 8);
+        const d = randInt(1, 8);
+        let u = randInt(1, 9);
+        if (u === d) u = (d % 9) + 1;
+        const n = c * 100 + d * 10 + u;
+        const wrongN = c * 100 + u * 10 + d;
+        const words = numberToSpanishWords(n);
+        return {
+          id: qId,
+          prompt: `Para representar "${words}" con bloques base 10, ${name} colocó ${c} placas de 100, ${u} barras de 10 y ${d} cubitos de 1. ¿Qué número representó realmente por error?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(wrongN),
+          explanation: `Puso ${u} en las decenas y ${d} en las unidades, representando ${wrongN} en lugar de ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Detección de Error Base 10',
+        };
+      } else if (sub === 2) {
+        const hundreds = randInt(2, 5);
+        const tens = randInt(1, 6);
+        const ones = randInt(1, 7);
+        const n = hundreds * 100 + tens * 10 + ones;
+        const words = numberToSpanishWords(n);
+        const distWords = build3DDistractors(n).slice(0, 3).map(x => numberToSpanishWords(Number(x)));
+        return {
+          id: qId,
+          prompt: `${name} armó con bloques base 10 el número del bus escolar que debe tomar (ver imagen). ¿Cómo se lee ese número con palabras?`,
+          visualType: 'base_ten_blocks',
+          visualData: { hundreds, tens, ones, showPlaceLabels: false },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(words, distWords),
+          correctAnswer: words,
+          explanation: `Los bloques muestran ${n} (${hundreds} centenas, ${tens} decenas y ${ones} unidades), que se lee "${words}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Bloques Base 10 a Palabras',
+        };
+      } else if (sub === 3) {
+        const n = randChoice([204, 309, 450, 508, 603, 780, 805, 901, 1000]);
+        const words = numberToSpanishWords(n);
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `En un diploma del concurso escolar aparece escrito el folio "${words}". ¿Qué número en cifras debe registrar la secretaría?`
+            : `En la carátula de una enciclopedia infantil dice "Página ${words}". ¿Qué número en cifras debe buscar ${name}?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `"${words}" escrito con cifras es ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Traducción Palabras a Cifras',
+        };
+      } else if (sub === 4) {
+        const targetC = randInt(3, 7);
+        const targetD = randInt(2, 6);
+        const targetU = randInt(1, 9);
+        const n = targetC * 100 + targetD * 10 + targetU;
+        const words = numberToSpanishWords(n);
+        const haveC = targetC - 1;
+        const neededTens = 10 + targetD;
+        return {
+          id: qId,
+          prompt: `En un juego con material base 10, ${name} debe representar el número "${words}". Si solo tiene ${haveC} placas de 100 y ${targetU} cubitos de 1, ¿cuántas barras de 10 necesitará en total para completar la representación?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(neededTens),
+          explanation: `"${words}" es ${n}. Como le falta 1 placa de 100 (que equivale a 10 barras de 10), necesitará 10 + ${targetD} = ${neededTens} barras de 10.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Canje Centenas y Decenas',
+        };
+      } else {
+        const c = randInt(2, 8);
+        const d = randInt(0, 9);
+        const u = randInt(1, 9);
+        const n = c * 100 + d * 10 + u;
+        const words = numberToSpanishWords(n);
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `El número de la casa de ${name} está escrito con palabras en una placa de madera: "${words}". ¿Cuál es el dígito de las CENTENAS?`
+            : `La entrada de ${name} al museo tiene impreso el número "${words}". ¿Cuál es el dígito de las DECENAS en su entrada?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(alt === 0 ? c : d),
+          explanation: `"${words}" equivale a ${n}: ${c} centenas, ${d} decenas y ${u} unidades.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Lectura y Posición en Contexto',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 4° BÁSICO OA 01: Números hasta el 10.000 y valor posicional
+  // (Representación con bloques base 10 hasta UM, lectura/escritura, orden y descomposición)
+  // =========================================================
+  '4_basico::OA 01': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+    const build4DDistractors = (target: number): string[] => {
+      const um = Math.floor(target / 1000);
+      const c = Math.floor((target % 1000) / 100);
+      const d = Math.floor((target % 100) / 10);
+      const u = target % 10;
+      const candidates = [
+        c * 1000 + um * 100 + d * 10 + u,
+        um * 1000 + d * 100 + c * 10 + u,
+        um * 1000 + c * 100 + u * 10 + d,
+        target + 1000,
+        target - 1000,
+        target + 100,
+        Number(String(target).replace(/0/g, '')) || target + 10,
+      ].filter(x => x >= 100 && x <= 10000 && x !== target);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 4) {
+        const extra = randInt(1000, 9999);
+        if (extra !== target && !unique.includes(extra)) unique.push(extra);
+      }
+      return unique.map(String);
+    };
+
+    if (level === 'facil') {
+      const sub = absV % 5;
+      if (sub === 0) {
+        const th = randInt(1, 4);
+        const h = randInt(1, 4);
+        const t = randInt(0, 5);
+        const o = randInt(1, 6);
+        const n = th * 1000 + h * 100 + t * 10 + o;
+        return {
+          id: qId,
+          prompt: `Observa los bloques base 10 (cubos de 1.000, placas de 100, barras de 10 y cubitos de 1). ¿Qué número representan en total?`,
+          visualType: 'base_ten_blocks',
+          visualData: { thousands: th, hundreds: h, tens: t, ones: o, showPlaceLabels: true },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `${th} UM (${th * 1000}) + ${h} C (${h * 100}) + ${t} D (${t * 10}) + ${o} U = ${n.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Bloques Base 10 hasta 10.000',
+        };
+      } else if (sub === 1) {
+        const um = randInt(1, 9);
+        const c = randInt(0, 9);
+        const d = randInt(0, 9);
+        const u = randInt(1, 9);
+        const n = um * 1000 + c * 100 + d * 10 + u;
+        const askUM = absV % 10 < 5;
+        return {
+          id: qId,
+          prompt: `En el número ${n.toLocaleString('es-CL')}, ¿cuál es el VALOR POSICIONAL del dígito ubicado en las ${askUM ? 'UNIDADES DE MIL (UM)' : 'CENTENAS (C)'}?`,
+          context: n.toLocaleString('es-CL'),
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(askUM ? um * 1000 : c * 100),
+          explanation: `En ${n.toLocaleString('es-CL')}, el dígito de las ${askUM ? 'unidades de mil es ' + um + ' (vale ' + (um * 1000).toLocaleString('es-CL') + ')' : 'centenas es ' + c + ' (vale ' + (c * 100) + ')'}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Valor Posicional hasta 10.000',
+        };
+      } else if (sub === 2) {
+        const tricky4D = [1040, 2008, 3504, 4090, 5207, 6015, 7800, 8003, 9402, 10000];
+        const n = randChoice(tricky4D);
+        const words = numberToSpanishWords(n);
+        return {
+          id: qId,
+          prompt: `Escribe con cifras el número leído en palabras:`,
+          context: `"${words}"`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `"${words}" se escribe en cifras como ${n.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Escritura hasta 10.000',
+        };
+      } else if (sub === 3) {
+        const um = randInt(2, 8);
+        const c = randInt(1, 9);
+        let d = randInt(1, 9);
+        if (d === c) d = (c % 9) + 1;
+        const u = randInt(1, 9);
+        const n = um * 1000 + c * 100 + d * 10 + u;
+        const ans = `${um * 1000} + ${c * 100} + ${d * 10} + ${u}`;
+        return {
+          id: qId,
+          prompt: `¿Cuál es la descomposición aditiva según valor posicional de ${n.toLocaleString('es-CL')}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            ans,
+            [
+              `${um * 100} + ${c * 10} + ${d} + ${u}`,
+              `${um * 1000} + ${d * 100} + ${c * 10} + ${u}`,
+              `${um * 1000} + ${c * 10} + ${d * 100} + ${u}`,
+            ],
+            [
+              `${um * 1000} + ${c * 100} + ${d * 10} + ${(u % 9) + 1}`,
+              `${(um - 1) * 1000} + ${c * 100} + ${d * 10} + ${u}`,
+            ]
+          ),
+          correctAnswer: ans,
+          explanation: `${n.toLocaleString('es-CL')} = ${um} UM + ${c} C + ${d} D + ${u} U = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Descomposición Posicional',
+        };
+      } else {
+        const n = randInt(1250, 9850);
+        const words = numberToSpanishWords(n);
+        const distWords = build4DDistractors(n).slice(0, 3).map(x => numberToSpanishWords(Number(x)));
+        return {
+          id: qId,
+          prompt: `¿Cómo se lee correctamente el número ${n.toLocaleString('es-CL')}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(words, distWords),
+          correctAnswer: words,
+          explanation: `${n.toLocaleString('es-CL')} se lee "${words}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Lectura de Números',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 5;
+      if (sub === 0) {
+        const th = randInt(1, 3);
+        const h = randInt(1, 3);
+        const t = randInt(1, 4);
+        const o = randInt(1, 5);
+        const n = th * 1000 + h * 100 + t * 10 + o;
+        const words = numberToSpanishWords(n);
+        const pickA = absV % 2 === 0;
+        const gGood = { thousands: th, hundreds: h, tens: t, ones: o };
+        const gBad = { thousands: h, hundreds: th === h ? h + 1 : th, tens: t, ones: o };
+        const ans = pickA ? 'Solo la Opción A' : 'Solo la Opción B';
+        return {
+          id: qId,
+          prompt: `Observa las dos representaciones con bloques base 10. ¿Cuál muestra exactamente "${words}"?`,
+          visualType: 'base_ten_blocks',
+          visualData: {
+            layout: 'compare',
+            groupA: { ...(pickA ? gGood : gBad), label: 'Opción A' },
+            groupB: { ...(pickA ? gBad : gGood), label: 'Opción B' },
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [
+            pickA ? 'Solo la Opción B' : 'Solo la Opción A',
+            'Ambas representan el mismo número',
+            'Ninguna de las dos',
+          ]),
+          correctAnswer: ans,
+          explanation: `"${words}" es ${n.toLocaleString('es-CL')} (${th} cubos de 1.000, ${h} placas de 100, ${t} barras de 10 y ${o} cubitos de 1).`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Representación Base 10',
+        };
+      } else if (sub === 1) {
+        const start = randChoice([1000, 2000, 3000, 4000, 5000, 6000]);
+        const step = randChoice([100, 200, 500]);
+        const seq = [0, 1, 2, 3, 4].map(i => start + i * step);
+        const missIdx = randChoice([1, 2, 3]);
+        const missing = seq[missIdx];
+        return {
+          id: qId,
+          prompt: `Observa la recta numérica graduada de ${step} en ${step}. ¿Qué número va en el casillero faltante?`,
+          visualType: 'number_line',
+          visualData: { numbers: seq, missing },
+          questionType: 'numeric',
+          correctAnswer: String(missing),
+          explanation: `Cada marca avanza ${step}: el valor faltante es ${missing.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Recta Numérica hasta 10.000',
+        };
+      } else if (sub === 2) {
+        const th = randInt(1, 4);
+        const h = randInt(1, 5);
+        const d = randInt(1, 6);
+        const u = randInt(1, 7);
+        const n = th * 1000 + h * 100 + d * 10 + u;
+        const shownTh = th - 1;
+        const shownH = h + 5; // Wait: 1 UM = 10 C! Let's show exact equivalence with 100s or 10s
+        const altEquiv = absV % 2 === 0;
+        return {
+          id: qId,
+          prompt: altEquiv
+            ? `¿Cuántas CENTENAS (100) en total equivalen a ${th} unidades de mil (${(th * 1000).toLocaleString('es-CL')})?`
+            : `Observa estos bloques base 10 (con más de 9 barras de 10 sin canjear por placa). ¿Qué número forman en total?`,
+          visualType: altEquiv ? 'none' : 'base_ten_blocks',
+          visualData: altEquiv ? undefined : { thousands: shownTh + 1, hundreds: h - 1, tens: d + 10, ones: u, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(altEquiv ? th * 10 : n),
+          explanation: altEquiv
+            ? `1 unidad de mil equivale a 10 centenas, por lo tanto ${th} UM = ${th * 10} centenas.`
+            : `${th} cubos de 1.000 + ${h - 1} placas de 100 + ${d + 10} barras de 10 + ${u} cubitos = ${n.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Equivalencias Posicionales',
+        };
+      } else if (sub === 3) {
+        const dSet = shuffle([1, 2, 3, 4, 5, 7, 8, 9]).slice(0, 4);
+        const maxN = Number([...dSet].sort((a, b) => b - a).join(''));
+        const minN = Number([...dSet].sort((a, b) => a - b).join(''));
+        const askMax = absV % 10 < 5;
+        return {
+          id: qId,
+          prompt: `Con las tarjetas [ ${dSet.join(' ] [ ')} ] sin repetir dígitos, ¿cuál es el ${askMax ? 'MAYOR' : 'MENOR'} número de 4 cifras que puedes formar?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(askMax ? maxN : minN),
+          explanation: `Ordenando los dígitos de ${askMax ? 'mayor a menor' : 'menor a mayor'} se forma ${(askMax ? maxN : minN).toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Formación y Orden',
+        };
+      } else {
+        const base = randInt(2, 8) * 1000;
+        const nums = shuffle([base + 405, base + 450, base + 504, base + 45]);
+        const askMax = absV % 2 === 0;
+        const ans = askMax ? Math.max(...nums) : Math.min(...nums);
+        return {
+          id: qId,
+          prompt: `¿Cuál de los siguientes números hasta 10.000 es el ${askMax ? 'MAYOR' : 'MENOR'}?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(
+            ans.toLocaleString('es-CL'),
+            nums.filter(x => x !== ans).map(x => x.toLocaleString('es-CL'))
+          ),
+          correctAnswer: ans.toLocaleString('es-CL'),
+          explanation: `Comparando posición por posición de izquierda a derecha, ${ans.toLocaleString('es-CL')} es el ${askMax ? 'mayor' : 'menor'}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparación hasta 10.000',
+        };
+      }
+    } else {
+      const sub = absV % 5;
+      if (sub === 0) {
+        const billetes = randInt(2, 8);
+        const mon500 = randChoice([0, 1]);
+        const mon100 = randInt(1, 4);
+        const mon10 = randInt(2, 9);
+        const total = billetes * 1000 + mon500 * 500 + mon100 * 100 + mon10 * 10;
+        return {
+          id: qId,
+          prompt: `${name} juntó ${billetes} billetes de $1.000, ${mon500 ? '1 moneda de $500, ' : ''}${mon100} monedas de $100 y ${mon10} monedas de $10. ¿Cuánto dinero reunió en total?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(total),
+          explanation: `(${billetes} × 1.000)${mon500 ? ' + 500' : ''} + (${mon100} × 100) + (${mon10} × 10) = ${formatCLP(total)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Composición con Dinero',
+        };
+      } else if (sub === 1) {
+        const n = randChoice([2045, 3080, 4009, 5603, 7040, 8012, 9305]);
+        const words = numberToSpanishWords(n);
+        return {
+          id: qId,
+          prompt: `En un cheque para una gira de estudios dice "${words} pesos". ¿Qué número en cifras debe anotarse en el comprobante?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `"${words}" se escribe en cifras como ${n.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Lectura y Registro en Contexto',
+        };
+      } else if (sub === 2) {
+        const pA = randInt(3200, 8900);
+        const pB = pA + randChoice([-450, -120, 180, 520]);
+        const pC = pA + randChoice([-700, 290, 810]);
+        const sortedAsc = [pA, pB, pC].sort((x, y) => x - y);
+        const ans = sortedAsc.map(x => `${x.toLocaleString('es-CL')} m`).join(' < ');
+        return {
+          id: qId,
+          prompt: `Tres cerros chilenos tienen alturas de ${pA.toLocaleString('es-CL')} m, ${pB.toLocaleString('es-CL')} m y ${pC.toLocaleString('es-CL')} m. ¿Cuál alternativa los ordena correctamente de MENOR a MAYOR altura?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [
+            [sortedAsc[2], sortedAsc[1], sortedAsc[0]].map(x => `${x.toLocaleString('es-CL')} m`).join(' < '),
+            [sortedAsc[1], sortedAsc[0], sortedAsc[2]].map(x => `${x.toLocaleString('es-CL')} m`).join(' < '),
+            [sortedAsc[0], sortedAsc[2], sortedAsc[1]].map(x => `${x.toLocaleString('es-CL')} m`).join(' < '),
+          ]),
+          correctAnswer: ans,
+          explanation: `De menor a mayor altura corresponde a ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Ordenar Alturas hasta 10.000',
+        };
+      } else if (sub === 3) {
+        const th = randInt(2, 4);
+        const h = randInt(1, 4);
+        const t = randInt(1, 5);
+        const o = randInt(2, 6);
+        const n = th * 1000 + h * 100 + t * 10 + o;
+        return {
+          id: qId,
+          prompt: `En la feria científica, ${name} representó con bloques base 10 la cantidad de visitas del mes (ver figura). ¿Cuántas visitas registró?`,
+          visualType: 'base_ten_blocks',
+          visualData: { thousands: th, hundreds: h, tens: t, ones: o, showPlaceLabels: false },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `${th} cubos de 1.000 + ${h} placas de 100 + ${t} barras de 10 + ${o} cubitos = ${n.toLocaleString('es-CL')} visitas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Bloques Base 10 en Contexto',
+        };
+      } else {
+        const um = randInt(2, 7);
+        const c = randInt(1, 8);
+        const d = randInt(1, 9);
+        const u = randInt(1, 9);
+        const n = um * 1000 + c * 100 + d * 10 + u;
+        const addVal = randChoice([100, 1000]);
+        const isAdd = absV % 2 === 0;
+        const res = isAdd ? n + addVal : n - addVal;
+        return {
+          id: qId,
+          prompt: `El odómetro de una bicicleta marca ${n.toLocaleString('es-CL')} metros. Si avanza hasta marcar ${addVal === 1000 ? '1 unidad de mil' : '1 centena'} ${isAdd ? 'más' : 'menos (comparado con el registro anterior)'}, ¿qué número mostrará?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(res),
+          explanation: `Variando ${addVal === 1000 ? 'las unidades de mil' : 'las centenas'} en 1: ${n.toLocaleString('es-CL')} ${isAdd ? '+' : '−'} ${addVal.toLocaleString('es-CL')} = ${res.toLocaleString('es-CL')}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Cambio Posicional en Contexto',
         };
       }
     }
@@ -2477,11 +3798,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Calcula el valor numérico de la potencia de base 10:`,
-          context: `10^${exp} = ?`,
+          context: `10${sup(exp)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `10^${exp} es el 1 seguido de ${exp} ceros: ${ans.toLocaleString('es-CL')}.`,
+          explanation: `10${sup(exp)} es el 1 seguido de ${exp} ceros: ${ans.toLocaleString('es-CL')}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Potencias de Base 10',
@@ -2489,15 +3810,15 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 1) {
         const nZero = randInt(3, 7);
         const bigNum = Math.pow(10, nZero).toLocaleString('es-CL');
-        const correct = `10^${nZero}`;
+        const correct = `10${sup(nZero)}`;
         return {
           id: qId,
           prompt: `¿Cómo se expresa el número ${bigNum} como potencia de base 10?`,
           visualType: 'none',
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(correct, [`10^${nZero - 1}`, `10^${nZero + 1}`, `${nZero}^10`, `10 × ${nZero}`]),
+          options: uniqueMcOptions(correct, [`10${sup(nZero - 1)}`, `10${sup(nZero + 1)}`, `${nZero}${sup(10)}`, `10 × ${nZero}`]),
           correctAnswer: correct,
-          explanation: `El número ${bigNum} tiene ${nZero} ceros después del 1, por lo que equivale a 10^${nZero}.`,
+          explanation: `El número ${bigNum} tiene ${nZero} ceros después del 1, por lo que equivale a 10${sup(nZero)}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Escritura en Base 10',
@@ -2509,11 +3830,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Calcula el valor representado por:`,
-          context: `${coef} × 10^${exp} = ?`,
+          context: `${coef} × 10${sup(exp)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `10^${exp} = ${Math.pow(10, exp).toLocaleString('es-CL')}, multiplicado por ${coef} da ${ans.toLocaleString('es-CL')}.`,
+          explanation: `10${sup(exp)} = ${Math.pow(10, exp).toLocaleString('es-CL')}, multiplicado por ${coef} da ${ans.toLocaleString('es-CL')}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Producto por Base 10',
@@ -2525,17 +3846,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         const mant = randInt(12, 95) / 10;
         const exp = randInt(3, 6);
         const big = Math.round(mant * Math.pow(10, exp));
-        const correct = `${formatDec(mant)} × 10^${exp}`;
+        const correct = `${formatDec(mant)} × 10${sup(exp)}`;
         return {
           id: qId,
           prompt: `Expresa el número ${big.toLocaleString('es-CL')} en NOTACIÓN CIENTÍFICA (a × 10ⁿ con 1 ≤ a < 10):`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [
-            `${formatDec(mant)} × 10^${exp - 1}`,
-            `${formatDec(mant * 10)} × 10^${exp}`,
-            `${formatDec(mant)} × 10^${exp + 1}`,
-            `${formatDec(mant / 10)} × 10^${exp}`,
+            `${formatDec(mant)} × 10${sup(exp - 1)}`,
+            `${formatDec(mant * 10)} × 10${sup(exp)}`,
+            `${formatDec(mant)} × 10${sup(exp + 1)}`,
+            `${formatDec(mant / 10)} × 10${sup(exp)}`,
           ]),
           correctAnswer: correct,
           explanation: `Desplazamos la coma ${exp} lugares a la izquierda para obtener ${formatDec(mant)} entre 1 y 10: ${correct}.`,
@@ -2546,14 +3867,14 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 1) {
         const e1 = randInt(2, 4);
         const e2 = randInt(1, 3);
-        const correct = `10^${e1 + e2}`;
+        const correct = `10${sup(e1 + e2)}`;
         return {
           id: qId,
           prompt: `Aplica propiedades de potencias de base 10 para simplificar:`,
-          context: `10^${e1} × 10^${e2} = ?`,
+          context: `10${sup(e1)} × 10${sup(e2)} = ?`,
           visualType: 'none',
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(correct, [`10^${e1 * e2}`, `100^${e1 + e2}`, `10^${Math.abs(e1 - e2) + 1}`, `20^${e1 + e2}`]),
+          options: uniqueMcOptions(correct, [`10${sup(e1 * e2)}`, `100${sup(e1 + e2)}`, `10${sup(Math.abs(e1 - e2) + 1)}`, `20${sup(e1 + e2)}`]),
           correctAnswer: correct,
           explanation: `Al multiplicar potencias de igual base se conserva la base (10) y se suman los exponentes (${e1} + ${e2} = ${e1 + e2}).`,
           oaCode: oa.code,
@@ -2586,16 +3907,16 @@ const GENERATORS: Record<string, OAGenFn> = {
         const big = Math.round(m * Math.pow(10, exp));
         const units = ['km de distancia astronómica', 'bacterias en un cultivo', 'habitantes de un país', 'glóbulos rojos en una muestra', 'bytes de almacenamiento'];
         const unit = units[Math.floor(absV / 4) % units.length];
-        const correct = `${formatDec(m)} × 10^${exp}`;
+        const correct = `${formatDec(m)} × 10${sup(exp)}`;
         return {
           id: qId,
           prompt: `En un informe científico se registraron ${big.toLocaleString('es-CL')} ${unit}. ¿Cómo se expresa esta cantidad en notación científica?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [
-            `${formatDec(m)} × 10^${exp - 1}`,
-            `${formatDec(m * 10)} × 10^${exp}`,
-            `${formatDec(m)} × 10^${exp + 1}`,
+            `${formatDec(m)} × 10${sup(exp - 1)}`,
+            `${formatDec(m * 10)} × 10${sup(exp)}`,
+            `${formatDec(m)} × 10${sup(exp + 1)}`,
           ]),
           correctAnswer: correct,
           explanation: `Desplazamos la coma ${exp} posiciones a la izquierda hasta dejar ${formatDec(m)} (entre 1 y 10): ${correct}.`,
@@ -2609,11 +3930,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = Math.round(m * Math.pow(10, exp));
         return {
           id: qId,
-          prompt: `Un dato aparece escrito en notación científica como ${formatDec(m)} × 10^${exp}. ¿Cuál es su valor en escritura decimal estándar?`,
+          prompt: `Un dato aparece escrito en notación científica como ${formatDec(m)} × 10${sup(exp)}. ¿Cuál es su valor en escritura decimal estándar?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(ans),
-          explanation: `Multiplicar ${formatDec(m)} por 10^${exp} (${Math.pow(10, exp).toLocaleString('es-CL')}) da ${ans.toLocaleString('es-CL')}.`,
+          explanation: `Multiplicar ${formatDec(m)} por 10${sup(exp)} (${Math.pow(10, exp).toLocaleString('es-CL')}) da ${ans.toLocaleString('es-CL')}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: De Notación Científica a Estándar',
@@ -2623,17 +3944,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         const m2 = randInt(2, 3);
         const e1 = randInt(3, 5);
         const e2 = randInt(2, 4);
-        const correct = `${m1 * m2} × 10^${e1 + e2}`;
+        const correct = `${m1 * m2} × 10${sup(e1 + e2)}`;
         return {
           id: qId,
           prompt: `Multiplica las dos cantidades expresadas en notación científica:`,
-          context: `(${m1} × 10^${e1}) × (${m2} × 10^${e2}) = ?`,
+          context: `(${m1} × 10${sup(e1)}) × (${m2} × 10${sup(e2)}) = ?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [
-            `${m1 + m2} × 10^${e1 + e2}`,
-            `${m1 * m2} × 10^${e1 * e2}`,
-            `${m1 * m2} × 10^${e1 + e2 + 1}`,
+            `${m1 + m2} × 10${sup(e1 + e2)}`,
+            `${m1 * m2} × 10${sup(e1 * e2)}`,
+            `${m1 * m2} × 10${sup(e1 + e2 + 1)}`,
           ]),
           correctAnswer: correct,
           explanation: `Multiplicamos coeficientes (${m1}×${m2}=${m1 * m2}) y sumamos exponentes (${e1}+${e2}=${e1 + e2}): ${correct}.`,
@@ -2646,13 +3967,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         const eBig = eSmall + randInt(1, 2);
         const mSmall = randInt(6, 9);
         const mBig = randInt(1, 4);
-        const correct = `${mBig} × 10^${eBig}`;
+        const correct = `${mBig} × 10${sup(eBig)}`;
         return {
           id: qId,
-          prompt: `¿Cuál de las siguientes cantidades expresadas en notación científica es MAYOR: ${mSmall} × 10^${eSmall} o ${mBig} × 10^${eBig}?`,
+          prompt: `¿Cuál de las siguientes cantidades expresadas en notación científica es MAYOR: ${mSmall} × 10${sup(eSmall)} o ${mBig} × 10${sup(eBig)}?`,
           visualType: 'none',
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(correct, [`${mSmall} × 10^${eSmall}`, 'Son exactamente iguales', 'No se pueden comparar']),
+          options: uniqueMcOptions(correct, [`${mSmall} × 10${sup(eSmall)}`, 'Son exactamente iguales', 'No se pueden comparar']),
           correctAnswer: correct,
           explanation: `Al tener ambos un dígito entero entre 1 y 9, manda el exponente de 10: como ${eBig} > ${eSmall}, es mayor ${correct}.`,
           oaCode: oa.code,
@@ -3248,11 +4569,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Aplica la propiedad de multiplicación de potencias de igual base y calcula:`,
-          context: `${b}^${e1} × ${b}^${e2} = ?`,
+          context: `${b}${sup(e1)} × ${b}${sup(e2)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `Se conserva la base ${b} y se suman exponentes: ${b}^${e1 + e2} = ${ans}.`,
+          explanation: `Se conserva la base ${b} y se suman exponentes (${e1} + ${e2} = ${e1 + e2}): ${b}${sup(e1 + e2)} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Producto Igual Base',
@@ -3266,11 +4587,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Aplica la propiedad de división de potencias de igual base y calcula:`,
-          context: `${b}^${e1} ÷ ${b}^${e2} = ?`,
+          context: `${b}${sup(e1)} ÷ ${b}${sup(e2)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `Se conserva la base y se restan exponentes: ${b}^(${e1}-${e2}) = ${b}^${diff} = ${ans}.`,
+          explanation: `Se conserva la base y se restan exponentes (${e1} − ${e2} = ${diff}): ${b}${sup(diff)} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Cociente Igual Base',
@@ -3282,7 +4603,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Calcula el valor de la potencia de base negativa:`,
-          context: `(${negB})^${exp} = ?`,
+          context: `(${negB})${sup(exp)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
@@ -3300,16 +4621,16 @@ const GENERATORS: Record<string, OAGenFn> = {
         const b = randInt(2, 4);
         const e1 = randInt(2, 3);
         const e2 = randInt(2, 3);
-        const correct = `${b}^${e1 * e2}`;
+        const correct = `${b}${sup(e1 * e2)}`;
         return {
           id: qId,
           prompt: `Aplica la propiedad de POTENCIA DE UNA POTENCIA:`,
-          context: `(${b}^${e1})^${e2} = ?`,
+          context: `(${b}${sup(e1)})${sup(e2)} = ?`,
           visualType: 'none',
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(correct, [`${b}^${e1 + e2}`, `${b * e2}^${e1}`, `${b}^${Math.abs(e1 - e2) + 1}`], [`${b}^${e1 * e2 + 2}`, `${b + 1}^${e1 + e2}`, `${b}^${e1 * e2 + 3}`]),
+          options: uniqueMcOptions(correct, [`${b}${sup(e1 + e2)}`, `${b * e2}${sup(e1)}`, `${b}${sup(Math.abs(e1 - e2) + 1)}`], [`${b}${sup(e1 * e2 + 2)}`, `${b + 1}${sup(e1 + e2)}`, `${b}${sup(e1 * e2 + 3)}`]),
           correctAnswer: correct,
-          explanation: `Se conserva la base y se multiplican los exponentes: ${b}^(${e1} × ${e2}) = ${correct}.`,
+          explanation: `Se conserva la base y se multiplican los exponentes (${e1} × ${e2} = ${e1 * e2}): ${correct}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Potencia de Potencia',
@@ -3322,11 +4643,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Aplica la propiedad de multiplicación de potencias de igual exponente y calcula:`,
-          context: `${a}^${e} × ${b}^${e} = ?`,
+          context: `${a}${sup(e)} × ${b}${sup(e)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `(${a} × ${b})^${e} = ${a * b}^${e} = ${ans}.`,
+          explanation: `(${a} × ${b})${sup(e)} = ${a * b}${sup(e)} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Igual Exponente',
@@ -3340,11 +4661,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Reduce aplicando propiedades y calcula el valor final:`,
-          context: `(${base}^${e} × ${base}^${e2}) ÷ ${base}^${eDiv} = ?`,
+          context: `(${base}${sup(e)} × ${base}${sup(e2)}) ÷ ${base}${sup(eDiv)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `${base}^(${e} + ${e2} - ${eDiv}) = ${base}^${e + e2 - eDiv} = ${ans}.`,
+          explanation: `Sumamos y restamos los exponentes (${e} + ${e2} − ${eDiv} = ${e + e2 - eDiv}): ${base}${sup(e + e2 - eDiv)} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Propiedades Combinadas',
@@ -3359,11 +4680,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = Math.pow(base, initPow + hours);
         return {
           id: qId,
-          prompt: `Una población de bacterias comienza con ${base}^${initPow} ejemplares y se ${base === 2 ? 'duplica (× 2)' : 'triplica (× 3)'} cada hora. ¿Cuántas bacterias habrá tras ${hours} horas (${base}^${initPow} × ${base}^${hours})?`,
+          prompt: `Una población de bacterias comienza con ${base}${sup(initPow)} ejemplares y se ${base === 2 ? 'duplica (× 2)' : 'triplica (× 3)'} cada hora. ¿Cuántas bacterias habrá tras ${hours} horas (${base}${sup(initPow)} × ${base}${sup(hours)})?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
-          explanation: `${base}^${initPow} × ${base}^${hours} = ${base}^${initPow + hours} = ${ans} bacterias.`,
+          explanation: `${base}${sup(initPow)} × ${base}${sup(hours)} = ${base}${sup(initPow + hours)} = ${ans} bacterias.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Crecimiento Exponencial',
@@ -3373,11 +4694,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = Math.pow(2, folds);
         return {
           id: qId,
-          prompt: `Si doblas una hoja de papel por la mitad ${folds} veces seguidas (duplicando el número de capas en cada doblez), ¿cuántas capas de grosor tendrá al final (2^${folds})?`,
+          prompt: `Si doblas una hoja de papel por la mitad ${folds} veces seguidas (duplicando el número de capas en cada doblez), ¿cuántas capas de grosor tendrá al final (2${sup(folds)})?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(ans),
-          explanation: `Cada doblez multiplica por 2: 2^${folds} = ${ans} capas.`,
+          explanation: `Cada doblez multiplica por 2: 2${sup(folds)} = ${ans} capas.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Potencias de 2 en Contexto',
@@ -3391,11 +4712,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Simplifica aplicando propiedades de potencias y calcula el resultado numérico:`,
-          context: `(${b}^${e1})^${e2} ÷ ${b}^${eDiv} = ?`,
+          context: `(${b}${sup(e1)})${sup(e2)} ÷ ${b}${sup(eDiv)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(ans),
-          explanation: `(${b}^${e1})^${e2} = ${b}^${e1 * e2}. Luego ${b}^${e1 * e2} ÷ ${b}^${eDiv} = ${b}^${e1 * e2 - eDiv} = ${ans}.`,
+          explanation: `(${b}${sup(e1)})${sup(e2)} = ${b}${sup(e1 * e2)}. Luego ${b}${sup(e1 * e2)} ÷ ${b}${sup(eDiv)} = ${b}${sup(e1 * e2 - eDiv)} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Propiedades Combinadas',
@@ -3409,11 +4730,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Aplica la propiedad de división de potencias de igual exponente para calcular sin multiplicar números grandes:`,
-          context: `${mult}^${e} ÷ ${b}^${e} = ?`,
+          context: `${mult}${sup(e)} ÷ ${b}${sup(e)} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(ans),
-          explanation: `(${mult} ÷ ${b})^${e} = ${a}^${e} = ${ans}.`,
+          explanation: `(${mult} ÷ ${b})${sup(e)} = ${a}${sup(e)} = ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Cociente de Igual Exponente',
@@ -3425,11 +4746,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Calcula el valor numérico aplicando la propiedad del exponente cero (a⁰ = 1 para a ≠ 0):`,
-          context: `${b}^0 + (${b + exp})^0${exp > 4 ? ' + 1^' + exp : ''} = ?`,
+          context: `${b}⁰ + (${b + exp})⁰${exp > 4 ? ` + 1${sup(exp)}` : ''} = ?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(ans),
-          explanation: `Toda potencia de base distinta de cero elevada a 0 vale 1 (y 1^${exp} = 1). La suma da ${ans}.`,
+          explanation: `Toda potencia de base distinta de cero elevada a 0 vale 1 (y 1${sup(exp)} = 1). La suma da ${ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Propiedad del Exponente Cero',

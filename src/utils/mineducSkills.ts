@@ -194,6 +194,7 @@ export function inferMineducSkill(
   if (
     question.questionType === 'pictogram_builder' ||
     question.questionType === 'stem_leaf_builder' ||
+    question.questionType === 'tens_grouping_builder' ||
     hasAny(label, [
       'representa',
       'pictóric',

@@ -7,6 +7,7 @@ import { Scratchpad } from './Scratchpad';
 import { QuizResultSummary } from './QuizResultSummary';
 import { useApp } from '../../context/AppContext';
 import { AppFooter } from '../AppFooter';
+import { MathText } from '../MathText';
 
 interface ThatQuizExamProps {
   quiz: QuizAssignment;
@@ -95,7 +96,8 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
       !currentAnswer.trim() &&
       (currentQuestion.questionType === 'numeric' ||
         currentQuestion.questionType === 'pictogram_builder' ||
-        currentQuestion.questionType === 'stem_leaf_builder')
+        currentQuestion.questionType === 'stem_leaf_builder' ||
+        currentQuestion.questionType === 'tens_grouping_builder')
     ) {
       return; // Do not submit empty numeric or builder answer
     }
@@ -348,12 +350,12 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
           {/* Prompt */}
           <div className="text-center py-0.5">
             <h2 className="text-base sm:text-xl font-bold tq-text max-w-2xl mx-auto leading-snug">
-              {currentQuestion.prompt}
+              <MathText text={currentQuestion.prompt} />
             </h2>
 
             {currentQuestion.context && (
               <div className="mt-2 px-3.5 py-2 tq-tint border rounded-xl inline-block text-lg sm:text-xl font-mono font-black tq-text-accent tracking-wider shadow-2xs">
-                {currentQuestion.context}
+                <MathText text={currentQuestion.context} />
               </div>
             )}
           </div>
@@ -365,13 +367,15 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
             visualData={currentQuestion.visualData}
             interactiveValue={
               currentQuestion.questionType === 'pictogram_builder' ||
-              currentQuestion.questionType === 'stem_leaf_builder'
+              currentQuestion.questionType === 'stem_leaf_builder' ||
+              currentQuestion.questionType === 'tens_grouping_builder'
                 ? currentAnswer
                 : undefined
             }
             onInteractiveChange={
               currentQuestion.questionType === 'pictogram_builder' ||
-              currentQuestion.questionType === 'stem_leaf_builder'
+              currentQuestion.questionType === 'stem_leaf_builder' ||
+              currentQuestion.questionType === 'tens_grouping_builder'
                 ? setCurrentAnswer
                 : undefined
             }
@@ -382,7 +386,8 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
             className={
               currentQuestion.questionType === 'multiple_choice' ||
               currentQuestion.questionType === 'pictogram_builder' ||
-              currentQuestion.questionType === 'stem_leaf_builder'
+              currentQuestion.questionType === 'stem_leaf_builder' ||
+              currentQuestion.questionType === 'tens_grouping_builder'
                 ? 'max-w-xl mx-auto pt-1'
                 : 'max-w-sm mx-auto pt-1'
             }
@@ -398,6 +403,12 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
                 {currentAnswer
                   ? <span className="font-mono font-semibold tq-text-2">{currentAnswer}</span>
                   : <span>Escribe las hojas ordenadas de menor a mayor en cada tallo antes de continuar.</span>}
+              </div>
+            ) : currentQuestion.questionType === 'tens_grouping_builder' ? (
+              <div key="tens-grouping-builder-status" className="text-center text-xs tq-text-muted py-1">
+                {currentAnswer
+                  ? <span className="font-mono font-semibold tq-text-2">{currentAnswer}</span>
+                  : <span>Toca o arrastra objetos a la caja de 1 decena antes de continuar.</span>}
               </div>
             ) : currentQuestion.questionType === 'multiple_choice' ? (
               <div key="mc-options" className="space-y-2">
@@ -428,7 +439,7 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
                           >
                             {letter}
                           </span>
-                          <span className="leading-snug">{opt}</span>
+                          <span className="leading-snug"><MathText text={opt} /></span>
                         </div>
                         {isSelected ? (
                           <Check className="w-4 h-4 tq-text-accent shrink-0" />

@@ -21,6 +21,7 @@ import {
   EXPANDED_TEMPLATES_6B,
   EXPANDED_TEMPLATES_8B,
 } from './simceExpandedTemplates';
+import { toSuperscript as sup } from '../utils/mathFormatting';
 
 // ===========================================================================
 // 4° BÁSICO TEMPLATES (41 arquetipos paramétricos across 5 axes)
@@ -3115,7 +3116,7 @@ const TEMPLATES_8B: SimceTemplate[] = [
         visualType: 'none',
         options,
         correctAnswer,
-        explanation: `En ${totalMins} minutos hay ${totalMins} : ${mins} = ${steps} periodos. Cantidad = ${init} · ${factor}^${steps} = ${fmtInt(ans)} bacterias.`,
+        explanation: `En ${totalMins} minutos hay ${totalMins} : ${mins} = ${steps} periodos. Cantidad = ${init} · ${factor}${sup(steps)} = ${fmtInt(ans)} bacterias.`,
       });
     },
   },

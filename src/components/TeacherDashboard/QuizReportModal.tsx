@@ -22,6 +22,7 @@ import {
   getQuestionMineducSkill,
 } from '../../utils/mineducSkills';
 import { getChileanGradeDescriptor } from './EvaluationDetailModal';
+import { MathText } from '../MathText';
 
 export interface MatrixQuizReportTarget {
   id: string;
@@ -715,12 +716,12 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
                                   <span className="font-mono font-bold text-rose-700 dark:text-rose-300 mr-1">
                                     {number}.
                                   </span>
-                                  <span className="tq-text-2">P) {ans.prompt}</span>{' '}
+                                  <span className="tq-text-2">P) <MathText text={ans.prompt} /></span>{' '}
                                   <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
-                                    R) {ans.correctAnswer}
+                                    R) <MathText text={ans.correctAnswer} />
                                   </span>{' '}
                                   <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
-                                    ({ans.studentAnswer})
+                                    (<MathText text={ans.studentAnswer} />)
                                   </span>
                                 </div>
                               ))}
@@ -739,9 +740,9 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
                                   <span className="font-mono font-bold text-amber-700 dark:text-amber-300 mr-1">
                                     {number}.
                                   </span>
-                                  <span className="tq-text-2">P) {ans.prompt}</span>{' '}
+                                  <span className="tq-text-2">P) <MathText text={ans.prompt} /></span>{' '}
                                   <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
-                                    R) {ans.correctAnswer}
+                                    R) <MathText text={ans.correctAnswer} />
                                   </span>
                                 </div>
                               ))}
@@ -944,10 +945,10 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
                               </span>
                             )}
                             <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300 font-bold">
-                              R: {item.correctAnswer}
+                              R: <MathText text={item.correctAnswer} />
                             </span>
                           </div>
-                          <p className="tq-text font-medium leading-snug">{item.prompt}</p>
+                          <p className="tq-text font-medium leading-snug"><MathText text={item.prompt} /></p>
                         </div>
 
                         <div className="flex items-center gap-3 shrink-0 font-mono text-xs tabular-nums">

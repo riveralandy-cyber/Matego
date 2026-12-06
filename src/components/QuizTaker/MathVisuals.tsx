@@ -3,6 +3,8 @@ import { VisualType } from '../../types';
 import { ObjectCollectionVisual } from './visuals/ObjectCollectionVisual';
 import { ClockVisual } from './visuals/ClockVisual';
 import { GeometryDiagramVisual } from './visuals/GeometryDiagramVisual';
+import { BaseTenBlocksVisual } from './visuals/BaseTenBlocksVisual';
+import { TensGroupingBuilderVisual } from './visuals/TensGroupingBuilderVisual';
 
 interface MathVisualsProps {
   visualType: VisualType;
@@ -2098,12 +2100,27 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
     return <ObjectCollectionVisual visualData={visualData} />;
   }
 
+  if (visualType === 'base_ten_blocks') {
+    return <BaseTenBlocksVisual visualData={visualData} />;
+  }
+
   if (visualType === 'clock') {
     return <ClockVisual visualData={visualData} />;
   }
 
   if (visualType === 'geometry_diagram') {
     return <GeometryDiagramVisual visualData={visualData} />;
+  }
+
+  if (visualType === 'tens_grouping_builder') {
+    return (
+      <TensGroupingBuilderVisual
+        visualData={visualData}
+        interactiveValue={interactiveValue}
+        onInteractiveChange={onInteractiveChange}
+        printMode={printMode}
+      />
+    );
   }
 
   return null;

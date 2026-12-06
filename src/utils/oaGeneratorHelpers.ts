@@ -89,3 +89,51 @@ export type OAGenFn = (
   qId: string,
   variant: number
 ) => Question;
+
+export function numberToSpanishWords(num: number): string {
+  const n = Math.floor(Math.abs(num));
+  if (n === 0) return 'cero';
+  if (n === 100) return 'cien';
+
+  const unidades = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+  const especiales = ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve'];
+  const veintes = ['veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+  const decenas = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+  const centenas = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+
+  const under1000 = (x: number, isApocope = false): string => {
+    if (x === 0) return '';
+    if (x === 100) return 'cien';
+    const c = Math.floor(x / 100);
+    const rest = x % 100;
+    const parts: string[] = [];
+    if (c > 0) parts.push(centenas[c]);
+    if (rest > 0) {
+      if (rest < 10) {
+        parts.push(isApocope && rest === 1 ? 'un' : unidades[rest]);
+      } else if (rest < 20) {
+        parts.push(especiales[rest - 10]);
+      } else if (rest < 30) {
+        parts.push(isApocope && rest === 21 ? 'veintiún' : veintes[rest - 20]);
+      } else {
+        const d = Math.floor(rest / 10);
+        const u = rest % 10;
+        if (u === 0) {
+          parts.push(decenas[d]);
+        } else {
+          parts.push(`${decenas[d]} y ${isApocope && u === 1 ? 'un' : unidades[u]}`);
+        }
+      }
+    }
+    return parts.join(' ');
+  };
+
+  if (n < 1000) return under1000(n);
+  if (n < 1000000) {
+    const miles = Math.floor(n / 1000);
+    const rem = n % 1000;
+    const milesTxt = miles === 1 ? 'mil' : `${under1000(miles, true)} mil`;
+    return rem === 0 ? milesTxt : `${milesTxt} ${under1000(rem)}`;
+  }
+  return n.toLocaleString('es-CL');
+}

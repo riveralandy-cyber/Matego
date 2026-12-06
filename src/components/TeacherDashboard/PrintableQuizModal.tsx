@@ -4,6 +4,7 @@ import { Printer, FileDown, FileText, X, CheckSquare, Square } from 'lucide-reac
 import { Question, Teacher } from '../../types';
 import { formatGradeLevelName } from '../../utils/chileanGrades';
 import { MathVisuals } from '../QuizTaker/MathVisuals';
+import { MathText } from '../MathText';
 import {
   MATECLIC_LOGO_PATH,
   PrintableQuizMeta,
@@ -207,12 +208,12 @@ export const PrintableQuizModal: React.FC<PrintableQuizModalProps> = ({
               </span>
               <div className="flex-1 min-w-0 space-y-2.5">
                 <p className="text-sm font-semibold text-slate-900 leading-snug">
-                  {q.prompt}
+                  <MathText text={q.prompt} />
                 </p>
 
                 {q.context && (
                   <div className="inline-block px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-lg font-mono text-sm font-bold text-indigo-900">
-                    {q.context}
+                    <MathText text={q.context} />
                   </div>
                 )}
 
@@ -235,7 +236,7 @@ export const PrintableQuizModal: React.FC<PrintableQuizModalProps> = ({
                           <span className="font-mono font-bold text-slate-900 shrink-0">
                             {letter})
                           </span>
-                          <span>{opt}</span>
+                          <span><MathText text={opt} /></span>
                         </div>
                       );
                     })}
@@ -291,10 +292,10 @@ export const PrintableQuizModal: React.FC<PrintableQuizModalProps> = ({
                       {idx + 1}
                     </td>
                     <td className="border border-slate-300 px-2.5 py-1.5 font-mono font-bold text-emerald-800">
-                      {ansText}
+                      <MathText text={ansText} />
                     </td>
                     <td className="border border-slate-300 px-2.5 py-1.5 text-slate-700">
-                      {q.explanation}
+                      <MathText text={q.explanation} />
                     </td>
                   </tr>
                 );

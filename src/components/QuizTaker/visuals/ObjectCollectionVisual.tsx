@@ -27,7 +27,7 @@ export interface ObjectCollectionData {
   groupBItem?: ConcreteItemKind;
 }
 
-const renderItemGlyph = (
+export const renderItemGlyph = (
   kind: ConcreteItemKind,
   cx: number,
   cy: number,

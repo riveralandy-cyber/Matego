@@ -5,6 +5,7 @@ import { generateQuestionsForOA, generateSingleUniqueQuestion } from '../../util
 import { formatAxisName, formatGradeLevelName } from '../../utils/chileanGrades';
 import { ThematicAxis, DifficultyLevel, Question, QuizAssignment } from '../../types';
 import { MathVisuals } from '../QuizTaker/MathVisuals';
+import { MathText } from '../MathText';
 import { RefreshCw, Check, Shuffle, Edit3, ShieldCheck, X, List, LayoutGrid, Eye, UserCheck, Printer } from 'lucide-react';
 import { StudentExceptionsModal } from './StudentExceptionsModal';
 import { PrintableQuizModal } from './PrintableQuizModal';
@@ -194,6 +195,7 @@ export const QuizCreator: React.FC = () => {
   const numCount = generatedQuestions.filter(q => q.questionType === 'numeric').length;
   const picCount = generatedQuestions.filter(q => q.questionType === 'pictogram_builder').length;
   const stemCount = generatedQuestions.filter(q => q.questionType === 'stem_leaf_builder').length;
+  const tensCount = generatedQuestions.filter(q => q.questionType === 'tens_grouping_builder').length;
   const visualCount = generatedQuestions.filter(q => q.visualType && q.visualType !== 'none').length;
 
   const formatQuestionTypeLabel = (qt: Question['questionType']) =>
@@ -203,6 +205,8 @@ export const QuizCreator: React.FC = () => {
       ? 'Pictograma Interactivo'
       : qt === 'stem_leaf_builder'
       ? 'Tallo y Hojas Interactivo'
+      : qt === 'tens_grouping_builder'
+      ? 'Agrupación Interactiva'
       : 'Respuesta Numérica';
 
   return (
@@ -545,6 +549,7 @@ export const QuizCreator: React.FC = () => {
                   {numCount} numéricas
                   {picCount > 0 ? ` · ${picCount} pictograma interactivo` : ''}
                   {stemCount > 0 ? ` · ${stemCount} tallo y hojas interactivo` : ''}
+                  {tensCount > 0 ? ` · ${tensCount} agrupación interactiva` : ''}
                   {visualCount > 0 ? ` · ${visualCount} con apoyo visual` : ''}
                 </p>
                 {mineducSkillBreakdown.length > 0 && (
@@ -705,9 +710,9 @@ export const QuizCreator: React.FC = () => {
                     </div>
 
                     <p className="text-xs sm:text-sm font-medium tq-text leading-snug">
-                      {q.prompt}
+                      <MathText text={q.prompt} />
                       {q.context ? (
-                        <span className="ml-2 font-mono font-bold tq-text-accent">{q.context}</span>
+                        <span className="ml-2 font-mono font-bold tq-text-accent"><MathText text={q.context} /></span>
                       ) : null}
                     </p>
 
@@ -715,11 +720,11 @@ export const QuizCreator: React.FC = () => {
                       <span>
                         Respuesta:{' '}
                         <strong className="font-mono text-emerald-700 dark:text-emerald-300">
-                          {q.correctAnswer}
+                          <MathText text={q.correctAnswer} />
                         </strong>
                       </span>
                       {q.questionType === 'multiple_choice' && q.options && (
-                        <span>Alternativas: {q.options.join(' | ')}</span>
+                        <span>Alternativas: <MathText text={q.options.join(' | ')} /></span>
                       )}
                     </div>
                   </div>
@@ -807,11 +812,11 @@ export const QuizCreator: React.FC = () => {
 
                     <div className="text-center py-2">
                       <p className="text-base font-semibold tq-text leading-snug">
-                        {generatedQuestions[activePreviewIndex].prompt}
+                        <MathText text={generatedQuestions[activePreviewIndex].prompt} />
                       </p>
                       {generatedQuestions[activePreviewIndex].context && (
                         <div className="mt-2 text-lg font-mono font-bold tq-text-accent tq-tint inline-block px-3.5 py-1.5 rounded-xl border">
-                          {generatedQuestions[activePreviewIndex].context}
+                          <MathText text={generatedQuestions[activePreviewIndex].context} />
                         </div>
                       )}
                     </div>
@@ -837,7 +842,7 @@ export const QuizCreator: React.FC = () => {
                                   : 'tq-subtle border tq-text-2'
                               }`}
                             >
-                              <span>{opt}</span>
+                              <span><MathText text={opt} /></span>
                               {isCorrect ? <span key="ok"> ✓</span> : null}
                             </div>
                           );
@@ -850,12 +855,12 @@ export const QuizCreator: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="tq-text-muted font-medium">Respuesta correcta esperada:</span>
                         <span className="font-mono font-black text-emerald-800 dark:text-emerald-200 bg-emerald-100/80 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
-                          {generatedQuestions[activePreviewIndex].correctAnswer}
+                          <MathText text={generatedQuestions[activePreviewIndex].correctAnswer} />
                         </span>
                       </div>
                       <p className="tq-text-2 mt-1">
                         <strong className="tq-text font-bold">Retroalimentación pedagógica MateClic:</strong>{' '}
-                        {generatedQuestions[activePreviewIndex].explanation}
+                        <MathText text={generatedQuestions[activePreviewIndex].explanation} />
                       </p>
                     </div>
                   </div>

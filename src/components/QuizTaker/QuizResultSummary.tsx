@@ -4,6 +4,7 @@ import { CheckCircle2, XCircle, Clock, Award, RotateCcw, ArrowLeft, BookOpen, Al
 import { QuizAttempt } from '../../types';
 import { getGradeColorClass, formatGrade } from '../../utils/chileanGrades';
 import { AppFooter } from '../AppFooter';
+import { MathText } from '../MathText';
 
 interface QuizResultSummaryProps {
   attempt: QuizAttempt;
@@ -197,7 +198,7 @@ export const QuizResultSummary: React.FC<QuizResultSummaryProps> = ({
 
                     <div>
                       <h3 className="text-sm md:text-base font-semibold tq-text">
-                        {ans.prompt}
+                        <MathText text={ans.prompt} />
                       </h3>
 
                       <div className="mt-2 flex flex-wrap items-center gap-4 text-xs md:text-sm">
@@ -208,7 +209,7 @@ export const QuizResultSummary: React.FC<QuizResultSummaryProps> = ({
                               ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
                               : 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200'
                           }`}>
-                            {ans.studentAnswer || '(Sin responder)'}
+                            {ans.studentAnswer ? <MathText text={ans.studentAnswer} /> : '(Sin responder)'}
                           </span>
                         </div>
 
@@ -216,7 +217,7 @@ export const QuizResultSummary: React.FC<QuizResultSummaryProps> = ({
                           <div className="flex items-center gap-1.5">
                             <span className="tq-text-muted">Respuesta correcta:</span>
                             <span className="font-mono font-bold px-2 py-0.5 tq-muted tq-text rounded">
-                              {ans.correctAnswer}
+                              <MathText text={ans.correctAnswer} />
                             </span>
                           </div>
                         )}
@@ -245,7 +246,7 @@ export const QuizResultSummary: React.FC<QuizResultSummaryProps> = ({
                     <AlertCircle className="w-4 h-4 tq-text-muted shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold tq-text">Explicación paso a paso: </span>
-                      <span>{ans.explanation}</span>
+                      <span><MathText text={ans.explanation} /></span>
                     </div>
                   </div>
                 )}

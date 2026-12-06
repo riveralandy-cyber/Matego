@@ -10,6 +10,7 @@ import {
   lcm,
   NAMES,
 } from './simceGeneratorHelpers';
+import { toSuperscript as sup } from '../utils/mathFormatting';
 
 // ===========================================================================
 // 4° BÁSICO · EXPANSIÓN (+42 arquetipos paramétricos across 5 axes)
@@ -2772,8 +2773,8 @@ export const EXPANDED_TEMPLATES_8B: SimceTemplate[] = [
       const m = rng.int(2, 4);
       const n = rng.int(2, 3);
       const exp = m * n;
-      const correct = `${base}^${exp}`;
-      const options = buildOptions(correct, [`${base}^${m + n}`, `${base * n}^${m}`, `${base}^${exp + 1}`], rng);
+      const correct = `${base}${sup(exp)}`;
+      const options = buildOptions(correct, [`${base}${sup(m + n)}`, `${base * n}${sup(m)}`, `${base}${sup(exp + 1)}`], rng);
       return makeItem({
         id,
         grade: '8_basico',
@@ -2782,11 +2783,11 @@ export const EXPANDED_TEMPLATES_8B: SimceTemplate[] = [
         difficulty: 'facil',
         simceSkill: 'Representar',
         simceSource: 'SIMCE 8° Básico · Propiedad potencia de una potencia',
-        prompt: `¿Cuál de las siguientes potencias equivale a (${base}^${m})^${n}?`,
+        prompt: `¿Cuál de las siguientes potencias equivale a (${base}${sup(m)})${sup(n)}?`,
         visualType: 'none',
         options,
         correctAnswer: correct,
-        explanation: `En la potencia de una potencia se conserva la base y se multiplican los exponentes: ${base}^(${m}·${n}) = ${correct}.`,
+        explanation: `En la potencia de una potencia se conserva la base y se multiplican los exponentes (${m}·${n} = ${exp}): ${correct}.`,
       });
     },
   },
@@ -2884,8 +2885,8 @@ export const EXPANDED_TEMPLATES_8B: SimceTemplate[] = [
       const b = rng.choice([5, 7]);
       const n = rng.int(3, 5);
       const prod = a * b;
-      const correct = `${prod}^${n}`;
-      const options = buildOptions(correct, [`${prod}^${2 * n}`, `${a + b}^${n}`, `${prod}^${n + 1}`], rng);
+      const correct = `${prod}${sup(n)}`;
+      const options = buildOptions(correct, [`${prod}${sup(2 * n)}`, `${a + b}${sup(n)}`, `${prod}${sup(n + 1)}`], rng);
       return makeItem({
         id,
         grade: '8_basico',
@@ -2894,11 +2895,11 @@ export const EXPANDED_TEMPLATES_8B: SimceTemplate[] = [
         difficulty: 'medio',
         simceSkill: 'Representar',
         simceSource: 'SIMCE 8° Básico · Multiplicación de potencias de igual exponente',
-        prompt: `¿Qué potencia equivale a ${a}^${n} · ${b}^${n}?`,
+        prompt: `¿Qué potencia equivale a ${a}${sup(n)} · ${b}${sup(n)}?`,
         visualType: 'none',
         options,
         correctAnswer: correct,
-        explanation: `Al multiplicar potencias de igual exponente, se multiplican las bases y se conserva el exponente: (${a} · ${b})^${n} = ${correct}.`,
+        explanation: `Al multiplicar potencias de igual exponente, se multiplican las bases y se conserva el exponente: (${a} · ${b})${sup(n)} = ${correct}.`,
       });
     },
   },

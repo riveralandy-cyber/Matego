@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Check, Trash2, FileText, ArrowLeft, CheckCircle2, Clock } from 'lucide-react';
 import { QuizAttempt, QuizAssignment } from '../../types';
 import { formatGrade } from '../../utils/chileanGrades';
+import { MathText } from '../MathText';
 
 interface EvaluationDetailModalProps {
   attempt: QuizAttempt;
@@ -459,7 +460,7 @@ export const EvaluationDetailModal: React.FC<EvaluationDetailModalProps> = ({
                             <span className="font-mono font-black text-rose-700 dark:text-rose-300 mr-1.5">
                               {number}.
                             </span>
-                            {ans.prompt}
+                            <MathText text={ans.prompt} />
                           </p>
                           <span className="text-[11px] font-mono tabular-nums tq-text-muted shrink-0 flex items-center gap-1">
                             <Clock className="w-3 h-3" />
@@ -470,11 +471,11 @@ export const EvaluationDetailModal: React.FC<EvaluationDetailModalProps> = ({
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs pt-0.5">
                           <span className="tq-text-muted font-sans">Respondió:</span>
                           <span className="font-bold text-rose-700 dark:text-rose-300">
-                            {ans.studentAnswer}
+                            <MathText text={ans.studentAnswer} />
                           </span>
                           <span className="tq-text-muted font-sans">· Correcta:</span>
                           <span className="font-bold text-emerald-700 dark:text-emerald-300">
-                            ({ans.correctAnswer})
+                            (<MathText text={ans.correctAnswer} />)
                           </span>
                         </div>
                       </div>
@@ -503,7 +504,7 @@ export const EvaluationDetailModal: React.FC<EvaluationDetailModalProps> = ({
                           <span className="font-mono font-black text-amber-700 dark:text-amber-300 mr-1.5">
                             {number}.
                           </span>
-                          {ans.prompt}
+                          <MathText text={ans.prompt} />
                         </p>
                         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
                           <span className="text-amber-800 dark:text-amber-200 font-sans italic">
@@ -511,7 +512,7 @@ export const EvaluationDetailModal: React.FC<EvaluationDetailModalProps> = ({
                           </span>
                           <span className="tq-text-muted font-sans">· Correcta:</span>
                           <span className="font-bold text-emerald-700 dark:text-emerald-300">
-                            ({ans.correctAnswer})
+                            (<MathText text={ans.correctAnswer} />)
                           </span>
                         </div>
                       </div>
