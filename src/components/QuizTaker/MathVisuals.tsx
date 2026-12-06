@@ -1,18 +1,677 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { VisualType } from '../../types';
+import { ObjectCollectionVisual } from './visuals/ObjectCollectionVisual';
+import { ClockVisual } from './visuals/ClockVisual';
+import { GeometryDiagramVisual } from './visuals/GeometryDiagramVisual';
 
 interface MathVisualsProps {
   visualType: VisualType;
   visualData?: any;
   interactiveValue?: string;
   onInteractiveChange?: (value: string) => void;
+  printMode?: boolean;
 }
+
+type TransversalSlot =
+  | 'p1_tl'
+  | 'p1_tr'
+  | 'p1_bl'
+  | 'p1_br'
+  | 'p2_tl'
+  | 'p2_tr'
+  | 'p2_bl'
+  | 'p2_br';
+
+interface AngleSlotMark {
+  slot: TransversalSlot | 'tl' | 'tr' | 'bl' | 'br';
+  label: string;
+  color?: 'blue' | 'red' | 'emerald';
+}
+
+const ANGLE_COLOR_MAP = {
+  blue: { fill: 'rgba(14, 165, 233, 0.22)', stroke: '#0284c7', text: '#0369a1' },
+  red: { fill: 'rgba(239, 68, 68, 0.22)', stroke: '#dc2626', text: '#b91c1c' },
+  emerald: { fill: 'rgba(16, 185, 129, 0.22)', stroke: '#059669', text: '#047857' },
+};
+
+const AngleFigureVisual: React.FC<{ visualData: any; printMode?: boolean }> = ({
+  visualData,
+  printMode = false,
+}) => {
+  const {
+    kind,
+    degrees = 143,
+    label,
+    baseAngle = 0,
+    showProtractor = false,
+    a = 52,
+    b = 68,
+    acute = 65,
+    marks,
+    givenAngle,
+    givenSlot,
+    unknownSlot,
+    note,
+    l1Label = 'L1',
+    l2Label = 'L2',
+    tLabel = 'T',
+  } = visualData as {
+    kind: string;
+    degrees?: number;
+    label?: string;
+    baseAngle?: number;
+    showProtractor?: boolean;
+    a?: number;
+    b?: number;
+    acute?: number;
+    marks?: AngleSlotMark[];
+    givenAngle?: number;
+    givenSlot?: string;
+    unknownSlot?: string;
+    note?: string;
+    l1Label?: string;
+    l2Label?: string;
+    tLabel?: string;
+  };
+
+  const useInteractiveProtractor = Boolean(showProtractor && kind === 'angle_arc' && !printMode);
+
+  // Protractor position and rotation state (starts offset from vertex so student drags it onto vertex)
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [protPos, setProtPos] = useState<{ x: number; y: number }>({ x: 96, y: 184 });
+  const [protRot, setProtRot] = useState<number>(0);
+  const dragModeRef = useRef<'none' | 'move' | 'rotate'>('none');
+  const dragOffsetRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+
+  useEffect(() => {
+    setProtPos({ x: 96, y: 184 });
+    setProtRot(0);
+  }, [kind, degrees, baseAngle, showProtractor]);
+
+  const clientToSvg = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 190, y: 152 };
+    const rect = svg.getBoundingClientRect();
+    const scaleX = 380 / Math.max(1, rect.width);
+    const scaleY = 230 / Math.max(1, rect.height);
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  };
+
+  const handleProtractorPointerDown = (e: React.PointerEvent<SVGGElement>, mode: 'move' | 'rotate') => {
+    e.stopPropagation();
+    e.preventDefault();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    const pt = clientToSvg(e.clientX, e.clientY);
+    dragModeRef.current = mode;
+    if (mode === 'move') {
+      dragOffsetRef.current = { dx: pt.x - protPos.x, dy: pt.y - protPos.y };
+    }
+  };
+
+  const handleProtractorPointerMove = (e: React.PointerEvent<SVGGElement>) => {
+    if (dragModeRef.current === 'none') return;
+    const pt = clientToSvg(e.clientX, e.clientY);
+    if (dragModeRef.current === 'move') {
+      const nextX = Math.max(40, Math.min(340, pt.x - dragOffsetRef.current.dx));
+      const nextY = Math.max(40, Math.min(216, pt.y - dragOffsetRef.current.dy));
+      setProtPos({ x: nextX, y: nextY });
+    } else if (dragModeRef.current === 'rotate') {
+      const angleDeg = (Math.atan2(pt.y - protPos.y, pt.x - protPos.x) * 180) / Math.PI;
+      const snapped = Math.round(angleDeg);
+      setProtRot(snapped);
+    }
+  };
+
+  const handleProtractorPointerUp = (e: React.PointerEvent<SVGGElement>) => {
+    if (dragModeRef.current !== 'none') {
+      dragModeRef.current = 'none';
+      try {
+        (e.currentTarget as Element).releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore if already released
+      }
+    }
+  };
+
+  const renderSector = (
+    cx: number,
+    cy: number,
+    startScreenDeg: number,
+    endScreenDeg: number,
+    r: number,
+    colorKey: 'blue' | 'red' | 'emerald',
+    text: string,
+    labelRadiusOffset = 13
+  ) => {
+    const palette = ANGLE_COLOR_MAP[colorKey];
+    let sweep = endScreenDeg - startScreenDeg;
+    while (sweep < 0) sweep += 360;
+    while (sweep >= 360) sweep -= 360;
+    const sRad = (startScreenDeg * Math.PI) / 180;
+    const eRad = ((startScreenDeg + sweep) * Math.PI) / 180;
+    const x1 = cx + r * Math.cos(sRad);
+    const y1 = cy + r * Math.sin(sRad);
+    const x2 = cx + r * Math.cos(eRad);
+    const y2 = cy + r * Math.sin(eRad);
+    const largeArc = sweep > 180 ? 1 : 0;
+    const midRad = ((startScreenDeg + sweep / 2) * Math.PI) / 180;
+    const lr = r + labelRadiusOffset;
+    const lx = Math.max(16, Math.min(264, cx + lr * Math.cos(midRad)));
+    const ly = Math.max(13, Math.min(132, cy + lr * Math.sin(midRad) + 4));
+
+    return (
+      <g>
+        <path
+          d={`M ${cx.toFixed(1)} ${cy.toFixed(1)} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`}
+          fill={palette.fill}
+          stroke={palette.stroke}
+          strokeWidth="1.6"
+        />
+        <text
+          x={lx.toFixed(1)}
+          y={ly.toFixed(1)}
+          textAnchor="middle"
+          fontSize="10.5"
+          fontWeight="bold"
+          fill={palette.text}
+        >
+          {text}
+        </text>
+      </g>
+    );
+  };
+
+  // Interactive protractor workspace for 4° Básico OA 19
+  if (useInteractiveProtractor) {
+    const clamped = Math.min(Math.max(degrees, 10), 180);
+    const cx = 200;
+    const cy = 152;
+    const rayLen = 118;
+    const arcR = 26;
+    const baseRad = (baseAngle * Math.PI) / 180;
+    const secondRad = ((baseAngle + clamped) * Math.PI) / 180;
+    const x1 = cx + rayLen * Math.cos(baseRad);
+    const y1 = cy - rayLen * Math.sin(baseRad);
+    const x2 = cx + rayLen * Math.cos(secondRad);
+    const y2 = cy - rayLen * Math.sin(secondRad);
+    const ax1 = cx + arcR * Math.cos(baseRad);
+    const ay1 = cy - arcR * Math.sin(baseRad);
+    const ax2 = cx + arcR * Math.cos(secondRad);
+    const ay2 = cy - arcR * Math.sin(secondRad);
+    const midRad = ((baseAngle + clamped / 2) * Math.PI) / 180;
+    const lx = cx + (arcR + 14) * Math.cos(midRad);
+    const ly = cy - (arcR + 14) * Math.sin(midRad);
+
+    const R = 88;
+    const ticks = Array.from({ length: 181 }, (_, deg) => deg);
+
+    return (
+      <div className="my-2 flex flex-col items-center w-full gap-2">
+        <div className="bg-white border-2 border-slate-300/90 rounded-xl p-2 sm:p-2.5 shadow-xs w-full max-w-[460px]">
+          <svg
+            ref={svgRef}
+            viewBox="0 0 380 230"
+            className="w-full h-auto aspect-[380/230] bg-slate-50/70 border border-slate-200 rounded-lg select-none touch-none"
+          >
+            {/* Subtle dot reference background */}
+            <defs>
+              <pattern id="protGridDots" width="16" height="16" patternUnits="userSpaceOnUse">
+                <circle cx="8" cy="8" r="0.8" fill="#cbd5e1" />
+              </pattern>
+            </defs>
+            <rect width="380" height="230" fill="url(#protGridDots)" />
+
+            {/* Target angle to measure */}
+            <g className="pointer-events-none">
+              <line
+                x1={cx}
+                y1={cy}
+                x2={x1.toFixed(1)}
+                y2={y1.toFixed(1)}
+                stroke="#0f172a"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              />
+              <line
+                x1={cx}
+                y1={cy}
+                x2={x2.toFixed(1)}
+                y2={y2.toFixed(1)}
+                stroke="#0f172a"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              />
+              {/* Arrowheads on rays */}
+              {[baseRad, secondRad].map((rAngle, i) => {
+                const tipX = cx + rayLen * Math.cos(rAngle);
+                const tipY = cy - rayLen * Math.sin(rAngle);
+                const back1X = tipX - 8 * Math.cos(rAngle - 0.35);
+                const back1Y = tipY + 8 * Math.sin(rAngle - 0.35);
+                const back2X = tipX - 8 * Math.cos(rAngle + 0.35);
+                const back2Y = tipY + 8 * Math.sin(rAngle + 0.35);
+                return (
+                  <polyline
+                    key={i}
+                    points={`${back1X.toFixed(1)},${back1Y.toFixed(1)} ${tipX.toFixed(1)},${tipY.toFixed(1)} ${back2X.toFixed(1)},${back2Y.toFixed(1)}`}
+                    fill="none"
+                    stroke="#0f172a"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                );
+              })}
+
+              {clamped === 90 ? (
+                <path
+                  d={`M ${(cx + 14 * Math.cos(baseRad)).toFixed(1)} ${(cy - 14 * Math.sin(baseRad)).toFixed(1)} L ${(cx + 14 * Math.cos(baseRad) + 14 * Math.cos(secondRad)).toFixed(1)} ${(cy - 14 * Math.sin(baseRad) - 14 * Math.sin(secondRad)).toFixed(1)} L ${(cx + 14 * Math.cos(secondRad)).toFixed(1)} ${(cy - 14 * Math.sin(secondRad)).toFixed(1)}`}
+                  fill="rgba(79, 70, 229, 0.14)"
+                  stroke="#4f46e5"
+                  strokeWidth="1.8"
+                />
+              ) : (
+                <path
+                  d={`M ${cx} ${cy} L ${ax1.toFixed(1)} ${ay1.toFixed(1)} A ${arcR} ${arcR} 0 0 0 ${ax2.toFixed(1)} ${ay2.toFixed(1)} Z`}
+                  fill="rgba(79, 70, 229, 0.14)"
+                  stroke="#4f46e5"
+                  strokeWidth="1.8"
+                />
+              )}
+
+              <circle cx={cx} cy={cy} r="4" fill="#dc2626" />
+              {label && label !== '?' ? (
+                <text
+                  x={lx.toFixed(1)}
+                  y={(ly + 4).toFixed(1)}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight="bold"
+                  fill="#4338ca"
+                >
+                  {label}
+                </text>
+              ) : (
+                <text
+                  x={lx.toFixed(1)}
+                  y={(ly + 4).toFixed(1)}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight="bold"
+                  fill="#4338ca"
+                >
+                  ?
+                </text>
+              )}
+            </g>
+
+            {/* Draggable & Rotatable Translucent Protractor */}
+            <g
+              transform={`translate(${protPos.x.toFixed(1)}, ${protPos.y.toFixed(1)}) rotate(${protRot})`}
+              className="cursor-grab active:cursor-grabbing"
+            >
+              {/* Main protractor body (drag to move) */}
+              <g
+                onPointerDown={e => handleProtractorPointerDown(e, 'move')}
+                onPointerMove={handleProtractorPointerMove}
+                onPointerUp={handleProtractorPointerUp}
+                onPointerCancel={handleProtractorPointerUp}
+              >
+                {/* Translucent semicircular plate */}
+                <path
+                  d={`M ${-R - 6} 10 L ${-R - 6} 0 A ${R + 6} ${R + 6} 0 0 1 ${R + 6} 0 L ${R + 6} 10 Z`}
+                  fill="rgba(186, 230, 253, 0.48)"
+                  stroke="#0284c7"
+                  strokeWidth="1.5"
+                />
+                {/* Inner transparent window cut feel */}
+                <path
+                  d="M -52 0 A 52 52 0 0 1 52 0 Z"
+                  fill="rgba(255, 255, 255, 0.25)"
+                  stroke="#38bdf8"
+                  strokeWidth="0.9"
+                  strokeDasharray="3,2"
+                />
+                {/* 0°-180° baseline */}
+                <line x1={-R} y1="0" x2={R} y2="0" stroke="#0369a1" strokeWidth="1.3" />
+                {/* 90° vertical guide */}
+                <line x1="0" y1="0" x2="0" y2={-R + 12} stroke="#0369a1" strokeWidth="0.9" strokeDasharray="3,2" />
+
+                {/* Degree ticks (0° right -> 180° left) */}
+                {ticks.map(deg => {
+                  const isMajor = deg % 10 === 0;
+                  const isFive = deg % 5 === 0 && !isMajor;
+                  const tickLen = isMajor ? 10 : isFive ? 6.5 : 3.2;
+                  const rad = (deg * Math.PI) / 180;
+                  const outerX = R * Math.cos(rad);
+                  const outerY = -R * Math.sin(rad);
+                  const innerX = (R - tickLen) * Math.cos(rad);
+                  const innerY = -(R - tickLen) * Math.sin(rad);
+                  const textR = R - 18;
+                  const tx = textR * Math.cos(rad);
+                  const ty = -textR * Math.sin(rad);
+
+                  return (
+                    <g key={deg}>
+                      <line
+                        x1={innerX.toFixed(2)}
+                        y1={innerY.toFixed(2)}
+                        x2={outerX.toFixed(2)}
+                        y2={outerY.toFixed(2)}
+                        stroke={isMajor ? '#0f172a' : isFive ? '#334155' : '#64748b'}
+                        strokeWidth={isMajor ? 1.2 : isFive ? 0.85 : 0.5}
+                      />
+                      {isMajor && (
+                        <text
+                          x={tx.toFixed(1)}
+                          y={ty.toFixed(1)}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fontSize="6.6"
+                          fontWeight="bold"
+                          fill="#0f172a"
+                          transform={`rotate(${90 - deg}, ${tx.toFixed(1)}, ${ty.toFixed(1)})`}
+                        >
+                          {deg}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+
+                {/* Center vertex alignment crosshair */}
+                <circle cx="0" cy="0" r="6" fill="rgba(255,255,255,0.7)" stroke="#0284c7" strokeWidth="1.3" />
+                <line x1="-5" y1="0" x2="5" y2="0" stroke="#dc2626" strokeWidth="1.2" />
+                <line x1="0" y1="-5" x2="0" y2="5" stroke="#dc2626" strokeWidth="1.2" />
+              </g>
+
+              {/* Rotate knob on right edge */}
+              <g
+                transform={`translate(${R + 16}, 0)`}
+                className="cursor-crosshair"
+                onPointerDown={e => handleProtractorPointerDown(e, 'rotate')}
+                onPointerMove={handleProtractorPointerMove}
+                onPointerUp={handleProtractorPointerUp}
+                onPointerCancel={handleProtractorPointerUp}
+              >
+                <line x1="-10" y1="0" x2="0" y2="0" stroke="#0284c7" strokeWidth="1.4" strokeDasharray="2,2" />
+                <circle cx="0" cy="0" r="8" fill="#4f46e5" stroke="#ffffff" strokeWidth="1.5" />
+                <text x="0" y="3" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#ffffff">
+                  ↻
+                </text>
+              </g>
+            </g>
+          </svg>
+
+          {/* Compact tactile & precision controls */}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+            <span className="font-medium">
+              Arrastra el transportador al vértice rojo y usa el botón morado (↻) para girar.
+            </span>
+            <div className="flex items-center gap-1 font-mono">
+              <button
+                type="button"
+                onClick={() => setProtRot(r => r - 5)}
+                className="px-2 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold cursor-pointer"
+                title="Girar 5° a la izquierda"
+              >
+                ↺ 5°
+              </button>
+              <button
+                type="button"
+                onClick={() => setProtRot(r => r - 1)}
+                className="px-1.5 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold cursor-pointer"
+                title="Girar 1° a la izquierda"
+              >
+                -1°
+              </button>
+              <button
+                type="button"
+                onClick={() => setProtRot(r => r + 1)}
+                className="px-1.5 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold cursor-pointer"
+                title="Girar 1° a la derecha"
+              >
+                +1°
+              </button>
+              <button
+                type="button"
+                onClick={() => setProtRot(r => r + 5)}
+                className="px-2 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold cursor-pointer"
+                title="Girar 5° a la derecha"
+              >
+                ↻ 5°
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProtPos({ x: 96, y: 184 });
+                  setProtRot(0);
+                }}
+                className="px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-sans font-semibold cursor-pointer"
+              >
+                Reiniciar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="my-2 flex flex-col items-center">
+      <svg viewBox="0 0 280 140" className="w-72 h-36 bg-white border border-slate-300 rounded-xl shadow-xs">
+        {kind === 'angle_arc' && (() => {
+          const clamped = Math.min(Math.max(degrees, 10), 355);
+          const isReflex = clamped > 180;
+          const cy = isReflex ? 72 : baseAngle < 0 ? 86 : 106;
+          const cx = 140;
+          const rayLen = isReflex ? 54 : 84;
+          const arcR = isReflex ? 22 : 28;
+          const r1 = (baseAngle * Math.PI) / 180;
+          const r2 = ((baseAngle + clamped) * Math.PI) / 180;
+          const x1 = cx + rayLen * Math.cos(r1);
+          const y1 = cy - rayLen * Math.sin(r1);
+          const x2 = cx + rayLen * Math.cos(r2);
+          const y2 = cy - rayLen * Math.sin(r2);
+          const ax1 = cx + arcR * Math.cos(r1);
+          const ay1 = cy - arcR * Math.sin(r1);
+          const ax2 = cx + arcR * Math.cos(r2);
+          const ay2 = cy - arcR * Math.sin(r2);
+          const largeArc = isReflex ? 1 : 0;
+          const midRad = ((baseAngle + clamped / 2) * Math.PI) / 180;
+          const lx = cx + (arcR + 17) * Math.cos(midRad);
+          const ly = cy - (arcR + 17) * Math.sin(midRad);
+          return (
+            <g>
+              <line x1={cx} y1={cy} x2={x1.toFixed(1)} y2={y1.toFixed(1)} stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round" />
+              <line x1={cx} y1={cy} x2={x2.toFixed(1)} y2={y2.toFixed(1)} stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round" />
+              {clamped === 90 ? (
+                <path
+                  d={`M ${(cx + 14 * Math.cos(r1)).toFixed(1)} ${(cy - 14 * Math.sin(r1)).toFixed(1)} L ${(cx + 14 * Math.cos(r1) + 14 * Math.cos(r2)).toFixed(1)} ${(cy - 14 * Math.sin(r1) - 14 * Math.sin(r2)).toFixed(1)} L ${(cx + 14 * Math.cos(r2)).toFixed(1)} ${(cy - 14 * Math.sin(r2)).toFixed(1)}`}
+                  fill="#e0e7ff"
+                  fillOpacity="0.65"
+                  stroke="#4f46e5"
+                  strokeWidth="2"
+                />
+              ) : (
+                <path
+                  d={`M ${ax1.toFixed(1)} ${ay1.toFixed(1)} A ${arcR} ${arcR} 0 ${largeArc} 0 ${ax2.toFixed(1)} ${ay2.toFixed(1)}`}
+                  fill="#e0e7ff"
+                  fillOpacity="0.65"
+                  stroke="#4f46e5"
+                  strokeWidth="2"
+                />
+              )}
+              <circle cx={cx} cy={cy} r="3.5" fill="#0f172a" />
+              <text x={Math.max(18, Math.min(262, lx))} y={Math.max(16, Math.min(130, ly + 4))} textAnchor="middle" fontSize="11.5" fontWeight="bold" fill="#4338ca">
+                {label || `${degrees}°`}
+              </text>
+            </g>
+          );
+        })()}
+
+        {kind === 'triangle_angles' && (
+          <g>
+            <polygon points="45,112 235,112 155,28" fill="#f0f9ff" stroke="#0284c7" strokeWidth="2.5" />
+            <text x="36" y="124" fontSize="11" fontWeight="bold" fill="#334155">A</text>
+            <text x="238" y="124" fontSize="11" fontWeight="bold" fill="#334155">B</text>
+            <text x="155" y="20" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#334155">C</text>
+            <text x="76" y="103" fontSize="11" fontWeight="bold" fill="#0369a1">{a}°</text>
+            <text x="195" y="103" fontSize="11" fontWeight="bold" fill="#0369a1">{b}°</text>
+            <text x="155" y="54" textAnchor="middle" fontSize="12" fontWeight="bold" fill="#dc2626">x</text>
+          </g>
+        )}
+
+        {kind === 'complementary' && (() => {
+          const cx = 92;
+          const cy = 114;
+          const clampedA = Math.min(Math.max(Number(a) || 40, 15), 75);
+          const rad = (clampedA * Math.PI) / 180;
+          const rx = cx + 88 * Math.cos(rad);
+          const ry = cy - 88 * Math.sin(rad);
+          return (
+            <g>
+              <line x1={cx} y1={cy} x2={cx + 96} y2={cy} stroke="#0f172a" strokeWidth="2.4" strokeLinecap="round" />
+              <line x1={cx} y1={cy} x2={cx} y2={22} stroke="#0f172a" strokeWidth="2.4" strokeLinecap="round" />
+              <line x1={cx} y1={cy} x2={rx.toFixed(1)} y2={ry.toFixed(1)} stroke="#4f46e5" strokeWidth="2.2" strokeLinecap="round" />
+              <rect x={cx} y={cy - 13} width="13" height="13" fill="none" stroke="#64748b" strokeWidth="1.4" />
+              {renderSector(cx, cy, -clampedA, 0, 26, 'blue', `${a}°`, 15)}
+              {renderSector(cx, cy, -90, -clampedA, 22, 'red', 'x', 16)}
+              <circle cx={cx} cy={cy} r="3" fill="#0f172a" />
+            </g>
+          );
+        })()}
+
+        {kind === 'supplementary' && (() => {
+          const cx = 140;
+          const cy = 104;
+          const clampedA = Math.min(Math.max(Number(a) || 60, 22), 158);
+          const rad = (clampedA * Math.PI) / 180;
+          const rx = cx + 86 * Math.cos(rad);
+          const ry = cy - 86 * Math.sin(rad);
+          return (
+            <g>
+              <line x1="36" y1={cy} x2="244" y2={cy} stroke="#0f172a" strokeWidth="2.4" strokeLinecap="round" />
+              <line x1={cx} y1={cy} x2={rx.toFixed(1)} y2={ry.toFixed(1)} stroke="#4f46e5" strokeWidth="2.2" strokeLinecap="round" />
+              {renderSector(cx, cy, -clampedA, 0, 26, 'blue', `${a}°`, 15)}
+              {renderSector(cx, cy, -180, -clampedA, 24, 'red', 'x', 15)}
+              <circle cx={cx} cy={cy} r="3" fill="#0f172a" />
+            </g>
+          );
+        })()}
+
+        {kind === 'intersecting' && (() => {
+          const cx = 140;
+          const cy = 70;
+          const slopeDeg = 48;
+          const dx = 72 * Math.cos((slopeDeg * Math.PI) / 180);
+          const dy = 72 * Math.sin((slopeDeg * Math.PI) / 180);
+          const activeMarks: AngleSlotMark[] =
+            marks && marks.length > 0
+              ? marks
+              : [
+                  { slot: (givenSlot as any) || 'tl', label: `${givenAngle ?? acute}°`, color: 'blue' },
+                  { slot: (unknownSlot as any) || 'br', label: 'x', color: 'red' },
+                ];
+          const slotAngles: Record<'tl' | 'tr' | 'bl' | 'br', [number, number, number]> = {
+            br: [0, slopeDeg, 16],
+            tl: [180, 180 + slopeDeg, 16],
+            tr: [180 + slopeDeg, 360, 13],
+            bl: [slopeDeg, 180, 13],
+          };
+          return (
+            <g>
+              <line x1="36" y1={cy} x2="244" y2={cy} stroke="#0f172a" strokeWidth="2.3" strokeLinecap="round" />
+              <line x1={(cx - dx).toFixed(1)} y1={(cy - dy).toFixed(1)} x2={(cx + dx).toFixed(1)} y2={(cy + dy).toFixed(1)} stroke="#4f46e5" strokeWidth="2.3" strokeLinecap="round" />
+              {activeMarks.map((m, idx) => {
+                const sKey = (m.slot.replace('p1_', '').replace('p2_', '') as 'tl' | 'tr' | 'bl' | 'br');
+                const [sa, ea, loff] = slotAngles[sKey] || slotAngles.br;
+                return <g key={idx}>{renderSector(cx, cy, sa, ea, 21, m.color || (idx === 0 ? 'blue' : 'red'), m.label, loff)}</g>;
+              })}
+              <circle cx={cx} cy={cy} r="3" fill="#0f172a" />
+            </g>
+          );
+        })()}
+
+        {kind === 'transversal' && (() => {
+          // Parallel horizontal lines L1 (y=46) and L2 (y=98) cut by transversal T from (92, 16) to (188, 128)
+          const y1 = 46;
+          const y2 = 98;
+          const tx1 = 92;
+          const ty1 = 16;
+          const tx2 = 188;
+          const ty2 = 128;
+          const slopeDeg = (Math.atan2(ty2 - ty1, tx2 - tx1) * 180) / Math.PI; // ~49.4 deg
+          const p1x = tx1 + ((y1 - ty1) * (tx2 - tx1)) / (ty2 - ty1); // ~117.7
+          const p2x = tx1 + ((y2 - ty1) * (tx2 - tx1)) / (ty2 - ty1); // ~162.3
+
+          const slotConfig: Record<TransversalSlot, { cx: number; cy: number; sa: number; ea: number; loff: number }> = {
+            p1_br: { cx: p1x, cy: y1, sa: 0, ea: slopeDeg, loff: 16 },
+            p1_tl: { cx: p1x, cy: y1, sa: 180, ea: 180 + slopeDeg, loff: 16 },
+            p1_tr: { cx: p1x, cy: y1, sa: 180 + slopeDeg, ea: 360, loff: 12 },
+            p1_bl: { cx: p1x, cy: y1, sa: slopeDeg, ea: 180, loff: 12 },
+            p2_br: { cx: p2x, cy: y2, sa: 0, ea: slopeDeg, loff: 16 },
+            p2_tl: { cx: p2x, cy: y2, sa: 180, ea: 180 + slopeDeg, loff: 16 },
+            p2_tr: { cx: p2x, cy: y2, sa: 180 + slopeDeg, ea: 360, loff: 12 },
+            p2_bl: { cx: p2x, cy: y2, sa: slopeDeg, ea: 180, loff: 12 },
+          };
+
+          const activeMarks: AngleSlotMark[] =
+            marks && marks.length > 0
+              ? marks
+              : [
+                  { slot: 'p1_tr', label: `${acute}°`, color: 'blue' },
+                  { slot: 'p2_tl', label: '?', color: 'red' },
+                ];
+
+          return (
+            <g>
+              {/* Parallel lines L1 and L2 */}
+              <line x1="28" y1={y1} x2="246" y2={y1} stroke="#0f172a" strokeWidth="2.2" />
+              <line x1="28" y1={y2} x2="246" y2={y2} stroke="#0f172a" strokeWidth="2.2" />
+              {/* Parallel chevron markers */}
+              <polyline points={`48,${y1 - 4} 55,${y1} 48,${y1 + 4}`} fill="none" stroke="#0284c7" strokeWidth="1.6" />
+              <polyline points={`48,${y2 - 4} 55,${y2} 48,${y2 + 4}`} fill="none" stroke="#0284c7" strokeWidth="1.6" />
+              <text x="252" y={y1 + 3} fontSize="10" fontWeight="bold" fill="#334155">{l1Label}</text>
+              <text x="252" y={y2 + 3} fontSize="10" fontWeight="bold" fill="#334155">{l2Label}</text>
+
+              {/* Transversal T */}
+              <line x1={tx1} y1={ty1} x2={tx2} y2={ty2} stroke="#4f46e5" strokeWidth="2.2" />
+              <text x={tx2 + 6} y={ty2 + 3} fontSize="10" fontWeight="bold" fill="#4f46e5">{tLabel}</text>
+
+              {/* Highlighted angles */}
+              {activeMarks.map((m, idx) => {
+                const cfg = slotConfig[m.slot as TransversalSlot];
+                if (!cfg) return null;
+                return (
+                  <g key={idx}>
+                    {renderSector(cfg.cx, cfg.cy, cfg.sa, cfg.ea, 20, m.color || (idx === 0 ? 'blue' : 'red'), m.label, cfg.loff)}
+                  </g>
+                );
+              })}
+
+              <circle cx={p1x} cy={y1} r="2.6" fill="#0f172a" />
+              <circle cx={p2x} cy={y2} r="2.6" fill="#0f172a" />
+              <text x="28" y="132" fontSize="9.5" fontWeight="600" fill="#64748b">
+                {note || `${l1Label} // ${l2Label}`}
+              </text>
+            </g>
+          );
+        })()}
+      </svg>
+    </div>
+  );
+};
 
 export const MathVisuals: React.FC<MathVisualsProps> = ({
   visualType,
   visualData,
   interactiveValue,
   onInteractiveChange,
+  printMode = false,
 }) => {
   if (visualType === 'none' || !visualData) return null;
 
@@ -617,80 +1276,7 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
   }
 
   if (visualType === 'angle_figure') {
-    const { kind, degrees = 143, label, a = 52, b = 68, acute = 65 } = visualData;
-    return (
-      <div className="my-2 flex flex-col items-center">
-        <svg viewBox="0 0 280 140" className="w-72 h-36 bg-slate-50 border border-slate-200 rounded-xl shadow-xs">
-          {kind === 'angle_arc' && (() => {
-            const clamped = Math.min(Math.max(degrees, 10), 355);
-            const isReflex = clamped > 180;
-            const cy = isReflex ? 72 : 104;
-            const cx = 140;
-            const rayLen = isReflex ? 54 : 88;
-            const arcR = isReflex ? 22 : 30;
-            const rad = (clamped * Math.PI) / 180;
-            const x2 = cx + rayLen * Math.cos(rad);
-            const y2 = cy - rayLen * Math.sin(rad);
-            const ax = cx + arcR * Math.cos(rad);
-            const ay = cy - arcR * Math.sin(rad);
-            const largeArc = isReflex ? 1 : 0;
-            const midRad = rad / 2;
-            const lx = cx + (arcR + 18) * Math.cos(midRad);
-            const ly = cy - (arcR + 18) * Math.sin(midRad);
-            return (
-              <g>
-                <line x1={cx} y1={cy} x2={cx + rayLen} y2={cy} stroke="#0f172a" strokeWidth="2.5" />
-                <line x1={cx} y1={cy} x2={x2.toFixed(1)} y2={y2.toFixed(1)} stroke="#0f172a" strokeWidth="2.5" />
-                {clamped === 90 ? (
-                  <rect x={cx} y={cy - 14} width="14" height="14" fill="#e0e7ff" fillOpacity="0.65" stroke="#4f46e5" strokeWidth="2" />
-                ) : (
-                  <path
-                    d={`M ${cx + arcR} ${cy} A ${arcR} ${arcR} 0 ${largeArc} 0 ${ax.toFixed(1)} ${ay.toFixed(1)}`}
-                    fill="#e0e7ff"
-                    fillOpacity="0.65"
-                    stroke="#4f46e5"
-                    strokeWidth="2"
-                  />
-                )}
-                <circle cx={cx} cy={cy} r="3.5" fill="#0f172a" />
-                <text x={Math.max(18, Math.min(262, lx))} y={Math.max(16, Math.min(130, ly + 4))} textAnchor="middle" fontSize="11.5" fontWeight="bold" fill="#4338ca">
-                  {label || `${degrees}°`}
-                </text>
-              </g>
-            );
-          })()}
-
-          {kind === 'triangle_angles' && (
-            <g>
-              <polygon points="45,112 235,112 155,28" fill="#f0f9ff" stroke="#0284c7" strokeWidth="2.5" />
-              <text x="36" y="124" fontSize="11" fontWeight="bold" fill="#334155">A</text>
-              <text x="238" y="124" fontSize="11" fontWeight="bold" fill="#334155">B</text>
-              <text x="155" y="20" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#334155">C</text>
-              <text x="76" y="103" fontSize="11" fontWeight="bold" fill="#0369a1">{a}°</text>
-              <text x="195" y="103" fontSize="11" fontWeight="bold" fill="#0369a1">{b}°</text>
-              <text x="155" y="54" textAnchor="middle" fontSize="12" fontWeight="bold" fill="#dc2626">x</text>
-            </g>
-          )}
-
-          {kind === 'transversal' && (
-            <g>
-              {/* Parallel lines L1 and L2 */}
-              <line x1="30" y1="45" x2="250" y2="45" stroke="#0f172a" strokeWidth="2.2" />
-              <line x1="30" y1="98" x2="250" y2="98" stroke="#0f172a" strokeWidth="2.2" />
-              <text x="255" y="48" fontSize="10" fontWeight="bold" fill="#475569">L1</text>
-              <text x="255" y="101" fontSize="10" fontWeight="bold" fill="#475569">L2</text>
-              {/* Transversal T */}
-              <line x1="95" y1="18" x2="185" y2="125" stroke="#4f46e5" strokeWidth="2.2" />
-              <text x="190" y="128" fontSize="10" fontWeight="bold" fill="#4f46e5">T</text>
-              {/* Angle markers */}
-              <text x="136" y="39" fontSize="11" fontWeight="bold" fill="#0284c7">α = {acute}°</text>
-              <text x="115" y="91" fontSize="11" fontWeight="bold" fill="#dc2626">β = ?</text>
-              <text x="34" y="132" fontSize="9" fill="#64748b">L1 // L2</text>
-            </g>
-          )}
-        </svg>
-      </div>
-    );
+    return <AngleFigureVisual visualData={visualData} printMode={printMode} />;
   }
 
   if (visualType === 'cube_prism') {
@@ -831,9 +1417,15 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
                         {row.targetCount} {icon}
                       </span>
                     ) : !isInteractive ? (
-                      <span className="text-[11px] font-mono font-semibold tq-text-accent tabular-nums">
-                        Meta: {row.targetCount}
-                      </span>
+                      printMode ? (
+                        <span className="text-[11px] font-mono font-semibold text-slate-500 tabular-nums">
+                          {count > 0 ? `${count} ${icon}` : '____'}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-mono font-semibold tq-text-accent tabular-nums">
+                          Meta: {row.targetCount}
+                        </span>
+                      )
                     ) : (
                       <span className="text-xs font-mono font-bold tq-text-accent tabular-nums">
                         {count} {icon}
@@ -845,8 +1437,31 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
                     {Array.from({ length: maxPerRow }, (_, slotIdx) => {
                       const slotNum = slotIdx + 1;
                       const filled = slotNum <= count;
-                      const showTargetOutline = !isInteractive && !isRowLocked && slotNum <= row.targetCount;
+                      const showTargetOutline = !isInteractive && !isRowLocked && !printMode && slotNum <= row.targetCount;
                       if (!isInteractive) {
+                        if (printMode && !isRowLocked) {
+                          if (filled) {
+                            return (
+                              <span
+                                key={slotIdx}
+                                className="w-7 h-7 rounded-md flex items-center justify-center text-sm select-none bg-slate-100 border border-slate-400"
+                              >
+                                {icon}
+                              </span>
+                            );
+                          }
+                          if (slotIdx === count) {
+                            return (
+                              <span
+                                key="print-blank"
+                                className="inline-block min-w-[140px] border-b border-dashed border-slate-400 text-[11px] text-slate-400 px-1 py-1"
+                              >
+                                &nbsp;
+                              </span>
+                            );
+                          }
+                          return null;
+                        }
                         if (!filled && !showTargetOutline) return null;
                         return (
                           <span
@@ -1425,9 +2040,15 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
                             {row.targetLeaves.length > 0 ? row.targetLeaves.join(' ') : '—'}
                           </span>
                         ) : !isInteractive ? (
-                          <span className="inline-flex items-center gap-x-2 px-2.5 py-1 rounded border border-dashed border-indigo-300 bg-indigo-50/70 text-indigo-800 font-bold text-xs">
-                            Meta: {row.targetLeaves.length > 0 ? row.targetLeaves.join(' ') : '—'}
-                          </span>
+                          printMode ? (
+                            <span className="inline-block min-w-[150px] border-b border-slate-400 py-1 text-xs text-slate-400">
+                              &nbsp;
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-x-2 px-2.5 py-1 rounded border border-dashed border-indigo-300 bg-indigo-50/70 text-indigo-800 font-bold text-xs">
+                              Meta: {row.targetLeaves.length > 0 ? row.targetLeaves.join(' ') : '—'}
+                            </span>
+                          )
                         ) : (
                           <div className="flex items-center gap-1.5">
                             <input
@@ -1471,6 +2092,18 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
         </div>
       </div>
     );
+  }
+
+  if (visualType === 'object_collection') {
+    return <ObjectCollectionVisual visualData={visualData} />;
+  }
+
+  if (visualType === 'clock') {
+    return <ClockVisual visualData={visualData} />;
+  }
+
+  if (visualType === 'geometry_diagram') {
+    return <GeometryDiagramVisual visualData={visualData} />;
   }
 
   return null;

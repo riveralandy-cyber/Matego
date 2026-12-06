@@ -213,7 +213,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 1) {
         const startM = randInt(1, 7);
         const gap = randInt(2, 5);
-        const targetM = startM + gap;
+        const targetM = (startM + gap) % 12;
         return {
           id: qId,
           prompt: `Si estamos en ${months[startM]} y faltan exactamente ${gap} meses para el paseo escolar, ¿en qué mes será el paseo?`,
@@ -256,10 +256,22 @@ const GENERATORS: Record<string, OAGenFn> = {
       const itemsB = ['un tenedor', 'un libro', 'una corbata', 'una cinta azul', 'una cuerda'];
       const idx = absV % itemsA.length;
       const askLong = absV % 6 < 3;
+      const cleanLabel = (s: string) => {
+        const t = s.replace(/^un[a]?\s+/i, '');
+        return t[0].toUpperCase() + t.slice(1);
+      };
       return {
         id: qId,
         prompt: `${itemsA[idx][0].toUpperCase() + itemsA[idx].slice(1)} mide ${a} ${u} y ${itemsB[idx]} mide ${b} ${u}. ¿Cuál es MÁS ${askLong ? 'LARGO(A)' : 'CORTO(A)'}?`,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: {
+          kind: 'ruler_compare',
+          mode: 'compare_bars',
+          items: [
+            { label: cleanLabel(itemsA[idx]), len: a, color: '#38bdf8' },
+            { label: cleanLabel(itemsB[idx]), len: b, color: '#f59e0b' },
+          ],
+        },
         questionType: 'multiple_choice',
         options: uniqueMcOptions(askLong ? itemsB[idx] : itemsA[idx], [askLong ? itemsA[idx] : itemsB[idx], 'Miden lo mismo', 'No se puede comparar']),
         correctAnswer: askLong ? itemsB[idx] : itemsA[idx],
@@ -273,7 +285,15 @@ const GENERATORS: Record<string, OAGenFn> = {
       return {
         id: qId,
         prompt: `Un lápiz mide ${b} ${u} y un crayón mide ${a} ${u}. ¿Cuántos(as) ${u} MÁS largo es el lápiz?`,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: {
+          kind: 'ruler_compare',
+          mode: 'compare_bars',
+          items: [
+            { label: 'Lápiz', len: b, color: '#0284c7' },
+            { label: 'Crayón', len: a, color: '#f43f5e' },
+          ],
+        },
         questionType: 'numeric',
         correctAnswer: String(diff),
         explanation: `${b} − ${a} = ${diff} ${u}.`,
@@ -470,8 +490,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const phrase = isHalf ? `Las ${h} y media` : `Las ${h} en punto`;
         return {
           id: qId,
-          prompt: `En un reloj digital aparece la hora "${timeStr}". ¿Cómo se lee esta hora?`,
-          visualType: 'none',
+          prompt: `En el reloj aparece la hora "${timeStr}". ¿Cómo se lee esta hora?`,
+          visualType: 'clock',
+          visualData: { hour: h, minute: isHalf ? 30 : 0, showDigitalBadge: true },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(phrase, [
             isHalf ? `Las ${h} en punto` : `Las ${h} y media`,
@@ -489,8 +510,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const phrase = isHalf ? `las ${h} y media` : `las ${h} en punto`;
         return {
           id: qId,
-          prompt: `${name} debe llegar a su clase a ${phrase}. ¿Cómo se muestra esa hora en un reloj digital?`,
-          visualType: 'none',
+          prompt: `${name} debe llegar a su clase a ${phrase} (como muestra el reloj). ¿Cómo se muestra esa hora en un reloj digital?`,
+          visualType: 'clock',
+          visualData: { hour: h, minute: isHalf ? 30 : 0, showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(timeStr, [
             isHalf ? `${h}:00` : `${h}:30`,
@@ -525,8 +547,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = isHalf ? `En el número 6 (y la horaria entre ${h} y ${h + 1})` : `En el número 12 (y la horaria en el ${h})`;
         return {
           id: qId,
-          prompt: `Si un reloj análogo (de manecillas) marca las ${h}:${min === 0 ? '00' : '30'}, ¿dónde apunta el minutero (manecilla larga)?`,
-          visualType: 'none',
+          prompt: `Observa el reloj análogo que marca las ${h}:${min === 0 ? '00' : '30'}. ¿Dónde apunta el minutero (manecilla larga)?`,
+          visualType: 'clock',
+          visualData: { hour: h, minute: min, showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, [
             isHalf ? `En el número 12 (y la horaria en el ${h})` : `En el número 6 (y la horaria entre ${h} y ${h + 1})`,
@@ -543,8 +566,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = `Exactamente entre el ${h} y el ${h + 1}`;
         return {
           id: qId,
-          prompt: `En un reloj de manecillas que marca las ${h}:30 (${h} y media), ¿en qué parte de la esfera está la manecilla corta (horaria)?`,
-          visualType: 'none',
+          prompt: `En el reloj de manecillas que marca las ${h}:30 (${h} y media), ¿en qué parte de la esfera está la manecilla corta (horaria)?`,
+          visualType: 'clock',
+          visualData: { hour: h, minute: 30, showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, [
             `Apuntando fijo al 12`,
@@ -562,7 +586,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} mira su reloj análogo a las ${hStart}:00. Si el minutero da media vuelta exacta desde el 12 hasta el 6, ¿qué hora marcará el reloj?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: { hour: hStart, minute: 0, label: 'Inicio', showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`${hStart}:30`, [`${hStart + 1}:00`, `${hStart}:06`, `${hStart + 1}:30`]),
           correctAnswer: `${hStart}:30`,
@@ -659,7 +684,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} unió dos cintas: una de ${l1} cm y otra de ${l2} cm. ¿Cuántos centímetros mide la cinta larga en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'ruler_compare',
+            mode: 'compare_bars',
+            items: [
+              { label: `Cinta 1 (${l1} cm)`, len: l1, color: '#38bdf8' },
+              { label: `Cinta 2 (${l2} cm)`, len: l2, color: '#f59e0b' },
+            ],
+          },
           questionType: 'numeric',
           correctAnswer: String(l1 + l2),
           explanation: `${l1} cm + ${l2} cm = ${l1 + l2} cm.`,
@@ -670,13 +703,23 @@ const GENERATORS: Record<string, OAGenFn> = {
       }
     } else if (level === 'medio') {
       if (sub === 0) {
-        const start = randInt(2, 10);
-        const len = randInt(4, 15);
+        const start = randInt(1, 6);
+        const len = randInt(4, 13);
         const objs = ['un sacapuntas', 'un lápiz', 'una goma', 'un clip gigante', 'una peineta'];
+        const picked = objs[absV % objs.length];
+        const objLabel = picked.replace(/^un[a]?\s+/i, '');
         return {
           id: qId,
-          prompt: `Al medir ${objs[absV % objs.length]} con la regla, su borde izquierdo queda en ${start} cm y su borde derecho en ${start + len} cm. ¿Cuántos centímetros mide?`,
-          visualType: 'none',
+          prompt: `Al medir ${picked} con la regla, su borde izquierdo queda en ${start} cm y su borde derecho en ${start + len} cm. ¿Cuántos centímetros mide?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'ruler_compare',
+            mode: 'ruler_measure',
+            rulerMax: Math.max(15, start + len + 1),
+            startCm: start,
+            endCm: start + len,
+            objectLabel: objLabel[0].toUpperCase() + objLabel.slice(1),
+          },
           questionType: 'numeric',
           correctAnswer: String(len),
           explanation: `${start + len} cm − ${start} cm = ${len} cm.`,
@@ -690,7 +733,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Una regla mide ${a} cm y un pincel mide ${b} cm. ¿Cuántos centímetros más larga es la regla que el pincel?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'ruler_compare',
+            mode: 'compare_bars',
+            items: [
+              { label: `Regla (${a} cm)`, len: a, color: '#0284c7' },
+              { label: `Pincel (${b} cm)`, len: b, color: '#f59e0b' },
+            ],
+          },
           questionType: 'numeric',
           correctAnswer: String(a - b),
           explanation: `${a} cm − ${b} cm = ${a - b} cm de diferencia.`,
@@ -932,8 +983,9 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `En un reloj se muestra la hora ${h}:${mins}. ¿Cómo se lee correctamente esta hora?`,
-          visualType: 'none',
+          prompt: `En el reloj se muestra la hora ${h}:${mins}. ¿Cómo se lee correctamente esta hora?`,
+          visualType: 'clock',
+          visualData: { hour: h, minute: mins, showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(label, [
             `Las ${h} y cuarto (${h}:15)`,
@@ -952,8 +1004,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = `${h}:${mins}`;
         return {
           id: qId,
-          prompt: `${name} salió de casa a "${phrase}". ¿Qué hora marcaba el reloj digital?`,
-          visualType: 'none',
+          prompt: `${name} salió de casa a "${phrase}" (como indica el reloj). ¿Qué hora marcaba el reloj digital?`,
+          visualType: 'clock',
+          visualData: { hour: h, minute: mins, showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, [`${h}:15`, `${h}:30`, `${h}:45`, `${h + 1}:00`]),
           correctAnswer: ans,
@@ -968,7 +1021,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Para llegar puntual a las ${h}:00, ${name} esperó exactamente ${qLabel}. ¿Cuántos minutos esperó?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: { hour: h, minute: 0, showDigitalBadge: false },
           questionType: 'numeric',
           correctAnswer: String(quarters * 15),
           explanation: `Cada cuarto de hora equivale a 15 minutos: ${quarters} × 15 = ${quarters * 15} minutos.`,
@@ -986,7 +1040,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un recreo empieza a las ${h}:${startM} y dura ${dur} minutos. ¿A qué hora termina?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: { hour: h, minute: startM, label: 'Inicio', showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(
             `${h}:${endM}`,
@@ -1003,7 +1058,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `La clase de música de ${name} partió a las ${h}:${startM} y terminó a las ${h}:${endM}. ¿Cuántos minutos duró?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: {
+            hour: h,
+            minute: startM,
+            label: 'Inicio',
+            showDigitalBadge: false,
+            secondClock: { hour: h, minute: endM, label: 'Término' },
+          },
           questionType: 'numeric',
           correctAnswer: String(dur),
           explanation: `${endM} − ${startM} = ${dur} minutos.`,
@@ -1017,7 +1079,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un partido de vóleibol escolar duró ${dur} minutos y terminó a las ${endStr}. ¿A qué hora comenzó?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: { hour: h, minute: endM, label: 'Término', showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(startStr, [`${h}:${startM + 5}`, `${h - 1}:${endM}`, `${h}:${Math.max(10, startM - 5)}`], [`${h}:05`, `${h}:55`]),
           correctAnswer: startStr,
@@ -1101,8 +1164,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         const c = randInt(4, 11);
         return {
           id: qId,
-          prompt: `Un triángulo tiene lados que miden ${a} cm, ${b} cm y ${c} cm. ¿Cuál es su perímetro en cm?`,
-          visualType: 'none',
+          prompt: `Observa el triángulo cuyos lados miden ${a} cm, ${b} cm y ${c} cm. ¿Cuál es su perímetro en cm?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'triangulo_escaleno',
+            sideLabels: [`${a} cm`, `${b} cm`, `${c} cm`],
+          },
           questionType: 'numeric',
           correctAnswer: String(a + b + c),
           explanation: `Sumamos los 3 lados: ${a} + ${b} + ${c} = ${a + b + c} cm.`,
@@ -1131,11 +1199,17 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         const sides = randChoice([5, 6, 8]);
         const polyName = sides === 5 ? 'pentágono regular' : sides === 6 ? 'hexágono regular' : 'octágono regular';
+        const polyShape = sides === 5 ? 'pentagono' : sides === 6 ? 'hexagono' : 'octagono';
         const len = randInt(3, 12);
         return {
           id: qId,
           prompt: `Un ${polyName} tiene todos sus ${sides} lados iguales de ${len} cm cada uno. ¿Cuál es su perímetro en cm?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: polyShape,
+            sideLabels: [`Lado = ${len} cm`],
+          },
           questionType: 'numeric',
           correctAnswer: String(sides * len),
           explanation: `Multiplicamos el número de lados por la medida de uno: ${sides} × ${len} = ${sides * len} cm.`,
@@ -1152,8 +1226,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         const tot = s1 + s2 + s3 + s4 + s5;
         return {
           id: qId,
-          prompt: `Una figura irregular de 5 lados tiene lados de ${s1} cm, ${s2} cm, ${s3} cm, ${s4} cm y ${s5} cm. ¿Cuánto mide su perímetro?`,
-          visualType: 'none',
+          prompt: `La figura irregular de 5 lados tiene lados de ${s1} cm, ${s2} cm, ${s3} cm, ${s4} cm y ${s5} cm. ¿Cuánto mide su perímetro?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'irregular_5',
+            sideLabels: [`${s1} cm`, `${s2} cm`, `${s3} cm`, `${s4} cm`, `${s5} cm`],
+          },
           questionType: 'numeric',
           correctAnswer: String(tot),
           explanation: `Sumamos todos los lados del contorno: ${s1} + ${s2} + ${s3} + ${s4} + ${s5} = ${tot} cm.`,
@@ -1167,7 +1246,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `El perímetro de un cartel CUADRADO es exactamente ${perim} cm. ¿Cuántos centímetros mide cada uno de sus 4 lados iguales?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'cuadrado',
+            sideLabels: ['?', '?'],
+            caption: `Perímetro total = ${perim} cm`,
+          },
           questionType: 'numeric',
           correctAnswer: String(side),
           explanation: `Como los 4 lados del cuadrado son iguales: ${perim} ÷ 4 = ${side} cm.`,
@@ -1391,7 +1476,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `¿Cómo se escribe las "${hPm}:${min} P.M." (de la tarde) en formato de 24 horas?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: { hour: hPm, minute: Number(min), period: 'P.M.', showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`${h24}:${min} hrs`, [
             `0${hPm}:${min} hrs`,
@@ -1410,7 +1496,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} toma desayuno a las "${hAm}:${min} A.M." de la mañana. ¿Cómo se expresa esa hora en formato de 24 horas?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: { hour: hAm, minute: Number(min), period: 'A.M.', showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(hStr, [
             `${hAm + 12}:${min} hrs`,
@@ -1428,7 +1515,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En una tabla de horarios dice "Película: ${h24}:${min} hrs". ¿A qué momento del día corresponde esa hora?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: { hour: h24 - 12, minute: Number(min), showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`A las ${h24 - 12}:${min} de la tarde/noche (P.M.)`, [
             `A las ${h24 - 12}:${min} de la mañana (A.M.)`,
@@ -1449,7 +1537,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un reloj digital en formato 24 horas marca las ${h24}:${min}. ¿Qué hora es en formato de 12 horas (A.M. o P.M.)?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: { hour: h12, minute: Number(min), showDigitalBadge: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`${h12}:${min} P.M.`, [
             `${h12}:${min} A.M.`,
@@ -1469,7 +1558,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un museo abre a las ${hAm}:${min} A.M. y ${name} sale de visita a las ${hPm}:${min} P.M. (${hPm + 12}:${min} hrs). ¿Cuántas horas exactas transcurrieron?`,
-          visualType: 'none',
+          visualType: 'clock',
+          visualData: {
+            hour: hAm,
+            minute: Number(min),
+            label: 'Abre',
+            period: 'A.M.',
+            showDigitalBadge: false,
+            secondClock: { hour: hPm, minute: Number(min), label: 'Sale', period: 'P.M.' },
+          },
           questionType: 'numeric',
           correctAnswer: String(hrsDiff),
           explanation: `${hPm + 12} − ${hAm} = ${hrsDiff} horas.`,
@@ -1898,7 +1995,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} cubrió una tarjeta con ${filas} filas de ${cols} cuadraditos de 1 cm² cada uno. ¿Cuál es el área total en cm²?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'unit_grid', mode: 'single', rows: filas, cols },
           questionType: 'numeric',
           correctAnswer: String(filas * cols),
           explanation: `${filas} filas × ${cols} cuadrados por fila = ${filas * cols} cm².`,
@@ -1943,8 +2041,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         const a2 = b2 * h2;
         return {
           id: qId,
-          prompt: `Una hoja mide ${b} cm × ${h} cm y una foto mide ${b2} cm × ${h2} cm. ¿Cuántos cm² MÁS grande es la hoja que la foto?`,
-          visualType: 'none',
+          prompt: `Una hoja (Rectángulo A) mide ${b} cm × ${h} cm y una foto mide ${b2} cm × ${h2} cm. ¿Cuántos cm² MÁS grande es la hoja que la foto?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'unit_grid',
+            mode: 'compare',
+            rows: h,
+            cols: b,
+            rectB: { rows: h2, cols: b2, label: 'Foto' },
+          },
           questionType: 'numeric',
           correctAnswer: String(Math.abs(a1 - a2)),
           explanation: `Hoja = ${a1} cm²; Foto = ${a2} cm². Diferencia = ${Math.abs(a1 - a2)} cm².`,
@@ -2494,7 +2599,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Dos rectángulos tienen igual área: uno mide ${lA} cm × ${wA} cm (perímetro ${perA} cm) y el otro ${lB} cm × ${wB} cm (perímetro ${perB} cm). ¿Por cuántos cm es mayor el segundo perímetro?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'unit_grid',
+            mode: 'compare',
+            rows: wA,
+            cols: lA,
+            rectB: { rows: wB, cols: lB, label: 'Rectángulo B' },
+          },
           questionType: 'numeric',
           correctAnswer: String(Math.abs(perB - perA)),
           explanation: `|${perB} − ${perA}| = ${Math.abs(perB - perA)} cm.`,
@@ -2515,7 +2627,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Dos rectángulos tienen ambos un PERÍMETRO de ${p} cm. Uno mide ${l} cm × ${w} cm (área ${l * w} cm²). ¿Cuál es el MAYOR área entera (en cm²) que puede tener un rectángulo de perímetro ${p} cm?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'unit_grid',
+            mode: 'compare',
+            rows: w,
+            cols: l,
+            rectB: { rows: a2, cols: a1, label: 'Mayor área' },
+            hideDims: true,
+          },
           questionType: 'numeric',
           correctAnswer: String(maxRectArea),
           explanation: `Con perímetro ${p} cm, largo + ancho = ${half} cm. El área máxima se logra cuando los lados son lo más cercanos posible (${a1} × ${a2} = ${maxRectArea} cm²).`,
@@ -2528,7 +2648,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} dibujó dos rectángulos de igual perímetro (${p} cm): uno de ${a1} cm × ${a2} cm y otro de ${l} cm × ${w} cm. ¿Cuántos cm² más de área tiene el primero que el segundo?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'unit_grid',
+            mode: 'compare',
+            rows: a2,
+            cols: a1,
+            rectB: { rows: w, cols: l, label: 'Rectángulo 2' },
+          },
           questionType: 'numeric',
           correctAnswer: String(diffA),
           explanation: `${a1 * a2} cm² − ${l * w} cm² = ${diffA} cm².`,
@@ -2540,7 +2667,12 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un rectángulo tiene un perímetro total de ${p} cm y su largo mide ${l} cm. ¿Cuánto mide su ANCHO (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'rectangulo',
+            sideLabels: [`${l} cm`, '?', `${l} cm`, '?'],
+          },
           questionType: 'numeric',
           correctAnswer: String(w),
           explanation: `La mitad del perímetro es ${half} cm (largo + ancho). Ancho = ${half} − ${l} = ${w} cm.`,
@@ -2616,8 +2748,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Calcula el ÁREA del triángulo de base ${b} cm y altura ${h} cm (en cm²):`,
-          visualType: 'geometry_shape',
-          visualData: { shape: 'triangulo_rectangulo', legA: b, legB: h, unit: 'cm' },
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo_area', baseLabel: `${b} cm`, heightLabel: `${h} cm` },
           questionType: 'numeric',
           correctAnswer: String((b * h) / 2),
           explanation: `Área del triángulo = (base × altura) ÷ 2 = (${b} × ${h}) ÷ 2 = ${(b * h) / 2} cm².`,
@@ -2629,8 +2761,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} corta por la diagonal un rectángulo de papel de ${b} cm de base por ${h} cm de alto, formando dos triángulos iguales. ¿Cuál es el área de UNO de esos triángulos (en cm²)?`,
-          visualType: 'geometry_shape',
-          visualData: { shape: 'triangulo_rectangulo', legA: b, legB: h, unit: 'cm' },
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo_area', baseLabel: `${b} cm`, heightLabel: `${h} cm` },
           questionType: 'numeric',
           correctAnswer: String((b * h) / 2),
           explanation: `El triángulo es la mitad del rectángulo: (${b} × ${h}) ÷ 2 = ${(b * h) / 2} cm².`,
@@ -2644,7 +2776,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un banderín triangular de la escuela mide ${b1} cm en su base y ${h1} cm de altura. ¿Cuántos cm² de tela cubre?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo_area', baseLabel: `${b1} cm`, heightLabel: `${h1} cm` },
           questionType: 'numeric',
           correctAnswer: String((b1 * h1) / 2),
           explanation: `(${b1} × ${h1}) ÷ 2 = ${(b1 * h1) / 2} cm².`,
@@ -2660,7 +2793,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Calcula el ÁREA de un paralelogramo (romboide) de base ${b} cm y altura perpendicular ${h} cm (en cm²):`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'paralelogramo', baseLabel: `${b} cm`, heightLabel: `${h} cm` },
           questionType: 'numeric',
           correctAnswer: String(b * h),
           explanation: `Área del paralelogramo = base × altura = ${b} × ${h} = ${b * h} cm².`,
@@ -2673,7 +2807,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un patio con forma de paralelogramo tiene ${areaP} m² de área y su base mide ${b} m. ¿Cuál es su altura perpendicular (en metros)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'paralelogramo', baseLabel: `${b} m`, heightLabel: '?' },
           questionType: 'numeric',
           correctAnswer: String(h),
           explanation: `Altura = Área ÷ base = ${areaP} ÷ ${b} = ${h} m.`,
@@ -2685,7 +2820,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} une dos triángulos congruentes de base ${b} cm y altura ${h} cm para armar un paralelogramo completo. ¿Cuál es el área del paralelogramo (en cm²)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'paralelogramo', baseLabel: `${b} cm`, heightLabel: `${h} cm` },
           questionType: 'numeric',
           correctAnswer: String(b * h),
           explanation: `Cada triángulo mide ${(b * h) / 2} cm²; los dos forman ${b} × ${h} = ${b * h} cm².`,
@@ -2703,7 +2839,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un trapecio tiene base mayor B = ${B} cm, base menor b = ${b} cm y altura h = ${h} cm. ¿Cuál es su ÁREA en cm²?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'trapecio',
+            baseLabel: `${B} cm`,
+            topBaseLabel: `${b} cm`,
+            heightLabel: `${h} cm`,
+          },
           questionType: 'numeric',
           correctAnswer: String(area),
           explanation: `Área del trapecio = ((${B} + ${b}) × ${h}) ÷ 2 = (${B + b} × ${h}) ÷ 2 = ${area} cm².`,
@@ -3331,8 +3474,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Calcula el ÁREA del triángulo de base ${b} cm y altura ${h} cm (en cm²):`,
-          visualType: 'geometry_shape',
-          visualData: { shape: 'triangulo_rectangulo', legA: b, legB: h, unit: 'cm' },
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo_area', baseLabel: `${b} cm`, heightLabel: `${h} cm` },
           questionType: 'numeric',
           correctAnswer: String((b * h) / 2),
           explanation: `A = (base × altura) ÷ 2 = (${b} × ${h}) ÷ 2 = ${(b * h) / 2} cm².`,
@@ -3346,7 +3489,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Calcula el ÁREA de un paralelogramo (romboide) de base ${b} cm y altura ${h} cm (en cm²):`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'paralelogramo', baseLabel: `${b} cm`, heightLabel: `${h} cm` },
           questionType: 'numeric',
           correctAnswer: String(b * h),
           explanation: `Área del paralelogramo = base × altura = ${b} × ${h} = ${b * h} cm².`,
@@ -3361,7 +3505,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} dibujó un trapecio con base mayor ${B} cm, base menor ${b} cm y altura ${h} cm. ¿Cuál es su ÁREA en cm²?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'trapecio',
+            baseLabel: `${B} cm`,
+            topBaseLabel: `${b} cm`,
+            heightLabel: `${h} cm`,
+          },
           questionType: 'numeric',
           correctAnswer: String(((B + b) * h) / 2),
           explanation: `((${B} + ${b}) × ${h}) ÷ 2 = ${((B + b) * h) / 2} cm².`,
@@ -3377,7 +3528,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un rombo (paralelogramo de lados iguales) tiene diagonales de ${D} cm y ${d} cm. ¿Cuál es su ÁREA (en cm²)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'rombo',
+            diag1Label: `D = ${D} cm`,
+            diag2Label: `d = ${d} cm`,
+          },
           questionType: 'numeric',
           correctAnswer: String((D * d) / 2),
           explanation: `Área del rombo = (D × d) ÷ 2 = (${D} × ${d}) ÷ 2 = ${(D * d) / 2} cm².`,
@@ -3393,7 +3550,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un terreno con forma de trapecio tiene lados paralelos de ${B} m y ${b} m, y una altura perpendicular entre ellos de ${h} m. ¿Cuál es su área (en m²)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'trapecio',
+            baseLabel: `${B} m`,
+            topBaseLabel: `${b} m`,
+            heightLabel: `${h} m`,
+          },
           questionType: 'numeric',
           correctAnswer: String(area),
           explanation: `Área del trapecio = ((${B} + ${b}) × ${h}) ÷ 2 = ${area} m².`,
@@ -3408,7 +3572,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si un paralelogramo tiene área ${areaP} cm² y base ${base} cm, ¿cuánto mide su altura perpendicular (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'paralelogramo', baseLabel: `${base} cm`, heightLabel: '?' },
           questionType: 'numeric',
           correctAnswer: String(h),
           explanation: `Altura = Área ÷ base = ${areaP} ÷ ${base} = ${h} cm.`,

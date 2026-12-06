@@ -8,6 +8,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navigation } from './components/Navigation';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { AppFooter } from './components/AppFooter';
 import { ThatQuizSidebar } from './components/TeacherDashboard/ThatQuizSidebar';
 import { ThatQuizGradeMatrix } from './components/TeacherDashboard/ThatQuizGradeMatrix';
 import { QuizListView } from './components/TeacherDashboard/QuizListView';
@@ -224,6 +225,7 @@ const MainAppContent: React.FC = () => {
         <main className="flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 min-w-0">
           <FreePracticeView key="free-practice" onStartPractice={startPracticeSession} />
         </main>
+        <AppFooter />
       </div>
     );
   }
@@ -288,6 +290,7 @@ const MainAppContent: React.FC = () => {
             />
           )}
         </main>
+        <AppFooter />
       </div>
     );
   }
@@ -299,6 +302,7 @@ const MainAppContent: React.FC = () => {
         <Navigation />
         <main className="flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 min-w-0">
           <TeacherLoginView key="teacher-login" />
+          <AppFooter />
         </main>
       </div>
     );
@@ -324,6 +328,7 @@ const MainAppContent: React.FC = () => {
             </p>
           </div>
         </main>
+        <AppFooter />
       </div>
     );
   }
@@ -336,6 +341,7 @@ const MainAppContent: React.FC = () => {
         <main className="flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 min-w-0">
           <TeacherSchoolOnboarding />
         </main>
+        <AppFooter />
       </div>
     );
   }
@@ -369,6 +375,7 @@ const MainAppContent: React.FC = () => {
               onBack={() => setActiveTeacherTab('matrix')}
             />
           )}
+          <AppFooter />
         </main>
       </div>
     </div>

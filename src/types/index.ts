@@ -49,7 +49,9 @@ export type VisualType =
   | 'pictogram_builder'
   | 'dot_plot'
   | 'stem_leaf'
-  | 'stem_leaf_builder';
+  | 'stem_leaf_builder'
+  | 'object_collection'
+  | 'geometry_diagram';
 
 export type SimceGradeLevel = '4_basico' | '6_basico' | '8_basico';
 

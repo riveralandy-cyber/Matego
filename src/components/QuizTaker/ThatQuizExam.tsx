@@ -6,6 +6,7 @@ import { MathVisuals } from './MathVisuals';
 import { Scratchpad } from './Scratchpad';
 import { QuizResultSummary } from './QuizResultSummary';
 import { useApp } from '../../context/AppContext';
+import { AppFooter } from '../AppFooter';
 
 interface ThatQuizExamProps {
   quiz: QuizAssignment;
@@ -225,6 +226,7 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
         onExit={onExit}
         onPracticeSameTopic={onPracticeSameTopic}
         isFreePractice={isFreePractice}
+        showFooter={true}
       />
     );
   }
@@ -527,6 +529,7 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
           </button>
         </div>
       </main>
+      <AppFooter />
     </div>
   );
 };

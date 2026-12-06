@@ -309,6 +309,15 @@ body {
 }
 
 @media print {
+  html,
+  body,
+  .tq-page,
+  .tq-main-pane {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
   body,
   .tq-page,
   .tq-main-pane,
@@ -318,6 +327,10 @@ body {
     color: #0f172a !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  body.tq-printing-quiz > #root {
+    display: none !important;
   }
 
   header, nav, button {

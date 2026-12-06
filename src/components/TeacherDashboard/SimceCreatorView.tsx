@@ -24,12 +24,14 @@ import {
   Edit3,
   Layers,
   Play,
+  Printer,
   RefreshCw,
   Shuffle,
   UserCheck,
   X,
 } from 'lucide-react';
 import { StudentExceptionsModal } from './StudentExceptionsModal';
+import { PrintableQuizModal } from './PrintableQuizModal';
 import { describeQuizExceptions } from '../../utils/quizExceptions';
 
 function isSimceGrade(grade: string): grade is SimceGradeLevel {
@@ -105,6 +107,7 @@ export const SimceCreatorView: React.FC = () => {
   const [draftTargetStudentIds, setDraftTargetStudentIds] = useState<string[]>([]);
   const [draftExemptStudentIds, setDraftExemptStudentIds] = useState<string[]>([]);
   const [isExceptionsModalOpen, setIsExceptionsModalOpen] = useState<boolean>(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState<boolean>(false);
 
   const targetCourseObj = courses.find(c => c.id === targetCourseId) || simceLevelCourses[0];
   const targetCourseStudents = teacherStudents.filter(s => s.courseId === targetCourseObj?.id);
@@ -564,6 +567,17 @@ export const SimceCreatorView: React.FC = () => {
 
                 <button
                   type="button"
+                  disabled={questions.length === 0}
+                  onClick={() => setIsPrintModalOpen(true)}
+                  className="px-3 py-1.5 tq-tint border border-[var(--tq-border-strong)] rounded-lg text-xs font-bold tq-text-accent flex items-center gap-1.5 hover:opacity-90 disabled:opacity-45 cursor-pointer"
+                  title="Imprimir ensayo SIMCE con membrete o descargar en PDF / Word"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Imprimir / PDF / Word</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleRegenerate}
                   className="px-3 py-1.5 tq-subtle border hover:bg-[var(--tq-muted-bg)] rounded-lg text-xs font-bold tq-text-2 flex items-center gap-1.5 cursor-pointer"
                 >
@@ -905,6 +919,19 @@ export const SimceCreatorView: React.FC = () => {
           setDraftTargetStudentIds(nextTargets);
           setDraftExemptStudentIds(nextExempts);
         }}
+      />
+
+      <PrintableQuizModal
+        isOpen={isPrintModalOpen}
+        onClose={() => setIsPrintModalOpen(false)}
+        title={customTitle.trim() || `Ensayo SIMCE ${activeGradeInfo.label}`}
+        oaCode={axisFilter === 'all' ? 'SIMCE Integral' : `SIMCE · ${formatAxisName(axisFilter)}`}
+        gradeLevel={simceGrade}
+        courseSection={targetCourseObj?.section}
+        timeLimitMinutes={timeLimitMinutes}
+        questions={questions}
+        teacher={currentTeacher}
+        academicYear={targetCourseObj?.academicYear}
       />
     </div>
   );

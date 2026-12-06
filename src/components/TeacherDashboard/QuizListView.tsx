@@ -17,6 +17,10 @@ import {
   CheckCircle2,
   ArrowRight,
   UserCheck,
+  Printer,
+  Layers,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import {
   formatGrade,
@@ -32,6 +36,7 @@ import {
 import { QuizAssignment } from '../../types';
 import { EvaluationDetailModal } from './EvaluationDetailModal';
 import { StudentExceptionsModal } from './StudentExceptionsModal';
+import { PrintableQuizModal } from './PrintableQuizModal';
 
 export const QuizListView: React.FC = () => {
   const {
@@ -70,22 +75,46 @@ export const QuizListView: React.FC = () => {
 
   // Separate Excepciones modal state
   const [quizToEditExceptions, setQuizToEditExceptions] = useState<QuizAssignment | null>(null);
+  const [quizToPrint, setQuizToPrint] = useState<QuizAssignment | null>(null);
   const [exceptionsNotice, setExceptionsNotice] = useState<{
     title: string;
     courseSection: string;
     summaryText: string;
   } | null>(null);
 
+  // Merge multiple evaluations (same course) state
+  const [selectedForMergeIds, setSelectedForMergeIds] = useState<string[]>([]);
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const [mergeOrderIds, setMergeOrderIds] = useState<string[]>([]);
+  const [mergeTitle, setMergeTitle] = useState('');
+  const [mergeDeadline, setMergeDeadline] = useState('');
+  const [mergeTimeLimit, setMergeTimeLimit] = useState<number>(45);
+  const [mergeNotice, setMergeNotice] = useState<{
+    title: string;
+    courseSection: string;
+    code: string;
+    totalQuestions: number;
+    oaSummary: string;
+  } | null>(null);
+
+  // Clear merge selections whenever the teacher switches courses
   useEffect(() => {
-    if (!quizToAssignOther) return;
+    setSelectedForMergeIds([]);
+    setIsMergeModalOpen(false);
+    setMergeOrderIds([]);
+  }, [selectedCourseId]);
+
+  useEffect(() => {
+    if (!quizToAssignOther && !isMergeModalOpen) return;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setQuizToAssignOther(null);
+        setIsMergeModalOpen(false);
       }
     };
     document.addEventListener('keydown', handleEsc);
     return () => document.removeEventListener('keydown', handleEsc);
-  }, [quizToAssignOther]);
+  }, [quizToAssignOther, isMergeModalOpen]);
 
   const otherCourses = useMemo(
     () =>
@@ -183,6 +212,161 @@ export const QuizListView: React.FC = () => {
   const courseAssignments = teacherAssignments.filter(
     a => a.courseId === selectedCourseId
   );
+
+  // Selected quizzes strictly within the active course
+  const selectedQuizzesForMerge = useMemo(
+    () => courseAssignments.filter(a => selectedForMergeIds.includes(a.id)),
+    [courseAssignments, selectedForMergeIds]
+  );
+
+  const selectedMergeQuestionsCount = useMemo(
+    () => selectedQuizzesForMerge.reduce((sum, q) => sum + q.questions.length, 0),
+    [selectedQuizzesForMerge]
+  );
+
+  const orderedMergeQuizzes = useMemo(() => {
+    const map = new Map(courseAssignments.map(q => [q.id, q]));
+    return mergeOrderIds.map(id => map.get(id)).filter((q): q is QuizAssignment => Boolean(q));
+  }, [courseAssignments, mergeOrderIds]);
+
+  const orderedMergeQuestionsCount = useMemo(
+    () => orderedMergeQuizzes.reduce((sum, q) => sum + q.questions.length, 0),
+    [orderedMergeQuizzes]
+  );
+
+  const toggleQuizForMerge = (quizId: string) => {
+    setSelectedForMergeIds(prev =>
+      prev.includes(quizId) ? prev.filter(id => id !== quizId) : [...prev, quizId]
+    );
+  };
+
+  const buildCombinedOaLabel = (quizzes: QuizAssignment[]): string => {
+    const uniqueOas = Array.from(
+      new Set(quizzes.map(q => q.oaCode.trim()).filter(Boolean))
+    );
+    if (uniqueOas.length === 0) return 'OA Múltiple';
+    const joined = uniqueOas.join(' + ');
+    if (joined.length <= 40) return joined;
+    const shortTwo = `${uniqueOas.slice(0, 2).join(', ')} +${uniqueOas.length - 2}`;
+    if (shortTwo.length <= 40) return shortTwo;
+    return `${uniqueOas[0].slice(0, 24)} +${uniqueOas.length - 1} OA`;
+  };
+
+  const openMergeModal = () => {
+    if (selectedQuizzesForMerge.length < 2) return;
+    const allSameCourse = new Set(selectedQuizzesForMerge.map(q => q.courseId)).size === 1;
+    if (!allSameCourse) return;
+
+    const ids = selectedQuizzesForMerge.map(q => q.id);
+    setMergeOrderIds(ids);
+
+    const uniqueOas = Array.from(
+      new Set(selectedQuizzesForMerge.map(q => q.oaCode.trim()).filter(Boolean))
+    );
+    const oaPreview =
+      uniqueOas.length <= 3
+        ? uniqueOas.join(', ')
+        : `${uniqueOas.slice(0, 2).join(', ')} y ${uniqueOas.length - 2} más`;
+    const courseLabel = selectedCourse?.section ? ` · ${selectedCourse.section}` : '';
+    setMergeTitle(`Evaluación Integrada (${oaPreview})${courseLabel}`.slice(0, 180));
+
+    const todayStr = formatLocalIsoDate(new Date());
+    const fallbackDeadline = formatLocalIsoDate(
+      new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    );
+    const validDeadlines = selectedQuizzesForMerge
+      .map(q => q.deadline)
+      .filter(d => Boolean(d) && d >= todayStr)
+      .sort();
+    setMergeDeadline(validDeadlines[validDeadlines.length - 1] || fallbackDeadline);
+
+    const positiveLimits = selectedQuizzesForMerge
+      .map(q => q.timeLimitMinutes)
+      .filter(t => t > 0);
+    const summedTime = positiveLimits.reduce((acc, t) => acc + t, 0);
+    setMergeTimeLimit(summedTime > 0 ? Math.min(120, summedTime) : 45);
+    setIsMergeModalOpen(true);
+  };
+
+  const moveMergeQuiz = (index: number, direction: -1 | 1) => {
+    const nextIdx = index + direction;
+    if (nextIdx < 0 || nextIdx >= mergeOrderIds.length) return;
+    setMergeOrderIds(prev => {
+      const copy = [...prev];
+      const [item] = copy.splice(index, 1);
+      copy.splice(nextIdx, 0, item);
+      return copy;
+    });
+  };
+
+  const removeFromMergeModal = (quizId: string) => {
+    setMergeOrderIds(prev => prev.filter(id => id !== quizId));
+    setSelectedForMergeIds(prev => prev.filter(id => id !== quizId));
+  };
+
+  const handleConfirmMergeQuizzes = () => {
+    if (orderedMergeQuizzes.length < 2) return;
+    const sameCourseIds = new Set(orderedMergeQuizzes.map(q => q.courseId));
+    if (sameCourseIds.size !== 1) return;
+
+    const totalQuestions = orderedMergeQuizzes.reduce((sum, q) => sum + q.questions.length, 0);
+    if (totalQuestions < 1 || totalQuestions > 50) return;
+
+    const targetCourseId = orderedMergeQuizzes[0].courseId;
+    const targetCourseObj = courses.find(c => c.id === targetCourseId);
+    const suffix = Math.random().toString(36).slice(2, 6);
+    const quizCode = `QUIZ-${Math.floor(1000 + Math.random() * 9000)}`;
+    const oaSummary = buildCombinedOaLabel(orderedMergeQuizzes);
+
+    const uniqueDifficulties = new Set(orderedMergeQuizzes.map(q => q.difficulty));
+    const combinedDifficulty =
+      uniqueDifficulties.size === 1 ? orderedMergeQuizzes[0].difficulty : 'progresivo';
+
+    const mergedQuestions = orderedMergeQuizzes.flatMap((quiz, qIdx) =>
+      quiz.questions.map((q, itemIdx) => ({
+        ...q,
+        id: `${q.id}_m${qIdx}_${itemIdx}_${suffix}`,
+        oaCode: q.oaCode || quiz.oaCode,
+        axis: q.axis || quiz.axis,
+      }))
+    );
+
+    const allSimce = orderedMergeQuizzes.every(q => Boolean(q.isSimce));
+
+    const mergedQuiz: QuizAssignment = {
+      id: `quiz_${Date.now()}_${suffix}`,
+      code: quizCode,
+      title: (mergeTitle.trim() || `Evaluación Integrada (${oaSummary})`).slice(0, 180),
+      courseId: targetCourseId,
+      teacherId: currentTeacher.id || orderedMergeQuizzes[0].teacherId,
+      teacherName: currentTeacher.name || orderedMergeQuizzes[0].teacherName,
+      gradeLevel: targetCourseObj?.grade || orderedMergeQuizzes[0].gradeLevel,
+      axis: orderedMergeQuizzes[0].axis,
+      oaCode: oaSummary,
+      difficulty: combinedDifficulty,
+      totalQuestions: mergedQuestions.length,
+      deadline: mergeDeadline || orderedMergeQuizzes[0].deadline,
+      timeLimitMinutes: Math.max(0, Math.min(240, Math.round(Number(mergeTimeLimit) || 0))),
+      questions: mergedQuestions,
+      createdAt: formatLocalIsoDate(new Date()),
+      isSimce: allSimce,
+      simceAxisFilter: allSimce ? 'all' : undefined,
+      targetStudentIds: [],
+      exemptStudentIds: [],
+    };
+
+    addQuizAssignment(mergedQuiz);
+    setMergeNotice({
+      title: mergedQuiz.title,
+      courseSection: targetCourseObj?.section || 'Curso',
+      code: mergedQuiz.code,
+      totalQuestions: mergedQuiz.totalQuestions,
+      oaSummary,
+    });
+    setSelectedForMergeIds([]);
+    setMergeOrderIds([]);
+    setIsMergeModalOpen(false);
+  };
 
   // Courses where this teacher already has sent exams (for quick navigation tabs)
   const coursesWithExams = courses.filter(c =>
@@ -374,6 +558,81 @@ export const QuizListView: React.FC = () => {
         </div>
       )}
 
+      {/* Confirmation notice after merging evaluations */}
+      {mergeNotice && (
+        <div className="px-4 py-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 text-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="font-bold">
+                Evaluación combinada creada en {mergeNotice.courseSection}
+              </span>
+              <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>
+              <span>
+                «{mergeNotice.title}» ({mergeNotice.oaSummary} · {mergeNotice.totalQuestions} preguntas · código{' '}
+                <span className="font-mono font-bold">{mergeNotice.code}</span>).
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMergeNotice(null)}
+            className="p-1 rounded-lg hover:bg-emerald-200/60 dark:hover:bg-emerald-900/60 cursor-pointer"
+            aria-label="Cerrar aviso"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Multi-evaluation Merge Action Bar (when >= 2 quizzes exist in the same course) */}
+      {courseAssignments.length >= 2 && (
+        <div className="tq-card border rounded-xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <Layers className="w-4 h-4 tq-text-accent shrink-0" />
+            {selectedQuizzesForMerge.length === 0 ? (
+              <span className="tq-text-muted">
+                ¿Quieres evaluar varios objetivos a la vez? Marca la casilla <strong>Juntar</strong> en 2 o más evaluaciones de este curso.
+              </span>
+            ) : (
+              <span className="tq-text font-semibold">
+                {selectedQuizzesForMerge.length}{' '}
+                {selectedQuizzesForMerge.length === 1 ? 'evaluación seleccionada' : 'evaluaciones seleccionadas'}{' '}
+                <span className="font-mono tq-text-accent">
+                  ({selectedMergeQuestionsCount} preguntas en total)
+                </span>
+              </span>
+            )}
+          </div>
+
+          {selectedQuizzesForMerge.length > 0 && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedForMergeIds([])}
+                className="px-2.5 py-1.5 tq-muted hover:opacity-85 tq-text-2 font-semibold rounded-lg transition-colors cursor-pointer"
+              >
+                Limpiar selección
+              </button>
+              <button
+                type="button"
+                disabled={selectedQuizzesForMerge.length < 2}
+                onClick={openMergeModal}
+                title={
+                  selectedQuizzesForMerge.length < 2
+                    ? 'Selecciona al menos 2 evaluaciones del mismo curso'
+                    : 'Combinar las evaluaciones seleccionadas en una sola prueba'
+                }
+                className="px-3.5 py-1.5 tq-btn-primary font-bold rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Juntar evaluaciones ({selectedQuizzesForMerge.length})</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Grid of Quizzes for the Selected Course Only */}
       {courseAssignments.length === 0 ? (
         <div className="p-12 text-center tq-card border rounded-xl">
@@ -409,14 +668,38 @@ export const QuizListView: React.FC = () => {
             const assignedStudents = getAssignedStudentsForQuiz(quiz, courseStudents);
             const firstCourseStudent = assignedStudents[0] || courseStudents[0];
 
+            const isSelectedForMerge = selectedForMergeIds.includes(quiz.id);
+
             return (
               <div
                 key={quiz.id}
-                className="tq-card border hover:border-[var(--tq-border-strong)] rounded-xl p-5 shadow-xs flex flex-col justify-between transition-colors"
+                className={`tq-card border rounded-xl p-5 shadow-xs flex flex-col justify-between transition-colors ${
+                  isSelectedForMerge
+                    ? 'border-[var(--tq-accent)] ring-2 ring-[var(--tq-accent)]/25'
+                    : 'hover:border-[var(--tq-border-strong)]'
+                }`}
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {courseAssignments.length >= 2 && (
+                        <label
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] font-bold cursor-pointer select-none transition-colors ${
+                            isSelectedForMerge
+                              ? 'tq-btn-primary border-[var(--tq-accent)]'
+                              : 'tq-subtle tq-border tq-text-2 hover:border-[var(--tq-border-strong)]'
+                          }`}
+                          title="Marcar para juntar con otras evaluaciones de este mismo curso"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelectedForMerge}
+                            onChange={() => toggleQuizForMerge(quiz.id)}
+                            className="w-3.5 h-3.5 rounded accent-current cursor-pointer"
+                          />
+                          <span>Juntar</span>
+                        </label>
+                      )}
                       <span className="font-mono text-xs font-bold tq-accent-soft px-2 py-0.5 rounded border tq-border">
                         {quiz.code}
                       </span>
@@ -554,6 +837,16 @@ export const QuizListView: React.FC = () => {
                           ? `Excepciones (${exceptionSummary.badgeLabel})`
                           : 'Excepciones'}
                       </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setQuizToPrint(quiz)}
+                      className="px-3 py-1.5 tq-subtle border tq-border hover:border-[var(--tq-border-strong)] hover:bg-[var(--tq-tint-bg)] tq-text-accent text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      title="Imprimir evaluación con membrete o descargar en PDF / Word"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Imprimir / PDF / Word</span>
                     </button>
 
                     <button
@@ -915,6 +1208,217 @@ export const QuizListView: React.FC = () => {
           />
         );
       })()}
+
+      {quizToPrint && (
+        <PrintableQuizModal
+          isOpen={Boolean(quizToPrint)}
+          onClose={() => setQuizToPrint(null)}
+          title={quizToPrint.title}
+          oaCode={quizToPrint.oaCode}
+          gradeLevel={quizToPrint.gradeLevel}
+          courseSection={courses.find(c => c.id === quizToPrint.courseId)?.section}
+          timeLimitMinutes={quizToPrint.timeLimitMinutes}
+          code={quizToPrint.code}
+          questions={quizToPrint.questions}
+          teacher={currentTeacher}
+          academicYear={courses.find(c => c.id === quizToPrint.courseId)?.academicYear}
+        />
+      )}
+
+      {/* Merge Same-Course Evaluations Modal */}
+      {isMergeModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-2xs"
+          onClick={() => setIsMergeModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="merge-quizzes-modal-title"
+            className="tq-card border tq-border rounded-2xl shadow-xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5 pb-3 border-b tq-border shrink-0">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold tq-text-accent flex items-center gap-1">
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>{selectedCourse?.section || 'Mismo curso'} · Evaluación multi-objetivo</span>
+                </p>
+                <h3 id="merge-quizzes-modal-title" className="text-lg font-bold tq-text mt-0.5">
+                  Juntar evaluaciones seleccionadas
+                </h3>
+                <p className="text-xs tq-text-muted mt-0.5">
+                  Combina las preguntas de varios objetivos en una nueva evaluación sin borrar las originales.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMergeModalOpen(false)}
+                className="w-8 h-8 rounded-full tq-muted hover:opacity-80 tq-text-muted flex items-center justify-center shrink-0 cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 sm:px-6 py-4 space-y-4 text-xs overflow-y-auto">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="font-bold tq-text-2">
+                    Orden de los bloques ({orderedMergeQuizzes.length} evaluaciones)
+                  </span>
+                  <span
+                    className={`font-mono font-bold px-2 py-0.5 rounded border ${
+                      orderedMergeQuestionsCount > 50
+                        ? 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800'
+                        : 'tq-accent-soft tq-border'
+                    }`}
+                  >
+                    {orderedMergeQuestionsCount} / 50 preguntas máx.
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {orderedMergeQuizzes.map((q, idx) => (
+                    <div
+                      key={q.id}
+                      className="p-2.5 rounded-xl tq-subtle border tq-border flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] font-bold tq-accent-soft px-1.5 py-0.5 rounded border tq-border">
+                            #{idx + 1}
+                          </span>
+                          <span className="font-bold tq-text-accent text-[11px]">{q.oaCode}</span>
+                          <span className="text-[11px] tq-text-muted font-mono">
+                            ({q.questions.length} preg.)
+                          </span>
+                        </div>
+                        <p className="font-semibold tq-text truncate mt-0.5">{q.title}</p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveMergeQuiz(idx, -1)}
+                          className="p-1.5 rounded-lg tq-card border tq-border hover:border-[var(--tq-border-strong)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                          title="Subir bloque"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === orderedMergeQuizzes.length - 1}
+                          onClick={() => moveMergeQuiz(idx, 1)}
+                          className="p-1.5 rounded-lg tq-card border tq-border hover:border-[var(--tq-border-strong)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                          title="Bajar bloque"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeFromMergeModal(q.id)}
+                          className="p-1.5 rounded-lg tq-card border tq-border text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                          title="Quitar de la combinación"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {orderedMergeQuizzes.length < 2 && (
+                <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>Necesitas al menos 2 evaluaciones para poder juntarlas.</span>
+                </div>
+              )}
+
+              {orderedMergeQuestionsCount > 50 && (
+                <div className="p-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+                  <span>
+                    La suma actual es de <strong>{orderedMergeQuestionsCount} preguntas</strong> y el máximo permitido por evaluación es <strong>50 preguntas</strong>. Quita alguna evaluación para continuar.
+                  </span>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="merge-quiz-title" className="block font-bold tq-text-2 mb-1">
+                  Título de la nueva evaluación combinada:
+                </label>
+                <input
+                  id="merge-quiz-title"
+                  type="text"
+                  value={mergeTitle}
+                  onChange={e => setMergeTitle(e.target.value)}
+                  maxLength={180}
+                  className="w-full tq-input border rounded-xl px-3 py-2 text-xs font-medium focus:outline-hidden"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="merge-quiz-deadline" className="block font-bold tq-text-2 mb-1">
+                    Fecha límite de entrega:
+                  </label>
+                  <input
+                    id="merge-quiz-deadline"
+                    type="date"
+                    value={mergeDeadline}
+                    onChange={e => setMergeDeadline(e.target.value)}
+                    className="w-full tq-input border rounded-xl px-3 py-2 text-xs font-medium tabular-nums focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="merge-quiz-timelimit" className="block font-bold tq-text-2 mb-1">
+                    Tiempo límite (min, 0 = sin límite):
+                  </label>
+                  <input
+                    id="merge-quiz-timelimit"
+                    type="number"
+                    min={0}
+                    max={240}
+                    value={mergeTimeLimit}
+                    onChange={e => setMergeTimeLimit(Number(e.target.value))}
+                    className="w-full tq-input border rounded-xl px-3 py-2 text-xs font-medium tabular-nums focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl tq-subtle border tq-border tq-text-2 text-[11px]">
+                Cada pregunta conservará su <strong>OA individual</strong> para el desglose de resultados por objetivo, y el nuevo examen se creará con un código propio para <strong>{selectedCourse?.section || 'este curso'}</strong>.
+              </div>
+            </div>
+
+            <div className="px-5 sm:px-6 py-3.5 border-t tq-border flex flex-wrap items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsMergeModalOpen(false)}
+                className="px-4 py-2 tq-muted hover:opacity-85 tq-text-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={
+                  orderedMergeQuizzes.length < 2 ||
+                  orderedMergeQuestionsCount < 1 ||
+                  orderedMergeQuestionsCount > 50 ||
+                  mergeTitle.trim().length < 2
+                }
+                onClick={handleConfirmMergeQuizzes}
+                className="px-4 py-2 tq-btn-primary text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Crear evaluación combinada ({orderedMergeQuestionsCount} preg.)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

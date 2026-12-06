@@ -5,8 +5,9 @@ import { generateQuestionsForOA, generateSingleUniqueQuestion } from '../../util
 import { formatAxisName, formatGradeLevelName } from '../../utils/chileanGrades';
 import { ThematicAxis, DifficultyLevel, Question, QuizAssignment } from '../../types';
 import { MathVisuals } from '../QuizTaker/MathVisuals';
-import { RefreshCw, Check, Shuffle, Edit3, ShieldCheck, X, List, LayoutGrid, Eye, UserCheck } from 'lucide-react';
+import { RefreshCw, Check, Shuffle, Edit3, ShieldCheck, X, List, LayoutGrid, Eye, UserCheck, Printer } from 'lucide-react';
 import { StudentExceptionsModal } from './StudentExceptionsModal';
+import { PrintableQuizModal } from './PrintableQuizModal';
 import { describeQuizExceptions } from '../../utils/quizExceptions';
 import {
   MINEDUC_SKILLS,
@@ -55,6 +56,7 @@ export const QuizCreator: React.FC = () => {
   const [draftTargetStudentIds, setDraftTargetStudentIds] = useState<string[]>([]);
   const [draftExemptStudentIds, setDraftExemptStudentIds] = useState<string[]>([]);
   const [isExceptionsModalOpen, setIsExceptionsModalOpen] = useState<boolean>(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState<boolean>(false);
 
   const currentOAObj = availableOAs.find(oa => oa.code === selectedOA) || availableOAs[0];
   const courseStudents = teacherStudents.filter(s => s.courseId === selectedCourse?.id);
@@ -606,6 +608,17 @@ export const QuizCreator: React.FC = () => {
 
                 <button
                   type="button"
+                  disabled={!selectedCourse || generatedQuestions.length === 0}
+                  onClick={() => setIsPrintModalOpen(true)}
+                  className="px-3 py-1.5 text-xs tq-tint border border-[var(--tq-border-strong)] tq-text-accent hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed rounded-lg flex items-center gap-1.5 transition-colors font-bold cursor-pointer"
+                  title="Imprimir prueba con membrete o descargar en PDF / Word"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Imprimir / PDF / Word</span>
+                </button>
+
+                <button
+                  type="button"
                   disabled={!selectedCourse}
                   onClick={handleRegenerate}
                   className="px-3 py-1.5 text-xs tq-text-2 tq-muted hover:opacity-85 disabled:opacity-45 disabled:cursor-not-allowed rounded-lg flex items-center gap-1.5 transition-colors font-medium cursor-pointer"
@@ -1017,6 +1030,19 @@ export const QuizCreator: React.FC = () => {
           setDraftTargetStudentIds(nextTargets);
           setDraftExemptStudentIds(nextExempts);
         }}
+      />
+
+      <PrintableQuizModal
+        isOpen={isPrintModalOpen}
+        onClose={() => setIsPrintModalOpen(false)}
+        title={customTitle.trim() || `Evaluación ${currentOAObj?.code || ''}`}
+        oaCode={currentOAObj?.code || selectedOA}
+        gradeLevel={gradeLevel}
+        courseSection={selectedCourse?.section}
+        timeLimitMinutes={timeLimitMinutes}
+        questions={generatedQuestions}
+        teacher={currentTeacher}
+        academicYear={selectedCourse?.academicYear}
       />
     </div>
   );

@@ -798,9 +798,13 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           categoryLabel: 'Nivel 1: Escritura en Cifras'
         };
       } else if (arch === 1) {
-        const d1 = n + 10;
+        const cap = grade === '1_basico' ? 20 : Number.POSITIVE_INFINITY;
+        const clampGrade = (x: number) => Math.max(0, Math.min(cap, x));
+        const d1 = clampGrade(n + (grade === '1_basico' ? (n <= 10 ? 5 : -5) : 10));
         const d2 = Math.max(1, n - 1);
-        const d3 = n >= 100 ? Number(n.toString().split('').reverse().join('')) : n + 2;
+        const d3 = grade === '1_basico'
+          ? clampGrade(n >= 18 ? n - 2 : n + 2)
+          : (n >= 100 ? Number(n.toString().split('').reverse().join('')) : n + 2);
         return {
           id: qId,
           prompt: `¿Cómo se lee correctamente el número ${n.toLocaleString('es-CL')}?`,
@@ -810,7 +814,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           options: uniqueMcOptions(
             words,
             [numberToSpanishWords(d1), numberToSpanishWords(d2), numberToSpanishWords(d3)],
-            [numberToSpanishWords(n + 5), numberToSpanishWords(n + 12)]
+            [numberToSpanishWords(clampGrade(n + 3)), numberToSpanishWords(Math.max(0, n - 3))]
           ),
           correctAnswer: words,
           explanation: `El número ${n.toLocaleString('es-CL')} se lee "${words}".`,
@@ -843,15 +847,15 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       } else {
         const exactN = grade === '1_basico' ? randInt(10, 20) : grade === '2_basico' ? randInt(20, 99) : randChoice([105, 208, 304, 409, 502, 607, 1040, 2050, 3008, 4070].filter(x => x <= scope.maxDirect));
         const exactWords = numberToSpanishWords(exactN);
-        const fake1 = exactN < 100 ? exactN + 10 : exactN + 100;
-        const fake2 = exactN < 100 ? Math.max(1, exactN - 10) : exactN * 10;
-        const fake3 = Number(exactN.toString().replace('0', '')) || exactN + 1;
+        const fake1 = grade === '1_basico' ? (exactN <= 10 ? exactN + 4 : exactN - 4) : (exactN < 100 ? exactN + 10 : exactN + 100);
+        const fake2 = grade === '1_basico' ? (exactN > 10 ? exactN - 10 : exactN + 1) : (exactN < 100 ? Math.max(1, exactN - 10) : exactN * 10);
+        const fake3 = grade === '1_basico' ? (exactN < 20 ? exactN + 1 : 12) : (Number(exactN.toString().replace('0', '')) || exactN + 1);
         return {
           id: qId,
           prompt: `Selecciona la escritura en cifras correcta para "${exactWords}":`,
           visualType: 'none',
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(exactN.toString(), [fake1.toString(), fake2.toString(), fake3.toString()], [(exactN + 3).toString()]),
+          options: uniqueMcOptions(exactN.toString(), [fake1.toString(), fake2.toString(), fake3.toString()], [(grade === '1_basico' ? Math.max(1, exactN - 2) : exactN + 3).toString()]),
           correctAnswer: exactN.toString(),
           explanation: `"${exactWords}" corresponde exactamente a ${exactN}.`,
           oaCode: oa.code,
@@ -877,9 +881,26 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           categoryLabel: 'Nivel 2: Aplicación Intermedia'
         };
       } else if (arch === 1) {
-        const d1 = randInt(1, grade === '1_basico' ? 1 : 9);
+        if (grade === '1_basico') {
+          const dVal = 10;
+          const uVal = randInt(1, 9);
+          const formed = dVal + uVal;
+          return {
+            id: qId,
+            prompt: `Si juntamos 1 decena (10) y ${uVal} unidades, ¿qué número hasta 20 se forma?`,
+            context: `1 decena + ${uVal} unidades = [ ? ]`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: formed.toString(),
+            explanation: `1 decena (10) más ${uVal} unidades forman exactamente ${formed}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Formación de Números'
+          };
+        }
+        const d1 = randInt(1, 9);
         const d2 = randInt(0, 9);
-        const d3 = grade === '1_basico' || grade === '2_basico' ? null : randInt(1, 9);
+        const d3 = grade === '2_basico' ? null : randInt(1, 9);
         const digits = d3 !== null ? [d1, d2, d3] : [d1, d2];
         const sortedDesc = [...digits].sort((a, b) => b - a);
         const maxNum = Number(sortedDesc.join(''));

@@ -33,10 +33,32 @@ const GENERATORS: Record<string, OAGenFn> = {
           ['el reloj', 'el basurero', 'arriba', 'debajo', 'de la pared/repisa'],
         ]);
         const askTop = absV % 8 < 4;
+        const toyMap: Record<string, string> = {
+          'el estuche': 'libro',
+          'la mochila': 'caja',
+          'el florero': 'flor',
+          'los zapatos': 'caja',
+          'el cuaderno': 'libro',
+          'la regla': 'caja',
+          'el gato': 'oso',
+          'las pantuflas': 'caja',
+          'el plato': 'manzana',
+          'la caja': 'caja',
+          'el reloj': 'pelota',
+          'el basurero': 'caja',
+        };
         return {
           id: qId,
           prompt: `En el dormitorio de ${name1}, ${pair[0]} está ${pair[2]} ${pair[4]} y ${pair[1]} está ${pair[3]} ${pair[4]}. ¿Qué está ${askTop ? pair[2].toUpperCase() : pair[3].toUpperCase()} ${pair[4]}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'chair_table',
+            onTopLabel: pair[0],
+            underLabel: pair[1],
+            onTopToy: toyMap[pair[0]] || 'libro',
+            underToy: toyMap[pair[1]] || 'pelota',
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(askTop ? pair[0] : pair[1], [askTop ? pair[1] : pair[0], 'Dentro del cajón', 'Detrás de la puerta']),
           correctAnswer: askTop ? pair[0] : pair[1],
@@ -49,7 +71,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En la fila del recreo, ${name1} está justo DELANTE de ${name2}. Si miras la fila, ¿dónde está ${name2} respecto de ${name1}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'lineup',
+            names: [name1, name2, name3],
+            goalLabel: 'Puerta',
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`Detrás de ${name1}`, [`Delante de ${name1}`, `Encima de ${name1}`, `Dentro de la sala`]),
           correctAnswer: `Detrás de ${name1}`,
@@ -65,7 +93,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name1} guardó ${obj} ${isIn ? 'DENTRO' : 'FUERA'} de ${cont}. ¿Dónde se encuentra ahora ${obj}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'box_inside_outside',
+            insideItems: isIn ? 3 : 0,
+            outsideItems: isIn ? 0 : 3,
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(isIn ? `Dentro de ${cont}` : `Fuera de ${cont}`, [
             isIn ? `Fuera de ${cont}` : `Dentro de ${cont}`,
@@ -85,7 +119,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name1} mira hacia la pizarra y ${act} ${side.toUpperCase()}. ¿Hacia qué lado de ${name1} queda su compañero sentado junto a ese brazo?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'left_right_person',
+            leftLabel: 'Ventana',
+            rightLabel: 'Puerta',
+            leftToy: 'flor',
+            rightToy: 'caja',
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`A su ${side}`, [`A su ${comp}`, 'Detrás suyo', 'Debajo de la mesa']),
           correctAnswer: `A su ${side}`,
@@ -100,8 +142,14 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `En la fila "${name1} — ${name2} — ${name3}" (mirando hacia ${name1}), ¿quién está ENTRE ${name1} y ${name3}?`,
-          visualType: 'none',
+          prompt: `En la fila "${name1} — ${name2} — ${name3}" (mirando hacia la puerta), ¿quién está ENTRE ${name1} y ${name3}?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'lineup',
+            names: [name1, name2, name3],
+            goalLabel: 'Puerta',
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(name2, [name1, name3, 'Nadie']),
           correctAnswer: name2,
@@ -123,7 +171,16 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Sobre la mesa están ordenados de izquierda a derecha: ${items[0]}, ${items[1]} y ${items[2]}. ¿Qué objeto está a la ${askRight ? 'DERECHA' : 'IZQUIERDA'} de ${items[1]}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'blocks_between',
+            items: [
+              { label: items[0], color: '#38bdf8' },
+              { label: items[1], color: '#facc15' },
+              { label: items[2], color: '#4ade80' },
+            ],
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, [items[1], askRight ? items[0] : items[2], 'Encima de todos']),
           correctAnswer: ans,
@@ -144,7 +201,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name1} ordenó un estante de 3 pisos: arriba puso ${sets[0]}, al medio ${sets[1]} y abajo ${sets[2]}. ¿Qué quedó ${askAbove ? 'ARRIBA' : 'DEBAJO'} de ${sets[1]}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'shelf_above_below',
+            topItem: 'libro',
+            midItem: 'caja',
+            bottomItem: 'pelota',
+            topLabel: sets[0],
+            midLabel: sets[1],
+            bottomLabel: sets[2],
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, [sets[1], askAbove ? sets[2] : sets[0], 'Nada']),
           correctAnswer: ans,
@@ -247,16 +314,16 @@ const GENERATORS: Record<string, OAGenFn> = {
     const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
     if (level === 'facil') {
       const items3D = [
-        { q: '¿Qué figura 3D tiene la misma forma que una pelota de fútbol o una naranja?', ans: 'Esfera', opts: ['Cubo', 'Cilindro', 'Cono'] },
-        { q: '¿Qué figura 3D se parece a un dado de juego o una caja cuadrada?', ans: 'Cubo', opts: ['Esfera', 'Cono', 'Cilindro'] },
-        { q: '¿Qué figura 3D tiene la forma de un tarro de leche o una pila AA?', ans: 'Cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
-        { q: '¿Qué figura 3D se parece a un gorro de cumpleaños o un cono de helado?', ans: 'Cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
+        { q: '¿Qué figura 3D tiene la misma forma que una pelota de fútbol o una naranja?', ans: 'Esfera', body: 'esfera', opts: ['Cubo', 'Cilindro', 'Cono'] },
+        { q: '¿Qué figura 3D se parece a un dado de juego o una caja cuadrada?', ans: 'Cubo', body: 'cubo', opts: ['Esfera', 'Cono', 'Cilindro'] },
+        { q: '¿Qué figura 3D tiene la forma de un tarro de leche o una pila AA?', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
+        { q: '¿Qué figura 3D se parece a un gorro de cumpleaños o un cono de helado?', ans: 'Cono', body: 'cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
       ];
       const items2D = [
-        { q: '¿Qué figura 2D plana tiene 3 lados rectos y 3 puntas (vértices)?', ans: 'Triángulo', opts: ['Círculo', 'Cuadrado', 'Rectángulo'] },
-        { q: '¿Qué figura 2D tiene su borde completamente redondo sin puntas?', ans: 'Círculo', opts: ['Triángulo', 'Cuadrado', 'Rectángulo'] },
-        { q: '¿Qué figura 2D tiene 4 lados rectos todos de igual longitud?', ans: 'Cuadrado', opts: ['Triángulo', 'Círculo', 'Óvalo'] },
-        { q: '¿Qué figura 2D se parece a la forma de una puerta o la pizarra (4 lados, dos largos y dos más cortos)?', ans: 'Rectángulo', opts: ['Triángulo', 'Círculo', 'Pentágono'] },
+        { q: '¿Qué figura 2D plana tiene 3 lados rectos y 3 puntas (vértices)?', ans: 'Triángulo', shape: 'triangulo', opts: ['Círculo', 'Cuadrado', 'Rectángulo'] },
+        { q: '¿Qué figura 2D tiene su borde completamente redondo sin puntas?', ans: 'Círculo', shape: 'circulo', opts: ['Triángulo', 'Cuadrado', 'Rectángulo'] },
+        { q: '¿Qué figura 2D tiene 4 lados rectos todos de igual longitud?', ans: 'Cuadrado', shape: 'cuadrado', opts: ['Triángulo', 'Círculo', 'Óvalo'] },
+        { q: '¿Qué figura 2D se parece a la forma de una puerta o la pizarra (4 lados, dos largos y dos más cortos)?', ans: 'Rectángulo', shape: 'rectangulo', opts: ['Triángulo', 'Círculo', 'Pentágono'] },
       ];
       const sub = absV % 3;
       if (sub === 0) {
@@ -264,7 +331,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} observa objetos de su sala: ${it.q}`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: it.body },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -278,8 +346,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const it = items2D[Math.floor(absV / 3) % items2D.length];
         return {
           id: qId,
-          prompt: `Observando láminas geométricas planas, ${it.q.charAt(0).toLowerCase() + it.q.slice(1)}`,
-          visualType: 'none',
+          prompt: `Observando la lámina geométrica plana, ${it.q.charAt(0).toLowerCase() + it.q.slice(1)}`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: it.shape, showVertices: true },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -298,8 +367,9 @@ const GENERATORS: Record<string, OAGenFn> = {
       const mult = randInt(2, 5);
       return {
         id: qId,
-        prompt: `${name} dibujó ${mult} figuras iguales: cada una es ${shapeData.q}. ¿Cuántos lados rectos tiene UNA de esas figuras?`,
-        visualType: 'none',
+        prompt: `${name} dibujó ${mult} figuras iguales: cada una es ${shapeData.q} como el de la imagen. ¿Cuántos lados rectos tiene UNA de esas figuras?`,
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'shape_2d', shape: shapeData.shape },
         questionType: 'numeric',
         correctAnswer: String(shapeData.sides),
         explanation: `Un ${shapeData.q.replace('un ', '')} tiene ${shapeData.sides} lados rectos.`,
@@ -311,17 +381,18 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 4;
       if (sub === 0) {
         const stamps = [
-          { body: 'un cubo', trace: 'Un cuadrado', opts: ['Un círculo', 'Un triángulo', 'Una esfera'] },
-          { body: 'un cilindro parado sobre su base', trace: 'Un círculo', opts: ['Un cuadrado', 'Un triángulo', 'Un rectángulo'] },
-          { body: 'una caja rectangular (paralelepípedo) por su cara larga', trace: 'Un rectángulo', opts: ['Un círculo', 'Un triángulo', 'Un cono'] },
-          { body: 'una pirámide de base cuadrada apoyada en un lado lateral', trace: 'Un triángulo', opts: ['Un círculo', 'Un cilindro', 'Un óvalo'] },
-          { body: 'un cono apoyado por su base plana', trace: 'Un círculo', opts: ['Un cuadrado', 'Un rectángulo', 'Un triángulo'] },
+          { body: 'un cubo', visualBody: 'cubo', trace: 'Un cuadrado', opts: ['Un círculo', 'Un triángulo', 'Una esfera'] },
+          { body: 'un cilindro parado sobre su base', visualBody: 'cilindro', trace: 'Un círculo', opts: ['Un cuadrado', 'Un triángulo', 'Un rectángulo'] },
+          { body: 'una caja rectangular (paralelepípedo) por su cara larga', visualBody: 'paralelepipedo', trace: 'Un rectángulo', opts: ['Un círculo', 'Un triángulo', 'Un cono'] },
+          { body: 'una pirámide de base cuadrada apoyada en un lado lateral', visualBody: 'piramide_cuadrada', trace: 'Un triángulo', opts: ['Un círculo', 'Un cilindro', 'Un óvalo'] },
+          { body: 'un cono apoyado por su base plana', visualBody: 'cono', trace: 'Un círculo', opts: ['Un cuadrado', 'Un rectángulo', 'Un triángulo'] },
         ];
         const st = stamps[Math.floor(absV / 4) % stamps.length];
         return {
           id: qId,
           prompt: `Si ${name} usa ${st.body} como timbre con témpera y lo marca en una hoja, ¿qué figura 2D queda impresa?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: st.visualBody },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(st.trace, st.opts),
           correctAnswer: st.trace,
@@ -332,17 +403,18 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else if (sub === 1) {
         const pairs = [
-          { obj: 'una lata de bebida', ans: 'Cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
-          { obj: 'una bolita de vidrio (canica)', ans: 'Esfera', opts: ['Cilindro', 'Cubo', 'Cono'] },
-          { obj: 'un cubo Rubik', ans: 'Cubo', opts: ['Cilindro', 'Cono', 'Esfera'] },
-          { obj: 'un embudo o gorro de fiesta', ans: 'Cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
-          { obj: 'una caja de leche', ans: 'Paralelepípedo', opts: ['Esfera', 'Cono', 'Cilindro'] },
+          { obj: 'una lata de bebida', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
+          { obj: 'una bolita de vidrio (canica)', ans: 'Esfera', body: 'esfera', opts: ['Cilindro', 'Cubo', 'Cono'] },
+          { obj: 'un cubo Rubik', ans: 'Cubo', body: 'cubo', opts: ['Cilindro', 'Cono', 'Esfera'] },
+          { obj: 'un embudo o gorro de fiesta', ans: 'Cono', body: 'cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
+          { obj: 'una caja de leche', ans: 'Paralelepípedo', body: 'paralelepipedo', opts: ['Esfera', 'Cono', 'Cilindro'] },
         ];
         const p = pairs[Math.floor(absV / 4) % pairs.length];
         return {
           id: qId,
-          prompt: `¿A qué figura 3D se asemeja "${p.obj}" que encontró ${name}?`,
-          visualType: 'none',
+          prompt: `Observa la forma de "${p.obj}". ¿A qué figura 3D se asemeja?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: p.body },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(p.ans, p.opts),
           correctAnswer: p.ans,
@@ -357,8 +429,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const perShape = isTri ? 3 : 4;
         return {
           id: qId,
-          prompt: `${name} recortó ${count} ${isTri ? 'triángulos' : 'cuadrados'} de cartulina. ¿Cuántos lados rectos tienen en total entre todas las figuras?`,
-          visualType: 'none',
+          prompt: `${name} recortó ${count} ${isTri ? 'triángulos' : 'cuadrados'} de cartulina como el de la figura. ¿Cuántos lados rectos tienen en total entre todas las figuras?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: isTri ? 'triangulo' : 'cuadrado' },
           questionType: 'numeric',
           correctAnswer: String(count * perShape),
           explanation: `${count} figuras × ${perShape} lados = ${count * perShape} lados.`,
@@ -370,10 +443,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         const isFlat = absV % 2 === 0;
         const target = isFlat ? randChoice(['Cuadrado', 'Triángulo', 'Círculo', 'Rectángulo']) : randChoice(['Cubo', 'Esfera', 'Cilindro', 'Cono']);
         const wrong = isFlat ? ['Cubo', 'Esfera', 'Cilindro'] : ['Cuadrado', 'Triángulo', 'Rectángulo'];
+        const shapeMap: Record<string, string> = { Cuadrado: 'cuadrado', Triángulo: 'triangulo', Círculo: 'circulo', Rectángulo: 'rectangulo' };
+        const bodyMap: Record<string, string> = { Cubo: 'cubo', Esfera: 'esfera', Cilindro: 'cilindro', Cono: 'cono' };
         return {
           id: qId,
-          prompt: `¿Cuál de los siguientes nombres corresponde a una figura ${isFlat ? '2D (plana, sin volumen)' : '3D (cuerpo geométrico con volumen)'}?`,
-          visualType: 'none',
+          prompt: `¿Cuál de los siguientes nombres corresponde a la figura ${isFlat ? '2D (plana, sin volumen)' : '3D (cuerpo geométrico con volumen)'} mostrada?`,
+          visualType: 'geometry_diagram',
+          visualData: isFlat ? { kind: 'shape_2d', shape: shapeMap[target] } : { kind: 'solid_3d', body: bodyMap[target] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(target, wrong),
           correctAnswer: target,
@@ -472,7 +548,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} observa ${c.q}. ¿Qué tipo de línea representan?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'rectangulo' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(c.ans, c.opts),
           correctAnswer: c.ans,
@@ -487,7 +564,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si repasas con tu dedo ${c.q}, ¿qué tipo de línea recorres?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'lines_demo', mode: 'open_curve' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(c.ans, c.opts),
           correctAnswer: c.ans,
@@ -503,7 +581,8 @@ const GENERATORS: Record<string, OAGenFn> = {
       return {
         id: qId,
         prompt: `${name} dibujó en su cuaderno ${straightCount} líneas rectas y ${curveCount} líneas curvas. ¿Cuántas líneas ${askS ? 'RECTAS' : 'CURVAS'} dibujó?`,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'lines_demo', mode: 'straight_vs_curved' },
         questionType: 'numeric',
         correctAnswer: String(askS ? straightCount : curveCount),
         explanation: `El enunciado indica directamente ${askS ? straightCount : curveCount} líneas ${askS ? 'rectas' : 'curvas'}.`,
@@ -515,17 +594,18 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 4;
       if (sub === 0) {
         const fig = randChoice([
-          { n: 'un triángulo', r: 3, c: 0 },
-          { n: 'un cuadrado', r: 4, c: 0 },
-          { n: 'un rectángulo', r: 4, c: 0 },
-          { n: 'un círculo', r: 0, c: 1 },
-          { n: 'dos triángulos separados', r: 6, c: 0 },
-          { n: 'dos cuadrados separados', r: 8, c: 0 },
+          { n: 'un triángulo', r: 3, c: 0, shape: 'triangulo' },
+          { n: 'un cuadrado', r: 4, c: 0, shape: 'cuadrado' },
+          { n: 'un rectángulo', r: 4, c: 0, shape: 'rectangulo' },
+          { n: 'un círculo', r: 0, c: 1, shape: 'circulo' },
+          { n: 'dos triángulos separados', r: 6, c: 0, shape: 'triangulo' },
+          { n: 'dos cuadrados separados', r: 8, c: 0, shape: 'cuadrado' },
         ]);
         return {
           id: qId,
-          prompt: `Si ${name} repasa todo el contorno de ${fig.n} con lápiz rojo, ¿cuántas líneas RECTAS trazará?`,
-          visualType: 'none',
+          prompt: `Si ${name} repasa todo el contorno de ${fig.n}, ¿cuántas líneas RECTAS trazará en total?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: fig.shape },
           questionType: 'numeric',
           correctAnswer: String(fig.r),
           explanation: `${fig.n} está formado por ${fig.r} líneas rectas.`,
@@ -545,8 +625,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const lt = letters[Math.floor(absV / 4) % letters.length];
         return {
           id: qId,
-          prompt: `${name} escribió la letra mayúscula de imprenta "${lt.l}". ¿Qué tipo de líneas usó para dibujarla?`,
-          visualType: 'none',
+          prompt: `${name} escribió la letra mayúscula de imprenta "${lt.l}". Observa su forma: ¿qué tipo de líneas usó para dibujarla?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'lines_demo', mode: 'letter', letter: lt.l },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(lt.ans, lt.opts),
           correctAnswer: lt.ans,
@@ -561,7 +642,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En un dibujo libre de ${name} hay ${rectas} líneas rectas y ${curvas} líneas curvas. ¿Cuántas líneas dibujó en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'lines_demo', mode: 'straight_vs_curved' },
           questionType: 'numeric',
           correctAnswer: String(rectas + curvas),
           explanation: `${rectas} + ${curvas} = ${rectas + curvas} líneas en total.`,
@@ -571,14 +653,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else {
         const openClosed = randChoice([
-          { q: 'una letra "C" dibujada en el cuaderno sin cerrar', ans: 'Línea curva abierta', opts: ['Línea curva cerrada', 'Línea recta cerrada', 'Cuatro líneas rectas'] },
-          { q: 'un anillo completo (círculo cerrado)', ans: 'Línea curva cerrada', opts: ['Línea curva abierta', 'Línea recta abierta', 'Tres líneas rectas'] },
-          { q: 'una letra "L" formada por dos trazos con regla', ans: 'Líneas rectas abiertas', opts: ['Línea curva cerrada', 'Línea curva abierta', 'Un círculo'] },
+          { q: 'una letra "C" dibujada en el cuaderno sin cerrar', ans: 'Línea curva abierta', mode: 'open_curve', opts: ['Línea curva cerrada', 'Línea recta cerrada', 'Cuatro líneas rectas'] },
+          { q: 'un anillo completo (círculo cerrado)', ans: 'Línea curva cerrada', mode: 'closed_curve', opts: ['Línea curva abierta', 'Línea recta abierta', 'Tres líneas rectas'] },
+          { q: 'una letra "L" formada por dos trazos con regla', ans: 'Líneas rectas abiertas', mode: 'letter', letter: 'L', opts: ['Línea curva cerrada', 'Línea curva abierta', 'Un círculo'] },
         ]);
         return {
           id: qId,
-          prompt: `Observa ${openClosed.q}. ¿Cómo se describe ese trazo?`,
-          visualType: 'none',
+          prompt: `Observa la imagen de ${openClosed.q}. ¿Cómo se describe ese trazo?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'lines_demo', mode: openClosed.mode, letter: (openClosed as any).letter },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(openClosed.ans, openClosed.opts),
           correctAnswer: openClosed.ans,
@@ -676,7 +759,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name1} mira hacia el pizarrón. ${pair[0]} está a su ${pair[2]} y ${pair[1]} a su ${pair[3]}. ¿Hacia qué lado debe mirar para ver ${askFirst ? pair[0] : pair[1]}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'left_right_person',
+            leftLabel: pair[2] === 'izquierda' ? pair[0] : pair[1],
+            rightLabel: pair[2] === 'izquierda' ? pair[1] : pair[0],
+            leftToy: 'libro',
+            rightToy: 'caja',
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`Hacia su ${askFirst ? pair[2] : pair[3]}`, [
             `Hacia su ${askFirst ? pair[3] : pair[2]}`,
@@ -698,7 +789,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En la sala de ${name1}, ${pair[0]} está DETRÁS de ${pair[1]} y ${pair[2]} está DELANTE de ${pair[3]}. ¿Qué objeto está detrás de ${pair[1]}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'spatial_position',
+            scene: 'lineup',
+            names: [pair[1], pair[0]],
+            goalLabel: 'Pizarrón',
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(pair[0], [pair[2], pair[3], pair[1]]),
           correctAnswer: pair[0],
@@ -713,7 +810,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En la recta del patio, ${name1} está en la marca 10 y camina ${steps} pasos ${side} (${side.includes('derecha') ? 'aumentando' : 'disminuyendo'}). ¿A qué marca llega?`,
-          visualType: 'none',
+          visualType: 'number_line',
+          visualData: { numbers: [6, 8, 10, 12], missing: -999 },
           questionType: 'numeric',
           correctAnswer: String(side.includes('derecha') ? 10 + steps : 10 - steps),
           explanation: `${side.includes('derecha') ? `10 + ${steps} = ${10 + steps}` : `10 − ${steps} = ${10 - steps}`}.`,
@@ -730,7 +828,13 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En el plano del patio, ${name1} camina ${pA} pasos adelante y luego gira a la derecha para caminar ${pB} pasos más. ¿Cuántos pasos caminó en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'grid_map',
+            cols: ['A', 'B', 'C', 'D'],
+            rows: [1, 2, 3, 4],
+            start: { col: 0, row: 3, label: 'I' },
+          },
           questionType: 'numeric',
           correctAnswer: String(pA + pB),
           explanation: `${pA} + ${pB} = ${pA + pB} pasos.`,
@@ -746,8 +850,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ansCol = colNames[c + moveR];
         return {
           id: qId,
-          prompt: `En una cuadrícula simple, el tesoro está en la columna ${colNames[c]}, fila ${r}. Si avanzas ${moveR} casilla${moveR > 1 ? 's' : ''} a la derecha, ¿en qué columna quedas?`,
-          visualType: 'none',
+          prompt: `En la cuadrícula, el tesoro (★) está en la columna ${colNames[c]}, fila ${r}. Si avanzas ${moveR} casilla${moveR > 1 ? 's' : ''} a la derecha, ¿en qué columna quedas?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'grid_map',
+            cols: colNames,
+            rows: [1, 2, 3, 4],
+            start: { col: c, row: r - 1, label: '★' },
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ansCol, colNames.filter(x => x !== ansCol)),
           correctAnswer: ansCol,
@@ -849,17 +959,18 @@ const GENERATORS: Record<string, OAGenFn> = {
     if (level === 'facil') {
       const sub = absV % 4;
       const figs = [
-        { n: 'triángulo', l: 3, vert: 3 },
-        { n: 'cuadrado', l: 4, vert: 4 },
-        { n: 'rectángulo', l: 4, vert: 4 },
-        { n: 'círculo', l: 0, vert: 0 },
+        { n: 'triángulo', l: 3, vert: 3, shape: 'triangulo' },
+        { n: 'cuadrado', l: 4, vert: 4, shape: 'cuadrado' },
+        { n: 'rectángulo', l: 4, vert: 4, shape: 'rectangulo' },
+        { n: 'círculo', l: 0, vert: 0, shape: 'circulo' },
       ];
       const fg = figs[Math.floor(absV / 4) % figs.length];
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `¿Cuántos LADOS tiene un ${fg.n}?`,
-          visualType: 'none',
+          prompt: `Observa la figura de la imagen. ¿Cuántos LADOS rectos tiene un ${fg.n}?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: fg.shape },
           questionType: 'numeric',
           correctAnswer: String(fg.l),
           explanation: `Un ${fg.n} tiene ${fg.l} lados rectos.`,
@@ -870,8 +981,9 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 1) {
         return {
           id: qId,
-          prompt: `¿Cuántos VÉRTICES (esquinas) tiene un ${fg.n}?`,
-          visualType: 'none',
+          prompt: `Observa la figura de la imagen (puntos en las esquinas). ¿Cuántos VÉRTICES tiene un ${fg.n}?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: fg.shape, showVertices: true },
           questionType: 'numeric',
           correctAnswer: String(fg.vert),
           explanation: `Un ${fg.n} tiene ${fg.vert} vértices.`,
@@ -882,14 +994,15 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 2) {
         const count = randInt(2, 5);
         const fPick = randChoice([
-          { n: 'triángulo', l: 3 },
-          { n: 'cuadrado', l: 4 },
-          { n: 'rectángulo', l: 4 },
+          { n: 'triángulo', l: 3, shape: 'triangulo' },
+          { n: 'cuadrado', l: 4, shape: 'cuadrado' },
+          { n: 'rectángulo', l: 4, shape: 'rectangulo' },
         ]);
         return {
           id: qId,
-          prompt: `${name} pegó ${count} ${fPick.n}s separados en su cuaderno. ¿Cuántos lados rectos tienen EN TOTAL?`,
-          visualType: 'none',
+          prompt: `${name} pegó ${count} ${fPick.n}s separados como el de la figura. ¿Cuántos lados rectos tienen EN TOTAL?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: fPick.shape },
           questionType: 'numeric',
           correctAnswer: String(count * fPick.l),
           explanation: `${count} × ${fPick.l} = ${count * fPick.l} lados.`,
@@ -899,16 +1012,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else {
         const riddles = [
-          { q: 'Tengo 3 lados rectos y 3 vértices. ¿Qué figura 2D soy?', ans: 'Triángulo', opts: ['Cuadrado', 'Círculo', 'Rectángulo'] },
-          { q: 'Tengo 4 lados iguales y 4 vértices. ¿Qué figura 2D soy?', ans: 'Cuadrado', opts: ['Triángulo', 'Círculo', 'Óvalo'] },
-          { q: 'Tengo 4 lados rectos, dos más largos y dos más cortos iguales entre sí. ¿Qué figura 2D soy?', ans: 'Rectángulo', opts: ['Triángulo', 'Círculo', 'Cubo'] },
-          { q: 'No tengo vértices ni lados rectos, mi borde es curvo. ¿Qué figura 2D soy?', ans: 'Círculo', opts: ['Cuadrado', 'Triángulo', 'Rectángulo'] },
+          { q: 'Tengo 3 lados rectos y 3 vértices. ¿Qué figura 2D soy?', ans: 'Triángulo', shape: 'triangulo', opts: ['Cuadrado', 'Círculo', 'Rectángulo'] },
+          { q: 'Tengo 4 lados iguales y 4 vértices. ¿Qué figura 2D soy?', ans: 'Cuadrado', shape: 'cuadrado', opts: ['Triángulo', 'Círculo', 'Óvalo'] },
+          { q: 'Tengo 4 lados rectos, dos más largos y dos más cortos iguales entre sí. ¿Qué figura 2D soy?', ans: 'Rectángulo', shape: 'rectangulo', opts: ['Triángulo', 'Círculo', 'Cubo'] },
+          { q: 'No tengo vértices ni lados rectos, mi borde es curvo. ¿Qué figura 2D soy?', ans: 'Círculo', shape: 'circulo', opts: ['Cuadrado', 'Triángulo', 'Rectángulo'] },
         ];
         const rd = riddles[Math.floor(absV / 4) % riddles.length];
         return {
           id: qId,
           prompt: rd.q,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: rd.shape, showVertices: true },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(rd.ans, rd.opts),
           correctAnswer: rd.ans,
@@ -922,16 +1036,17 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 4;
       if (sub === 0) {
         const items = [
-          { q: '¿Cuál es la diferencia entre un cuadrado y un rectángulo no cuadrado?', ans: 'El cuadrado tiene sus 4 lados iguales; el rectángulo tiene lados opuestos iguales', opts: ['El cuadrado tiene 3 lados y el rectángulo 4', 'El rectángulo no tiene vértices', 'El cuadrado tiene lados curvos'] },
-          { q: '¿En qué se parecen un cuadrado y un rectángulo?', ans: 'Ambos tienen 4 lados rectos y 4 vértices en ángulo recto', opts: ['Ambos tienen 3 lados', 'Ambos tienen borde curvo', 'Ninguno tiene vértices'] },
-          { q: '¿En qué se diferencia un triángulo de un rectángulo?', ans: 'El triángulo tiene 3 lados y 3 vértices; el rectángulo tiene 4 lados y 4 vértices', opts: ['El triángulo tiene borde curvo', 'El rectángulo tiene 5 lados', 'Ambos tienen 6 vértices'] },
-          { q: '¿Qué figura 2D NO tiene ningún vértice ni lados rectos?', ans: 'El círculo', opts: ['El triángulo', 'El cuadrado', 'El rectángulo'] },
+          { q: '¿Cuál es la diferencia entre un cuadrado y un rectángulo no cuadrado?', ans: 'El cuadrado tiene sus 4 lados iguales; el rectángulo tiene lados opuestos iguales', shapeA: 'cuadrado', shapeB: 'rectangulo', labelA: 'Cuadrado', labelB: 'Rectángulo', opts: ['El cuadrado tiene 3 lados y el rectángulo 4', 'El rectángulo no tiene vértices', 'El cuadrado tiene lados curvos'] },
+          { q: '¿En qué se parecen un cuadrado y un rectángulo?', ans: 'Ambos tienen 4 lados rectos y 4 vértices en ángulo recto', shapeA: 'cuadrado', shapeB: 'rectangulo', labelA: 'Cuadrado', labelB: 'Rectángulo', opts: ['Ambos tienen 3 lados', 'Ambos tienen borde curvo', 'Ninguno tiene vértices'] },
+          { q: '¿En qué se diferencia un triángulo de un rectángulo?', ans: 'El triángulo tiene 3 lados y 3 vértices; el rectángulo tiene 4 lados y 4 vértices', shapeA: 'triangulo', shapeB: 'rectangulo', labelA: 'Triángulo', labelB: 'Rectángulo', opts: ['El triángulo tiene borde curvo', 'El rectángulo tiene 5 lados', 'Ambos tienen 6 vértices'] },
+          { q: '¿Qué figura 2D NO tiene ningún vértice ni lados rectos?', ans: 'El círculo', shapeA: 'circulo', shapeB: 'cuadrado', labelA: 'Círculo', labelB: 'Cuadrado', opts: ['El triángulo', 'El cuadrado', 'El rectángulo'] },
         ];
         const it = items[Math.floor(absV / 4) % items.length];
         return {
           id: qId,
           prompt: `${name} compara figuras: ${it.q}`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'pair_compare', compareShapeA: it.shapeA, compareShapeB: it.shapeB, compareLabelA: it.labelA, compareLabelB: it.labelB },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -945,8 +1060,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} construyó un cuadrado con palitos de helado y uno de sus lados mide ${side} cm. ¿Cuánto mide cualquiera de los otros 3 lados (en cm)?`,
-          visualType: 'geometry_shape',
-          visualData: { shape: 'cuadrado', side, unit: 'cm' },
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'cuadrado', sideLabels: [`${side} cm`, '?'], showRightAngle: true },
           questionType: 'numeric',
           correctAnswer: String(side),
           explanation: `Un cuadrado tiene sus 4 lados de igual medida, así que cada lado mide ${side} cm.`,
@@ -961,8 +1076,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un rectángulo mide ${largo} cm de largo y ${ancho} cm de ancho. ¿Cuánto mide el lado OPUESTO al ${askLargo ? `largo de ${largo} cm` : `ancho de ${ancho} cm`} (en cm)?`,
-          visualType: 'geometry_shape',
-          visualData: { shape: 'rectangulo', width: largo, height: ancho, unit: 'cm' },
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'rectangulo', sideLabels: [`${largo} cm`, `${ancho} cm`, askLargo ? '?' : `${largo} cm`, askLargo ? `${ancho} cm` : '?'], showRightAngle: true },
           questionType: 'numeric',
           correctAnswer: String(askLargo ? largo : ancho),
           explanation: `En todo rectángulo los lados opuestos son iguales: mide ${askLargo ? largo : ancho} cm.`,
@@ -976,7 +1091,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} dibujó ${tri} triángulo${tri > 1 ? 's' : ''} y ${sq} cuadrado${sq > 1 ? 's' : ''}. ¿Cuántos vértices dibujó en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'pair_compare', compareShapeA: 'triangulo', compareShapeB: 'cuadrado', compareLabelA: 'Triángulo (3 v.)', compareLabelB: 'Cuadrado (4 v.)' },
           questionType: 'numeric',
           correctAnswer: String(tri * 3 + sq * 4),
           explanation: `${tri}×3 + ${sq}×4 = ${tri * 3 + sq * 4} vértices.`,
@@ -1060,18 +1176,19 @@ const GENERATORS: Record<string, OAGenFn> = {
     if (level === 'facil') {
       const sub = absV % 3;
       const bodies = [
-        { q: 'una caja de zapatos o un ladrillo', ans: 'Paralelepípedo', opts: ['Esfera', 'Cono', 'Cilindro'], faces: 6, verts: 8, edges: 12 },
-        { q: 'un dado o una caja con 6 caras cuadradas iguales', ans: 'Cubo', opts: ['Cono', 'Esfera', 'Cilindro'], faces: 6, verts: 8, edges: 12 },
-        { q: 'una pelota que rueda en cualquier dirección', ans: 'Esfera', opts: ['Cubo', 'Paralelepípedo', 'Cono'], faces: 0, verts: 0, edges: 0 },
-        { q: 'un tarro de conservas con dos bases redondas', ans: 'Cilindro', opts: ['Cubo', 'Esfera', 'Cono'], faces: 2, verts: 0, edges: 0 },
-        { q: 'un gorro de cumpleaños con punta y base redonda', ans: 'Cono', opts: ['Cilindro', 'Cubo', 'Esfera'], faces: 1, verts: 1, edges: 0 },
+        { q: 'una caja de zapatos o un ladrillo', ans: 'Paralelepípedo', body: 'paralelepipedo', opts: ['Esfera', 'Cono', 'Cilindro'], faces: 6, verts: 8, edges: 12 },
+        { q: 'un dado o una caja con 6 caras cuadradas iguales', ans: 'Cubo', body: 'cubo', opts: ['Cono', 'Esfera', 'Cilindro'], faces: 6, verts: 8, edges: 12 },
+        { q: 'una pelota que rueda en cualquier dirección', ans: 'Esfera', body: 'esfera', opts: ['Cubo', 'Paralelepípedo', 'Cono'], faces: 0, verts: 0, edges: 0 },
+        { q: 'un tarro de conservas con dos bases redondas', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Esfera', 'Cono'], faces: 2, verts: 0, edges: 0 },
+        { q: 'un gorro de cumpleaños con punta y base redonda', ans: 'Cono', body: 'cono', opts: ['Cilindro', 'Cubo', 'Esfera'], faces: 1, verts: 1, edges: 0 },
       ];
       const b = bodies[Math.floor(absV / 3) % bodies.length];
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `${name} encontró ${b.q}. ¿A qué figura 3D corresponde?`,
-          visualType: 'none',
+          prompt: `${name} encontró ${b.q} como el cuerpo 3D de la imagen. ¿A qué figura 3D corresponde?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: b.body },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(b.ans, b.opts),
           correctAnswer: b.ans,
@@ -1086,8 +1203,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} apiló ${count} bloques con forma de ${cubeOrBox}. ¿Cuántas caras planas tiene UNO de esos bloques?`,
-          visualType: 'cube_prism',
-          visualData: { kind: 'prism', length: 3 + (count % 3), width: 3, height: cubeOrBox === 'cubo' ? 3 + (count % 3) : 2, unit: 'u' },
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: cubeOrBox === 'cubo' ? 'cubo' : 'paralelepipedo' },
           questionType: 'numeric',
           correctAnswer: '6',
           explanation: `Todo ${cubeOrBox} tiene exactamente 6 caras planas.`,
@@ -1098,15 +1215,16 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else {
         const askFaces = absV % 4 === 0;
         const pick = randChoice([
-          { name: 'esfera', f: 0, v: 0 },
-          { name: 'cono', f: 1, v: 1 },
-          { name: 'cilindro', f: 2, v: 0 },
-          { name: 'cubo', f: 6, v: 8 },
+          { name: 'esfera', body: 'esfera', f: 0, v: 0 },
+          { name: 'cono', body: 'cono', f: 1, v: 1 },
+          { name: 'cilindro', body: 'cilindro', f: 2, v: 0 },
+          { name: 'cubo', body: 'cubo', f: 6, v: 8 },
         ]);
         return {
           id: qId,
           prompt: `Observa un/a ${pick.name}. ¿Cuántas ${askFaces ? 'CARAS PLANAS' : 'VÉRTICES (esquinas)'} tiene?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: pick.body },
           questionType: 'numeric',
           correctAnswer: String(askFaces ? pick.f : pick.v),
           explanation: `Un/a ${pick.name} tiene ${pick.f} cara(s) plana(s) y ${pick.v} vértice(s).`,
@@ -1123,8 +1241,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} tiene ${n} ${isCubo ? 'cubos' : 'paralelepípedos'} separados sobre su mesa. ¿Cuántas caras planas hay en total entre todos?`,
-          visualType: 'cube_prism',
-          visualData: { kind: 'prism', length: 4, width: 3, height: isCubo ? 4 : 2, unit: 'cm' },
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: isCubo ? 'cubo' : 'paralelepipedo' },
           questionType: 'numeric',
           correctAnswer: String(n * 6),
           explanation: `Cada uno tiene 6 caras planas: ${n} × 6 = ${n * 6} caras.`,
@@ -1138,7 +1256,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si ${name} junta ${nCil} ${askCono ? 'conos cerrados (1 cara plana circular cada uno)' : 'cilindros (2 caras planas circulares cada uno)'}, ¿cuántas caras planas circulares tienen en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: askCono ? 'cono' : 'cilindro' },
           questionType: 'numeric',
           correctAnswer: String(askCono ? nCil : nCil * 2),
           explanation: askCono ? `${nCil} × 1 = ${nCil} caras circulares.` : `${nCil} × 2 = ${nCil * 2} caras circulares.`,
@@ -1148,16 +1267,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else if (sub === 2) {
         const comparisons = [
-          { q: '¿En qué se parecen un cubo y un paralelepípedo?', ans: 'Ambos tienen 6 caras planas, 8 vértices y 12 aristas', opts: ['Ambos tienen bases circulares', 'Ambos ruedan como una esfera', 'Uno tiene 3 caras y el otro 10'] },
-          { q: '¿Cuál es la diferencia entre un cubo y un paralelepípedo común?', ans: 'El cubo tiene todas sus 6 caras cuadradas iguales; el paralelepípedo suele tener caras rectangulares', opts: ['El cubo tiene caras circulares', 'El paralelepípedo no tiene vértices', 'El cubo tiene solo 4 caras'] },
-          { q: '¿En qué se parecen un cilindro y un cono?', ans: 'Ambos tienen superficie curva (pueden rodar) y caras circulares planas', opts: ['Ambos tienen 6 caras cuadradas', 'Ninguno puede rodar', 'Ambos tienen 8 vértices'] },
-          { q: '¿Por qué un cubo tiene aristas y una esfera no?', ans: 'Porque las aristas se forman donde se unen dos caras planas y la esfera es toda curva', opts: ['Porque la esfera es plana', 'Porque el cubo no tiene vértices', 'Porque la esfera tiene 12 aristas escondidas'] },
+          { q: '¿En qué se parecen un cubo y un paralelepípedo?', ans: 'Ambos tienen 6 caras planas, 8 vértices y 12 aristas', body: 'paralelepipedo', opts: ['Ambos tienen bases circulares', 'Ambos ruedan como una esfera', 'Uno tiene 3 caras y el otro 10'] },
+          { q: '¿Cuál es la diferencia entre un cubo y un paralelepípedo común?', ans: 'El cubo tiene todas sus 6 caras cuadradas iguales; el paralelepípedo suele tener caras rectangulares', body: 'cubo', opts: ['El cubo tiene caras circulares', 'El paralelepípedo no tiene vértices', 'El cubo tiene solo 4 caras'] },
+          { q: '¿En qué se parecen un cilindro y un cono?', ans: 'Ambos tienen superficie curva (pueden rodar) y caras circulares planas', body: 'cilindro', opts: ['Ambos tienen 6 caras cuadradas', 'Ninguno puede rodar', 'Ambos tienen 8 vértices'] },
+          { q: '¿Por qué un cubo tiene aristas y una esfera no?', ans: 'Porque las aristas se forman donde se unen dos caras planas y la esfera es toda curva', body: 'esfera', opts: ['Porque la esfera es plana', 'Porque el cubo no tiene vértices', 'Porque la esfera tiene 12 aristas escondidas'] },
         ];
         const c = comparisons[Math.floor(absV / 4) % comparisons.length];
         return {
           id: qId,
           prompt: c.q,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: c.body },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(c.ans, c.opts),
           correctAnswer: c.ans,
@@ -1171,7 +1291,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si usas plasticina para hacer bolitas en cada vértice de ${verts} cubos separados (8 vértices por cubo), ¿cuántas bolitas de plasticina necesitas?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: 'cubo' },
           questionType: 'numeric',
           correctAnswer: String(verts * 8),
           explanation: `${verts} × 8 = ${verts * 8} vértices en total.`,
@@ -1262,8 +1383,9 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `En el mapa cuadriculado (columnas A–F y filas 1–6), ${place} está en la columna ${cols[cIdx]} y fila ${row}. ¿Cómo se escribe su coordenada?`,
-          visualType: 'none',
+          prompt: `En el mapa cuadriculado (columnas A–F y filas 1–6), ${place} está señalado con ★ en la columna ${cols[cIdx]} y fila ${row}. ¿Cómo se escribe su coordenada?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'grid_map', cols, rows: [1, 2, 3, 4, 5, 6], start: { col: cIdx, row: row - 1, label: '★' } },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`(${cols[cIdx]}, ${row})`, [`(${row}, ${cols[cIdx]})`, `(${cols[(cIdx + 1) % 6]}, ${row})`, `(${cols[cIdx]}, ${(row % 6) + 1})`]),
           correctAnswer: `(${cols[cIdx]}, ${row})`,
@@ -1275,8 +1397,9 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 1) {
         return {
           id: qId,
-          prompt: `En una cuadrícula de mapa, un punto está anotado como (${cols[cIdx]}, ${row}). ¿En qué número de FILA se ubica?`,
-          visualType: 'none',
+          prompt: `En la cuadrícula del mapa, un punto ★ está anotado como (${cols[cIdx]}, ${row}). ¿En qué número de FILA se ubica?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'grid_map', cols, rows: [1, 2, 3, 4, 5, 6], start: { col: cIdx, row: row - 1, label: '★' } },
           questionType: 'numeric',
           correctAnswer: String(row),
           explanation: `El segundo componente del par (${cols[cIdx]}, ${row}) indica la fila: ${row}.`,
@@ -1287,8 +1410,9 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else {
         return {
           id: qId,
-          prompt: `Si en un mapa ${place} está ubicado en la casilla (${cols[cIdx]}, ${row}), ¿en qué COLUMNA se encuentra?`,
-          visualType: 'none',
+          prompt: `Si en el mapa ${place} (★) está ubicado en la casilla (${cols[cIdx]}, ${row}), ¿en qué COLUMNA se encuentra?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'grid_map', cols, rows: [1, 2, 3, 4, 5, 6], start: { col: cIdx, row: row - 1, label: '★' } },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(cols[cIdx], cols.filter(x => x !== cols[cIdx]).slice(0, 3)),
           correctAnswer: cols[cIdx],
@@ -1308,8 +1432,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const target = `(${cols[startCol + moveR]}, ${startRow + moveUp})`;
         return {
           id: qId,
-          prompt: `En una cuadrícula (A–F, 1–6), estás en (${cols[startCol]}, ${startRow}). Avanzando ${moveR} columna(s) a la derecha y ${moveUp} fila(s) arriba, ¿a qué casilla llegas?`,
-          visualType: 'none',
+          prompt: `En la cuadrícula (A–F, 1–6), partes en I (${cols[startCol]}, ${startRow}). Avanzando ${moveR} columna(s) a la derecha y ${moveUp} fila(s) hacia la fila ${startRow + moveUp}, ¿a qué casilla llegas?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'grid_map', cols, rows: [1, 2, 3, 4, 5, 6], start: { col: startCol, row: startRow - 1, label: 'I' } },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(
             target,
@@ -1321,7 +1446,7 @@ const GENERATORS: Record<string, OAGenFn> = {
             ['(A, 1)', '(B, 6)', '(C, 2)', '(F, 4)']
           ),
           correctAnswer: target,
-          explanation: `De columna ${cols[startCol]} avanzas ${moveR} a ${cols[startCol + moveR]}, y de fila ${startRow} subes ${moveUp} a ${startRow + moveUp}.`,
+          explanation: `De columna ${cols[startCol]} avanzas ${moveR} a ${cols[startCol + moveR]}, y de fila ${startRow} sumas ${moveUp} a ${startRow + moveUp}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Desplazamiento en Mapa',
@@ -1331,11 +1456,18 @@ const GENERATORS: Record<string, OAGenFn> = {
         const endRow = startRow + moveUp;
         return {
           id: qId,
-          prompt: `En el plano del tesoro, partes en (${cols[startCol]}, ${startRow}) y llegas a (${cols[endCol]}, ${endRow}) moviéndote primero en horizontal y luego en vertical. ¿Cuántas casillas avanzaste EN TOTAL?`,
-          visualType: 'none',
+          prompt: `En el plano del tesoro, partes en I (${cols[startCol]}, ${startRow}) y llegas a T (${cols[endCol]}, ${endRow}) moviéndote primero en horizontal y luego en vertical. ¿Cuántas casillas avanzaste EN TOTAL?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'grid_map',
+            cols,
+            rows: [1, 2, 3, 4, 5, 6],
+            start: { col: startCol, row: startRow - 1, label: 'I' },
+            landmarks: [{ col: endCol, row: endRow - 1, label: 'T', color: '#16a34a' }],
+          },
           questionType: 'numeric',
           correctAnswer: String(moveR + moveUp),
-          explanation: `${moveR} columnas a la derecha + ${moveUp} filas arriba = ${moveR + moveUp} casillas.`,
+          explanation: `${moveR} columnas a la derecha + ${moveUp} filas = ${moveR + moveUp} casillas.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Distancia en Cuadrícula',
@@ -1348,8 +1480,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const res = `(${cols[endC - backR]}, ${r - backD})`;
         return {
           id: qId,
-          prompt: `Desde la casilla (${cols[endC]}, ${r}), retrocedes ${backR} columna(s) a la izquierda y bajas ${backD} fila(s). ¿Dónde quedas?`,
-          visualType: 'none',
+          prompt: `Desde la casilla I (${cols[endC]}, ${r}), retrocedes ${backR} columna(s) a la izquierda y ${backD} fila(s) hacia la fila 1. ¿Dónde quedas?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'grid_map', cols, rows: [1, 2, 3, 4, 5, 6], start: { col: endC, row: r - 1, label: 'I' } },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(res, [
             `(${cols[endC]}, ${r - backD})`,
@@ -1442,19 +1575,20 @@ const GENERATORS: Record<string, OAGenFn> = {
     if (level === 'facil') {
       const sub = absV % 4;
       const nets = [
-        { q: '6 cuadrados iguales unidos en cruz', ans: 'Cubo', opts: ['Pirámide de base cuadrada', 'Cilindro', 'Cono'], exp: 'Un cubo tiene 6 caras cuadradas congruentes.' },
-        { q: '1 cuadrado al centro y 4 triángulos en sus lados', ans: 'Pirámide de base cuadrada', opts: ['Cubo', 'Paralelepípedo', 'Cilindro'], exp: 'Base cuadrada y 4 triángulos forman una pirámide de base cuadrada.' },
-        { q: '6 rectángulos (pares opuestos iguales)', ans: 'Paralelepípedo', opts: ['Cubo', 'Pirámide triangular', 'Esfera'], exp: 'Un paralelepípedo rectangular tiene 6 caras rectangulares.' },
-        { q: '4 triángulos iguales (1 base triangular y 3 caras laterales)', ans: 'Pirámide de base triangular', opts: ['Cubo', 'Cilindro', 'Paralelepípedo'], exp: 'Una pirámide triangular (tetraedro) usa 4 triángulos.' },
-        { q: '1 rectángulo curvo y 2 círculos en los extremos', ans: 'Cilindro', opts: ['Cubo', 'Cono', 'Pirámide'], exp: 'Al doblar el rectángulo y cerrar con 2 círculos se forma un cilindro.' },
-        { q: '1 sector circular (abanico) y 1 base circular', ans: 'Cono', opts: ['Cilindro', 'Cubo', 'Pirámide'], exp: 'La red de un cono consta de un sector circular y un círculo.' },
+        { q: '6 cuadrados iguales unidos en cruz', net: 'cubo_cruz', ans: 'Cubo', opts: ['Pirámide de base cuadrada', 'Cilindro', 'Cono'], exp: 'Un cubo tiene 6 caras cuadradas congruentes.' },
+        { q: '1 cuadrado al centro y 4 triángulos en sus lados', net: 'piramide_cuadrada', ans: 'Pirámide de base cuadrada', opts: ['Cubo', 'Paralelepípedo', 'Cilindro'], exp: 'Base cuadrada y 4 triángulos forman una pirámide de base cuadrada.' },
+        { q: '6 rectángulos (pares opuestos iguales)', net: 'paralelepipedo', ans: 'Paralelepípedo', opts: ['Cubo', 'Pirámide triangular', 'Esfera'], exp: 'Un paralelepípedo rectangular tiene 6 caras rectangulares.' },
+        { q: '4 triángulos iguales (1 base triangular y 3 caras laterales)', net: 'piramide_triangular', ans: 'Pirámide de base triangular', opts: ['Cubo', 'Cilindro', 'Paralelepípedo'], exp: 'Una pirámide triangular (tetraedro) usa 4 triángulos.' },
+        { q: '1 rectángulo curvo y 2 círculos en los extremos', net: 'cilindro', ans: 'Cilindro', opts: ['Cubo', 'Cono', 'Pirámide'], exp: 'Al doblar el rectángulo y cerrar con 2 círculos se forma un cilindro.' },
+        { q: '1 sector circular (abanico) y 1 base circular', net: 'cono', ans: 'Cono', opts: ['Cilindro', 'Cubo', 'Pirámide'], exp: 'La red de un cono consta de un sector circular y un círculo.' },
       ];
       if (sub < 2) {
         const n = nets[Math.floor(absV / 2) % nets.length];
         return {
           id: qId,
-          prompt: `${name} recortó una red 2D formada por ${n.q}. Al doblarla por sus líneas, ¿qué cuerpo 3D arma?`,
-          visualType: 'none',
+          prompt: `${name} recortó la red 2D de la imagen (${n.q}). Al doblarla por sus líneas, ¿qué cuerpo 3D arma?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: n.net },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(n.ans, n.opts),
           correctAnswer: n.ans,
@@ -1468,7 +1602,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si necesitas recortar cuadrados iguales para armar la red de ${cubes} cubo${cubes > 1 ? 's' : ''} por separado, ¿cuántos cuadrados debes recortar en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: 'cubo_cruz' },
           questionType: 'numeric',
           correctAnswer: String(cubes * 6),
           explanation: `Cada cubo requiere 6 cuadrados: ${cubes} × 6 = ${cubes * 6} cuadrados.`,
@@ -1481,8 +1616,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const askTri = absV % 8 < 4;
         return {
           id: qId,
-          prompt: `Para armar ${pyr} pirámide${pyr > 1 ? 's' : ''} de base cuadrada (cada una usa 1 cuadrado y 4 triángulos), ¿cuántos ${askTri ? 'TRIÁNGULOS' : 'CUADRADOS'} necesitas?`,
-          visualType: 'none',
+          prompt: `Para armar ${pyr} pirámide${pyr > 1 ? 's' : ''} de base cuadrada (como la red mostrada), ¿cuántos ${askTri ? 'TRIÁNGULOS' : 'CUADRADOS'} necesitas?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: 'piramide_cuadrada' },
           questionType: 'numeric',
           correctAnswer: String(askTri ? pyr * 4 : pyr),
           explanation: askTri ? `${pyr} × 4 = ${pyr * 4} triángulos.` : `${pyr} × 1 = ${pyr} cuadrados.`,
@@ -1495,16 +1631,17 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 4;
       if (sub === 0) {
         const qs = [
-          { q: '¿Qué figuras 2D componen la red de una caja de fósforos (paralelepípedo)?', ans: '6 rectángulos (o 4 rectángulos y 2 cuadrados)', opts: ['4 triángulos y 1 cuadrado', '2 círculos y 1 rectángulo', '6 triángulos'] },
-          { q: '¿Qué figuras 2D forman la red de una pirámide de base cuadrada?', ans: '4 triángulos y 1 cuadrado', opts: ['6 cuadrados', '3 triángulos y 2 cuadrados', '6 rectángulos'] },
-          { q: '¿Qué figuras 2D forman la red de una pirámide de base triangular?', ans: '4 triángulos', opts: ['3 triángulos y 1 cuadrado', '6 cuadrados', '2 círculos y 1 rectángulo'] },
-          { q: 'Si a la red de un cubo de 6 cuadrados le falta 1 cara para quedar abierta arriba (como una caja sin tapa), ¿cuántos cuadrados tiene esa red?', ans: '5 cuadrados', opts: ['4 cuadrados', '6 cuadrados', '8 cuadrados'] },
+          { q: '¿Qué figuras 2D componen la red de una caja de fósforos (paralelepípedo)?', net: 'paralelepipedo', ans: '6 rectángulos (o 4 rectángulos y 2 cuadrados)', opts: ['4 triángulos y 1 cuadrado', '2 círculos y 1 rectángulo', '6 triángulos'] },
+          { q: '¿Qué figuras 2D forman la red de una pirámide de base cuadrada?', net: 'piramide_cuadrada', ans: '4 triángulos y 1 cuadrado', opts: ['6 cuadrados', '3 triángulos y 2 cuadrados', '6 rectángulos'] },
+          { q: '¿Qué figuras 2D forman la red de una pirámide de base triangular?', net: 'piramide_triangular', ans: '4 triángulos', opts: ['3 triángulos y 1 cuadrado', '6 cuadrados', '2 círculos y 1 rectángulo'] },
+          { q: 'Si a la red de un cubo de 6 cuadrados le falta 1 cara para quedar abierta arriba (como la imagen), ¿cuántos cuadrados tiene esa red?', net: 'cubo_abierto', ans: '5 cuadrados', opts: ['4 cuadrados', '6 cuadrados', '8 cuadrados'] },
         ];
         const q = qs[Math.floor(absV / 4) % qs.length];
         return {
           id: qId,
           prompt: q.q,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: q.net },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(q.ans, q.opts),
           correctAnswer: q.ans,
@@ -1517,8 +1654,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const nPrisms = randInt(2, 5);
         return {
           id: qId,
-          prompt: `Si ${name} despliega ${nPrisms} cajas de zapatos (paralelepípedos cerrados) hasta dejar sus redes planas en el suelo, ¿cuántos rectángulos en total quedaron en el suelo?`,
-          visualType: 'none',
+          prompt: `Si ${name} despliega ${nPrisms} cajas de zapatos (como la red de la figura), ¿cuántos rectángulos en total quedaron en el suelo?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: 'paralelepipedo' },
           questionType: 'numeric',
           correctAnswer: String(nPrisms * 6),
           explanation: `Cada caja cerrada tiene 6 caras rectangulares: ${nPrisms} × 6 = ${nPrisms * 6}.`,
@@ -1531,8 +1669,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const total = 6;
         return {
           id: qId,
-          prompt: `${name} quiere dibujar la red completa de un cubo pero solo alcanzó a dibujar ${total - missing} cuadrados. ¿Cuántos cuadrados le faltan para completar la red?`,
-          visualType: 'none',
+          prompt: `${name} quiere dibujar la red completa de un cubo (6 cuadrados) pero solo alcanzó a dibujar ${total - missing} cuadrados. ¿Cuántos cuadrados le faltan para completar la red?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: 'cubo_cruz' },
           questionType: 'numeric',
           correctAnswer: String(missing),
           explanation: `Un cubo necesita 6 cuadrados: 6 − ${total - missing} = ${missing}.`,
@@ -1545,7 +1684,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En total, ¿cuántas figuras 2D (entre triángulos y cuadrados) tiene la red de ${pyr} pirámide${pyr > 1 ? 's' : ''} de base cuadrada?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: 'piramide_cuadrada' },
           questionType: 'numeric',
           correctAnswer: String(pyr * 5),
           explanation: `Cada pirámide de base cuadrada tiene 5 caras (1 cuadrado + 4 triángulos): ${pyr} × 5 = ${pyr * 5}.`,
@@ -1622,11 +1762,11 @@ const GENERATORS: Record<string, OAGenFn> = {
   '3_basico::OA 16': (level, oa, qId, v) => {
     const absV = Math.abs(v);
     const bodies = [
-      { name: 'Cubo', faces: 6, edges: 12, vertices: 8 },
-      { name: 'Paralelepípedo', faces: 6, edges: 12, vertices: 8 },
-      { name: 'Pirámide de base cuadrada', faces: 5, edges: 8, vertices: 5 },
-      { name: 'Pirámide de base triangular', faces: 4, edges: 6, vertices: 4 },
-      { name: 'Prisma triangular', faces: 5, edges: 9, vertices: 6 },
+      { name: 'Cubo', body: 'cubo', faces: 6, edges: 12, vertices: 8 },
+      { name: 'Paralelepípedo', body: 'paralelepipedo', faces: 6, edges: 12, vertices: 8 },
+      { name: 'Pirámide de base cuadrada', body: 'piramide_cuadrada', faces: 5, edges: 8, vertices: 5 },
+      { name: 'Pirámide de base triangular', body: 'piramide_triangular', faces: 4, edges: 6, vertices: 4 },
+      { name: 'Prisma triangular', body: 'prisma_triangular', faces: 5, edges: 9, vertices: 6 },
     ];
     const b = bodies[absV % bodies.length];
     const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
@@ -1644,10 +1784,10 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: mult === 1
-            ? `¿Cuántas/os ${prop.toUpperCase()} tiene un/a ${b.name}?`
-            : `${name} observa ${mult} cuerpos iguales con forma de ${b.name}. ¿Cuántas/os ${prop.toUpperCase()} tienen en total?`,
-          visualType: mult === 1 && (b.name === 'Cubo' || b.name === 'Paralelepípedo') ? 'cube_prism' : 'none',
-          visualData: { kind: 'prism', length: 4, width: 4, height: b.name === 'Cubo' ? 4 : 3, unit: 'u' },
+            ? `Observa el cuerpo geométrico (${b.name}). ¿Cuántas/os ${prop.toUpperCase()} tiene?`
+            : `${name} observa ${mult} cuerpos iguales con forma de ${b.name} (como el de la imagen). ¿Cuántas/os ${prop.toUpperCase()} tienen en total?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: b.body },
           questionType: 'numeric',
           correctAnswer: String(ans * mult),
           explanation: `Un/a ${b.name} tiene ${ans} ${prop}; en ${mult} cuerpos hay ${ans} × ${mult} = ${ans * mult}.`,
@@ -1657,16 +1797,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       }
       const roundQs = [
-        { q: '¿Cuántas caras planas circulares tiene un cilindro?', ans: '2' },
-        { q: '¿Cuántos vértices (cúspides) tiene un cono?', ans: '1' },
-        { q: '¿Cuántas caras planas tiene una esfera?', ans: '0' },
-        { q: '¿Cuántas caras planas circulares tiene un cono cerrado?', ans: '1' },
+        { q: '¿Cuántas caras planas circulares tiene un cilindro?', body: 'cilindro', ans: '2' },
+        { q: '¿Cuántos vértices (cúspides) tiene un cono?', body: 'cono', ans: '1' },
+        { q: '¿Cuántas caras planas tiene una esfera?', body: 'esfera', ans: '0' },
+        { q: '¿Cuántas caras planas circulares tiene un cono cerrado?', body: 'cono', ans: '1' },
       ];
       const rq = roundQs[Math.floor(absV / 4) % roundQs.length];
       return {
         id: qId,
         prompt: rq.q,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'solid_3d', body: rq.body },
         questionType: 'numeric',
         correctAnswer: rq.ans,
         explanation: `La cantidad correcta es ${rq.ans}.`,
@@ -1680,8 +1821,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const sum = b.faces + b.vertices;
         return {
           id: qId,
-          prompt: `En un/a ${b.name}, ¿cuál es la suma de su número de CARAS más su número de VÉRTICES?`,
-          visualType: 'none',
+          prompt: `Observa un/a ${b.name}. ¿Cuál es la suma de su número de CARAS más su número de VÉRTICES?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: b.body },
           questionType: 'numeric',
           correctAnswer: String(sum),
           explanation: `${b.faces} caras + ${b.vertices} vértices = ${sum}.`,
@@ -1694,7 +1836,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En un/a ${b.name} (${b.edges} aristas y ${b.faces} caras), ¿cuántas aristas más que caras tiene?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: b.body },
           questionType: 'numeric',
           correctAnswer: String(diff),
           explanation: `${b.edges} − ${b.faces} = ${diff}.`,
@@ -1707,7 +1850,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Para construir el esqueleto de ${mult} ${b.name}s con palitos de fósforos, ¿cuántos palitos (aristas) necesitas en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: b.body },
           questionType: 'numeric',
           correctAnswer: String(b.edges * mult),
           explanation: `Cada ${b.name} tiene ${b.edges} aristas: ${mult} × ${b.edges} = ${b.edges * mult}.`,
@@ -1719,8 +1863,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const sumAll = b.faces + b.edges + b.vertices;
         return {
           id: qId,
-          prompt: `Calcula la suma total de CARAS + ARISTAS + VÉRTICES de un/a ${b.name}:`,
-          visualType: 'none',
+          prompt: `Observando el/la ${b.name}, calcula la suma total de CARAS + ARISTAS + VÉRTICES:`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: b.body },
           questionType: 'numeric',
           correctAnswer: String(sumAll),
           explanation: `${b.faces} + ${b.edges} + ${b.vertices} = ${sumAll}.`,
@@ -1814,7 +1959,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} nota que cuando ${it.q}, se produce una:`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'traslacion' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -1834,7 +1980,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `¿Qué movimiento geométrico ocurre cuando ${it.q}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'rotacion', angleText: '90°' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -1854,7 +2001,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si ${it.q}, ¿qué transformación isométrica estás observando?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'reflexion' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -1872,7 +2020,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En una cuadrícula, ${name} aplica una TRASLACIÓN a un triángulo moviéndolo ${right} cuadritos a la derecha y ${up} cuadritos hacia arriba. ¿Cuántos cuadritos se desplazó en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'traslacion' },
           questionType: 'numeric',
           correctAnswer: String(right + up),
           explanation: `${right} a la derecha + ${up} hacia arriba = ${right + up} cuadritos.`,
@@ -1886,7 +2035,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un cuadrado tiene lado de ${side} cm. Si ${name} le aplica una ${tf}, ¿cuántos cm mide el lado de la figura resultante?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'cuadrado', sideLabels: [`${side} cm`, `${side} cm`] },
           questionType: 'numeric',
           correctAnswer: String(side),
           explanation: `Las traslaciones, rotaciones y reflexiones conservan exactamente el tamaño (${side} cm).`,
@@ -1900,8 +2050,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const dir = deg === 90 ? 'Hacia la derecha' : deg === 180 ? 'Hacia abajo' : 'Hacia la izquierda';
         return {
           id: qId,
-          prompt: `Una flecha apunta hacia ARRIBA. Si ${name} la rota ${frac} en el sentido del reloj, ¿hacia dónde apunta ahora?`,
-          visualType: 'none',
+          prompt: `La flecha de la figura apunta hacia ARRIBA. Si ${name} la rota ${frac} en el sentido del reloj, ¿hacia dónde apunta ahora?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'arrow_rotate' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(dir, ['Hacia arriba', 'Hacia la derecha', 'Hacia abajo', 'Hacia la izquierda']),
           correctAnswer: dir,
@@ -1914,8 +2065,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const dist = randInt(2, 9);
         return {
           id: qId,
-          prompt: `Una estrella dibujada está a ${dist} cuadritos a la izquierda de una línea espejo. Si la reflejas respecto a esa línea, ¿a cuántos cuadritos a la derecha del espejo queda?`,
-          visualType: 'none',
+          prompt: `Una figura está a ${dist} cuadritos a la izquierda de una línea espejo. Si la reflejas respecto a esa línea, ¿a cuántos cuadritos a la derecha del espejo queda?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'reflexion' },
           questionType: 'numeric',
           correctAnswer: String(dist),
           explanation: `En una reflexión, el objeto y su imagen quedan a la misma distancia de la línea espejo: ${dist} cuadritos.`,
@@ -2042,7 +2194,8 @@ const GENERATORS: Record<string, OAGenFn> = {
           prompt: isRect
             ? `Si dibujas ${count} cuadrados (con 4 ángulos rectos cada uno), ¿cuántos ángulos rectos de 90° hay en total?`
             : `Si dibujas ${count} escuadras o triángulos rectángulos (con 1 ángulo recto cada uno), ¿cuántos ángulos rectos hay en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: isRect ? 'cuadrado' : 'triangulo_rectangulo', showRightAngle: true },
           questionType: 'numeric',
           correctAnswer: String(isRect ? count * 4 : count),
           explanation: `${isRect ? `${count} × 4 = ${count * 4}` : `${count} × 1 = ${count}`} ángulos rectos.`,
@@ -2334,16 +2487,17 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 3;
       if (sub === 0) {
         const topViews = [
-          { q: 'un CILINDRO parado sobre su base desde ARRIBA (planta)', ans: 'Un círculo', opts: ['Un rectángulo', 'Un triángulo', 'Un cuadrado'], exp: 'Desde arriba se ve la base circular del cilindro.' },
-          { q: 'un CONO parado sobre su base desde ARRIBA (planta)', ans: 'Un círculo con su punto central (cúspide)', opts: ['Un cuadrado', 'Un rectángulo', 'Dos triángulos'], exp: 'Desde arriba se ve su base circular y la cúspide al centro.' },
-          { q: 'una PIRÁMIDE de base cuadrada desde ARRIBA (planta)', ans: 'Un cuadrado con sus dos diagonales', opts: ['Un círculo', 'Un hexágono', 'Un rectángulo largo'], exp: 'Desde arriba se ve la base cuadrada y las aristas hacia la cúspide.' },
-          { q: 'un CUBO exactamente desde ARRIBA (planta)', ans: 'Un cuadrado', opts: ['Un círculo', 'Un triángulo', 'Un pentágono'], exp: 'La cara superior del cubo es un cuadrado.' },
+          { q: 'un CILINDRO parado sobre su base desde ARRIBA (planta)', body: 'cilindro', ans: 'Un círculo', opts: ['Un rectángulo', 'Un triángulo', 'Un cuadrado'], exp: 'Desde arriba se ve la base circular del cilindro.' },
+          { q: 'un CONO parado sobre su base desde ARRIBA (planta)', body: 'cono', ans: 'Un círculo con su punto central (cúspide)', opts: ['Un cuadrado', 'Un rectángulo', 'Dos triángulos'], exp: 'Desde arriba se ve su base circular y la cúspide al centro.' },
+          { q: 'una PIRÁMIDE de base cuadrada desde ARRIBA (planta)', body: 'piramide_cuadrada', ans: 'Un cuadrado con sus dos diagonales', opts: ['Un círculo', 'Un hexágono', 'Un rectángulo largo'], exp: 'Desde arriba se ve la base cuadrada y las aristas hacia la cúspide.' },
+          { q: 'un CUBO exactamente desde ARRIBA (planta)', body: 'cubo', ans: 'Un cuadrado', opts: ['Un círculo', 'Un triángulo', 'Un pentágono'], exp: 'La cara superior del cubo es un cuadrado.' },
         ];
         const vw = topViews[Math.floor(absV / 3) % topViews.length];
         return {
           id: qId,
-          prompt: `${name} mira ${vw.q}. ¿Qué figura 2D dibuja en su cuaderno?`,
-          visualType: 'none',
+          prompt: `${name} mira ${vw.q}, como indica la flecha. ¿Qué figura 2D dibuja en su cuaderno?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: vw.body, viewTarget: 'desde_arriba' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(vw.ans, vw.opts),
           correctAnswer: vw.ans,
@@ -2354,16 +2508,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else if (sub === 1) {
         const frontViews = [
-          { q: 'un CILINDRO parado sobre la mesa exactamente de FRENTE (elevación)', ans: 'Un rectángulo', opts: ['Un círculo', 'Un triángulo', 'Un rombo'], exp: 'De frente, el perfil de un cilindro recto se observa como un rectángulo.' },
-          { q: 'un CONO parado sobre la mesa exactamente de FRENTE', ans: 'Un triángulo', opts: ['Un círculo', 'Un cuadrado', 'Un rectángulo'], exp: 'De frente, el perfil del cono forma un triángulo.' },
-          { q: 'una PIRÁMIDE de base cuadrada exactamente de FRENTE', ans: 'Un triángulo', opts: ['Un círculo', 'Un cuadrado', 'Un pentágono'], exp: 'De frente se observa la cara triangular de la pirámide.' },
-          { q: 'una caja rectangular (paralelepípedo) mirada de LADO', ans: 'Un rectángulo', opts: ['Un círculo', 'Un triángulo', 'Un hexágono'], exp: 'Las caras laterales de un paralelepípedo son rectángulos.' },
+          { q: 'un CILINDRO parado sobre la mesa exactamente de FRENTE (elevación)', body: 'cilindro', dir: 'de_frente', ans: 'Un rectángulo', opts: ['Un círculo', 'Un triángulo', 'Un rombo'], exp: 'De frente, el perfil de un cilindro recto se observa como un rectángulo.' },
+          { q: 'un CONO parado sobre la mesa exactamente de FRENTE', body: 'cono', dir: 'de_frente', ans: 'Un triángulo', opts: ['Un círculo', 'Un cuadrado', 'Un rectángulo'], exp: 'De frente, el perfil del cono forma un triángulo.' },
+          { q: 'una PIRÁMIDE de base cuadrada exactamente de FRENTE', body: 'piramide_cuadrada', dir: 'de_frente', ans: 'Un triángulo', opts: ['Un círculo', 'Un cuadrado', 'Un pentágono'], exp: 'De frente se observa la cara triangular de la pirámide.' },
+          { q: 'una caja rectangular (paralelepípedo) mirada de LADO', body: 'paralelepipedo', dir: 'de_lado', ans: 'Un rectángulo', opts: ['Un círculo', 'Un triángulo', 'Un hexágono'], exp: 'Las caras laterales de un paralelepípedo son rectángulos.' },
         ];
         const vw = frontViews[Math.floor(absV / 3) % frontViews.length];
         return {
           id: qId,
-          prompt: `Al observar ${vw.q}, ¿qué figura plana aparece?`,
-          visualType: 'none',
+          prompt: `Al observar ${vw.q} (como muestra la flecha), ¿qué figura plana aparece?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: vw.body, viewTarget: vw.dir },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(vw.ans, vw.opts),
           correctAnswer: vw.ans,
@@ -2374,16 +2529,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else {
         const propViews = [
-          { q: '¿Qué figura 3D se ve exactamente como un CÍRCULO desde arriba, desde el frente y desde el lado?', ans: 'Una esfera', opts: ['Un cubo', 'Un cono', 'Una pirámide'], exp: 'La proyección de una esfera es siempre un círculo desde cualquier ángulo.' },
-          { q: '¿Qué figura 3D se ve exactamente como un CUADRADO desde arriba, desde el frente y desde el lado?', ans: 'Un cubo', opts: ['Un cilindro', 'Un cono', 'Una esfera'], exp: 'Todas las caras de un cubo son cuadrados congruentes.' },
-          { q: 'Si miras un CONO de frente, ¿cuántos lados rectos tiene el triángulo que ves?', ans: '3', opts: ['1', '4', '6'], exp: 'De frente el contorno del cono forma un triángulo de 3 lados.' },
-          { q: 'Si miras una PIRÁMIDE cuadrada de frente, ¿cuántos vértices tiene el triángulo que ves?', ans: '3', opts: ['4', '5', '8'], exp: 'La vista frontal es un triángulo de 3 vértices.' },
+          { q: '¿Qué figura 3D se ve exactamente como un CÍRCULO desde arriba, desde el frente y desde el lado?', body: 'esfera', ans: 'Una esfera', opts: ['Un cubo', 'Un cono', 'Una pirámide'], exp: 'La proyección de una esfera es siempre un círculo desde cualquier ángulo.' },
+          { q: '¿Qué figura 3D se ve exactamente como un CUADRADO desde arriba, desde el frente y desde el lado?', body: 'cubo', ans: 'Un cubo', opts: ['Un cilindro', 'Un cono', 'Una esfera'], exp: 'Todas las caras de un cubo son cuadrados congruentes.' },
+          { q: 'Si miras un CONO de frente, ¿cuántos lados rectos tiene el triángulo que ves?', body: 'cono', ans: '3', opts: ['1', '4', '6'], exp: 'De frente el contorno del cono forma un triángulo de 3 lados.' },
+          { q: 'Si miras una PIRÁMIDE cuadrada de frente, ¿cuántos vértices tiene el triángulo que ves?', body: 'piramide_cuadrada', ans: '3', opts: ['4', '5', '8'], exp: 'La vista frontal es un triángulo de 3 vértices.' },
         ];
         const pv = propViews[Math.floor(absV / 3) % propViews.length];
         return {
           id: qId,
           prompt: pv.q,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: pv.body, viewTarget: 'de_frente' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(pv.ans, pv.opts),
           correctAnswer: pv.ans,
@@ -2447,7 +2603,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un cilindro tiene base de radio ${r} cm (diámetro ${2 * r} cm) y altura ${h} cm. Si lo miras exactamente desde ARRIBA, ¿cuánto mide el diámetro del círculo que observas (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: 'cilindro', viewTarget: 'desde_arriba' },
           questionType: 'numeric',
           correctAnswer: String(2 * r),
           explanation: `Desde arriba se observa la base circular cuyo diámetro es 2 × ${r} = ${2 * r} cm.`,
@@ -2515,23 +2672,24 @@ const GENERATORS: Record<string, OAGenFn> = {
     if (level === 'facil') {
       const sub = absV % 3;
       const regularFigs = [
-        { name: 'cuadrado', axes: 4, exp: 'El cuadrado tiene 4 ejes de simetría (2 medios y 2 diagonales).' },
-        { name: 'triángulo equilátero (3 lados iguales)', axes: 3, exp: 'El triángulo equilátero tiene 3 ejes de simetría.' },
-        { name: 'pentágono regular (5 lados iguales)', axes: 5, exp: 'Todo polígono regular de 5 lados tiene 5 ejes de simetría.' },
-        { name: 'hexágono regular (6 lados iguales)', axes: 6, exp: 'Todo polígono regular de 6 lados tiene 6 ejes de simetría.' },
+        { name: 'cuadrado', fig: 'cuadrado', axes: 4, exp: 'El cuadrado tiene 4 ejes de simetría (2 medios y 2 diagonales).' },
+        { name: 'triángulo equilátero (3 lados iguales)', fig: 'triangulo_equilatero', axes: 3, exp: 'El triángulo equilátero tiene 3 ejes de simetría.' },
+        { name: 'pentágono regular (5 lados iguales)', fig: 'pentagono', axes: 5, exp: 'Todo polígono regular de 5 lados tiene 5 ejes de simetría.' },
+        { name: 'hexágono regular (6 lados iguales)', fig: 'hexagono', axes: 6, exp: 'Todo polígono regular de 6 lados tiene 6 ejes de simetría.' },
       ];
       const otherFigs = [
-        { name: 'rectángulo (no cuadrado)', axes: 2, exp: 'El rectángulo tiene 2 ejes de simetría (vertical y horizontal).' },
-        { name: 'triángulo isósceles (solo 2 lados iguales)', axes: 1, exp: 'Tiene exactamente 1 eje de simetría por su vértice principal.' },
-        { name: 'triángulo escaleno (3 lados distintos)', axes: 0, exp: 'No tiene ningún eje de simetría.' },
-        { name: 'rombo (no cuadrado)', axes: 2, exp: 'El rombo tiene 2 ejes de simetría correspondientes a sus diagonales.' },
+        { name: 'rectángulo (no cuadrado)', shape: 'rectangulo', axes: 2, exp: 'El rectángulo tiene 2 ejes de simetría (vertical y horizontal).' },
+        { name: 'triángulo isósceles (solo 2 lados iguales)', shape: 'triangulo_isosceles', axes: 1, exp: 'Tiene exactamente 1 eje de simetría por su vértice principal.' },
+        { name: 'triángulo escaleno (3 lados distintos)', shape: 'triangulo_escaleno', axes: 0, exp: 'No tiene ningún eje de simetría.' },
+        { name: 'rombo (no cuadrado)', shape: 'rombo', axes: 2, exp: 'El rombo tiene 2 ejes de simetría correspondientes a sus diagonales.' },
       ];
       if (sub === 0) {
         const f = regularFigs[Math.floor(absV / 3) % regularFigs.length];
         return {
           id: qId,
-          prompt: `¿Cuántas líneas (ejes) de simetría tiene un ${f.name}?`,
-          visualType: 'none',
+          prompt: `Observa la figura (${f.name}). ¿Cuántas líneas (ejes) de simetría tiene?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'symmetry_figure', figure: f.fig, showAxis: false },
           questionType: 'numeric',
           correctAnswer: String(f.axes),
           explanation: f.exp,
@@ -2544,8 +2702,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const f = otherFigs[Math.floor(absV / 3) % otherFigs.length];
         return {
           id: qId,
-          prompt: `Si doblas un ${f.name} para hacer coincidir sus dos mitades, ¿cuántos ejes de simetría distintos posee?`,
-          visualType: 'none',
+          prompt: `Si doblas el ${f.name} de la imagen para hacer coincidir sus dos mitades, ¿cuántos ejes de simetría distintos posee?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: f.shape },
           questionType: 'numeric',
           correctAnswer: String(f.axes),
           explanation: f.exp,
@@ -2556,14 +2715,15 @@ const GENERATORS: Record<string, OAGenFn> = {
       }
       const mult = randInt(2, 4);
       const fig2 = randChoice([
-        { n: 'cuadrado', a: 4 },
-        { n: 'rectángulo', a: 2 },
-        { n: 'triángulo equilátero', a: 3 },
+        { n: 'cuadrado', fig: 'cuadrado', a: 4 },
+        { n: 'rectángulo', fig: 'rectangulo', a: 2 },
+        { n: 'triángulo equilátero', fig: 'triangulo_equilatero', a: 3 },
       ]);
       return {
         id: qId,
-        prompt: `${name} dibujó ${mult} figuras congruentes (cada una es un ${fig2.n}). ¿Cuántos ejes de simetría tiene EN TOTAL si cuentas los de todas las figuras juntas?`,
-        visualType: 'none',
+        prompt: `${name} dibujó ${mult} figuras congruentes (cada una es un ${fig2.n} como el de la figura). ¿Cuántos ejes de simetría tiene EN TOTAL si cuentas los de todas las figuras juntas?`,
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'symmetry_figure', figure: fig2.fig, showAxis: false },
         questionType: 'numeric',
         correctAnswer: String(mult * fig2.a),
         explanation: `Cada ${fig2.n} aporta ${fig2.a} ejes: ${mult} × ${fig2.a} = ${mult * fig2.a}.`,
@@ -2592,8 +2752,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const lt = letters[Math.floor(absV / 3) % letters.length];
         return {
           id: qId,
-          prompt: `${name} observa la letra mayúscula simétrica de imprenta "${lt.l}". ¿Cuántos y qué ejes de simetría posee?`,
-          visualType: 'none',
+          prompt: `${name} observa la letra mayúscula de imprenta "${lt.l}". ¿Cuántos y qué ejes de simetría posee?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'symmetry_figure', figure: 'letter', letter: lt.l },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(lt.ans, lt.opts),
           correctAnswer: lt.ans,
@@ -2607,7 +2768,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un polígono regular tiene todos sus ${nSides} lados y ángulos exactamente iguales. ¿Cuántos ejes de simetría tiene?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: nSides === 5 ? 'pentagono' : nSides === 6 ? 'hexagono' : 'octagono' },
           questionType: 'numeric',
           correctAnswer: String(nSides),
           explanation: `Un polígono regular de ${nSides} lados tiene exactamente ${nSides} ejes de simetría.`,
@@ -2618,16 +2780,17 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else {
         const k = randInt(2, 6);
         const shape = randChoice([
-          { n: 'pentágonos regulares (5 ejes c/u)', ax: 5 },
-          { n: 'hexágonos regulares (6 ejes c/u)', ax: 6 },
-          { n: 'octágonos regulares (8 ejes c/u)', ax: 8 },
-          { n: 'triángulos isósceles no equiláteros (1 eje c/u)', ax: 1 },
-          { n: 'rectángulos no cuadrados (2 ejes c/u)', ax: 2 },
+          { n: 'pentágonos regulares (5 ejes c/u)', fig: 'pentagono', ax: 5 },
+          { n: 'hexágonos regulares (6 ejes c/u)', fig: 'hexagono', ax: 6 },
+          { n: 'octágonos regulares (8 ejes c/u)', fig: 'octagono', ax: 8 },
+          { n: 'triángulos isósceles no equiláteros (1 eje c/u)', fig: 'triangulo_isosceles', ax: 1 },
+          { n: 'rectángulos no cuadrados (2 ejes c/u)', fig: 'rectangulo', ax: 2 },
         ]);
         return {
           id: qId,
           prompt: `En un mosaico escolar hay ${k} ${shape.n}. Si cuentas los ejes de simetría de cada figura por separado, ¿cuántos ejes hay en total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: shape.fig },
           questionType: 'numeric',
           correctAnswer: String(k * shape.ax),
           explanation: `${k} × ${shape.ax} = ${k * shape.ax} ejes de simetría.`,
@@ -2693,7 +2856,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si trasladas un triángulo en una cuadrícula ${steps} cuadritos ${dir}, ¿cambia el tamaño o la forma del triángulo?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'traslacion' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions('No, mantiene exactamente la misma forma y tamaño', [
             'Sí, crece según los pasos avanzados',
@@ -2710,8 +2874,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const deg = randChoice([90, 180, 270]);
         return {
           id: qId,
-          prompt: `Si ${name} hace girar una figura ${deg}° alrededor de uno de sus vértices, ¿qué transformación isométrica realizó?`,
-          visualType: 'none',
+          prompt: `Si ${name} hace girar una figura ${deg}° alrededor de un punto (como la imagen), ¿qué transformación isométrica realizó?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'rotacion', angleText: `${deg}°` },
           questionType: 'multiple_choice',
           options: uniqueMcOptions('Rotación', ['Traslación', 'Reflexión', 'Ampliación']),
           correctAnswer: 'Rotación',
@@ -2724,8 +2889,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const axis = randChoice(['vertical', 'horizontal', 'diagonal']);
         return {
           id: qId,
-          prompt: `${name} dobló una cuadrícula por una línea ${axis} para obtener la imagen espejo de una bandera. ¿Qué transformación aplicó?`,
-          visualType: 'none',
+          prompt: `${name} dobló una cuadrícula por una línea ${axis} para obtener la imagen espejo de una figura. ¿Qué transformación aplicó?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'reflexion' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions('Reflexión', ['Traslación', 'Rotación', 'Duplicación de tamaño']),
           correctAnswer: 'Reflexión',
@@ -2739,7 +2905,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un triángulo tiene un lado de ${side} cm. Si se traslada en el cuaderno sin girar, ¿cuánto mide ese lado en la nueva posición (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo', sideLabels: [`${side} cm`, '', ''] },
           questionType: 'numeric',
           correctAnswer: String(side),
           explanation: `En toda traslación las medidas se conservan (${side} cm).`,
@@ -2755,7 +2922,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un cuadrado de lado ${side} cm se traslada 6 cuadritos hacia arriba y luego se refleja respecto a un eje vertical. ¿Cuánto mide ahora el lado del cuadrado resultante (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'cuadrado', sideLabels: [`${side} cm`, `${side} cm`] },
           questionType: 'numeric',
           correctAnswer: String(side),
           explanation: `Las isometrías no alteran medidas: sigue midiendo ${side} cm.`,
@@ -2768,7 +2936,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un rectángulo de perímetro ${perim} cm sufre una rotación de 90°. ¿Cuál es el perímetro del rectángulo rotado (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'rotacion', angleText: '90°' },
           questionType: 'numeric',
           correctAnswer: String(perim),
           explanation: `Al rotar se conserva la forma y medidas, por lo que el perímetro sigue siendo ${perim} cm.`,
@@ -2781,7 +2950,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un ángulo de un triángulo mide ${ang}°. Si reflejamos todo el triángulo respecto a un eje vertical, ¿cuántos grados mide ese ángulo en la imagen?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'reflexion' },
           questionType: 'numeric',
           correctAnswer: String(ang),
           explanation: `La reflexión conserva las medidas angulares (${ang}°).`,
@@ -2847,79 +3017,107 @@ const GENERATORS: Record<string, OAGenFn> = {
 
   '4_basico::OA 19': (level, oa, qId, v) => {
     const absV = Math.abs(v);
+    const angleNames = ['∠AOB', '∠PQR', '∠CDE', '∠MNS', '∠FGH', '∠XYZ', '∠JKL', '∠RST'];
+    const aName = angleNames[absV % angleNames.length];
+
     if (level === 'facil') {
-      const sub = absV % 3;
+      const sub = absV % 4;
       if (sub === 0) {
-        const deg = randChoice([25, 35, 40, 60, 75, 110, 125, 140, 160]);
-        const tipo = deg < 90 ? 'Agudo (menor que 90°)' : 'Obtuso (entre 90° y 180°)';
+        const pool = [25, 35, 45, 60, 75, 90, 110, 125, 140, 160, 180];
+        const deg = pool[Math.floor(absV / 4) % pool.length];
+        const tipo = deg < 90 ? 'Agudo' : deg === 90 ? 'Recto' : deg < 180 ? 'Obtuso' : 'Extendido';
         return {
           id: qId,
-          prompt: `Observa un ángulo que mide ${deg}°. ¿Cómo se clasifica según su medida?`,
+          prompt: `Mide o observa el ángulo ${aName} con ayuda del transportador. ¿Cómo se clasifica según su medida?`,
           visualType: 'angle_figure',
-          visualData: { kind: 'angle_arc', degrees: deg, label: `${deg}°` },
+          visualData: { kind: 'angle_arc', degrees: deg, label: '?', showProtractor: true, baseAngle: 0 },
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(tipo, ['Agudo (menor que 90°)', 'Recto (90°)', 'Obtuso (entre 90° y 180°)', 'Extendido (180°)']),
+          options: uniqueMcOptions(tipo, ['Agudo', 'Recto', 'Obtuso', 'Extendido']),
           correctAnswer: tipo,
-          explanation: `Un ángulo de ${deg}° es ${tipo}.`,
+          explanation: `Al medir el ángulo ${aName} con el transportador se obtiene ${deg}°, que corresponde a un ángulo ${tipo}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Ángulos Agudos y Obtusos',
+          categoryLabel: 'Nivel 1: Clasificación con Transportador',
         };
       }
       if (sub === 1) {
-        const fixedD = randChoice([45, 90, 180, 360]);
-        const nameD = fixedD === 45 ? 'la mitad de un ángulo recto' : fixedD === 90 ? 'un ángulo recto' : fixedD === 180 ? 'un ángulo extendido (llano)' : 'un ángulo completo (vuelta entera)';
+        const refItems = [
+          { nameD: 'un ángulo recto', fixedD: 90 },
+          { nameD: 'la mitad de un ángulo recto', fixedD: 45 },
+          { nameD: 'un ángulo extendido', fixedD: 180 },
+          { nameD: 'un ángulo completo (vuelta entera)', fixedD: 360 },
+        ];
+        const item = refItems[Math.floor(absV / 4) % refItems.length];
         return {
           id: qId,
-          prompt: `¿Cuántos grados mide exactamente ${nameD}?`,
-          visualType: fixedD < 360 ? 'angle_figure' : 'none',
-          visualData: { kind: 'angle_arc', degrees: fixedD, label: '?' },
+          prompt: `¿Cuántos grados mide exactamente ${item.nameD}?`,
+          visualType: item.fixedD < 360 ? 'angle_figure' : 'none',
+          visualData: { kind: 'angle_arc', degrees: item.fixedD, label: '?' },
           questionType: 'numeric',
-          correctAnswer: String(fixedD),
-          explanation: `${nameD} mide ${fixedD}°.`,
+          correctAnswer: String(item.fixedD),
+          explanation: `${item.nameD} mide exactamente ${item.fixedD}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Medidas Referentes',
         };
       }
-      const clocks = [
-        { q: 'las manecillas de un reloj análogo cuando marca exactamente las 3:00 en punto', deg: 90, ans: 'Recto (90°)', opts: ['Agudo (menor que 90°)', 'Obtuso (mayor que 90°)', 'Extendido (180°)'] },
-        { q: 'las manecillas de un reloj cuando marca exactamente las 6:00 en punto', deg: 180, ans: 'Extendido (180°)', opts: ['Recto (90°)', 'Agudo (menor que 90°)', 'Obtuso (entre 90° y 180°)'] },
-        { q: 'las manecillas de un reloj cuando marca las 2:00 en punto (60°)', deg: 60, ans: 'Agudo (menor que 90°)', opts: ['Recto (90°)', 'Obtuso (entre 90° y 180°)', 'Extendido (180°)'] },
-        { q: 'las manecillas de un reloj cuando marca las 4:00 en punto (120°)', deg: 120, ans: 'Obtuso (entre 90° y 180°)', opts: ['Agudo (menor que 90°)', 'Recto (90°)', 'Extendido (180°)'] },
-      ];
-      const cl = clocks[Math.floor(absV / 3) % clocks.length];
+      if (sub === 2) {
+        const clocks = [
+          { q: 'las manecillas de un reloj cuando marca exactamente las 3:00 en punto', deg: 90, ans: 'Recto' },
+          { q: 'las manecillas de un reloj cuando marca exactamente las 6:00 en punto', deg: 180, ans: 'Extendido' },
+          { q: 'las manecillas de un reloj cuando marca exactamente las 2:00 en punto', deg: 60, ans: 'Agudo' },
+          { q: 'las manecillas de un reloj cuando marca exactamente las 4:00 en punto', deg: 120, ans: 'Obtuso' },
+          { q: 'las manecillas de un reloj cuando marca exactamente la 1:00 en punto', deg: 30, ans: 'Agudo' },
+          { q: 'las manecillas de un reloj cuando marca exactamente las 5:00 en punto', deg: 150, ans: 'Obtuso' },
+        ];
+        const cl = clocks[Math.floor(absV / 4) % clocks.length];
+        return {
+          id: qId,
+          prompt: `¿Qué tipo de ángulo forman ${cl.q}? Puedes usar el transportador para comprobarlo.`,
+          visualType: 'angle_figure',
+          visualData: { kind: 'angle_arc', degrees: cl.deg, label: '?', showProtractor: true, baseAngle: 0 },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(cl.ans, ['Agudo', 'Recto', 'Obtuso', 'Extendido']),
+          correctAnswer: cl.ans,
+          explanation: `Ese ángulo mide ${cl.deg}° y se clasifica como ${cl.ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Ángulos en Situaciones Cotidianas',
+        };
+      }
+      const degPool = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170];
+      const deg = degPool[Math.floor(absV / 4) % degPool.length];
       return {
         id: qId,
-        prompt: `¿Qué tipo de ángulo forman ${cl.q}?`,
+        prompt: `Arrastra el transportador hasta el vértice del ángulo ${aName} y alinea el 0° con la base. ¿Cuántos grados mide el ángulo?`,
         visualType: 'angle_figure',
-        visualData: { kind: 'angle_arc', degrees: cl.deg, label: `${cl.deg}°` },
-        questionType: 'multiple_choice',
-        options: uniqueMcOptions(cl.ans, cl.opts),
-        correctAnswer: cl.ans,
-        explanation: `Ese ángulo mide ${cl.deg}° y corresponde a ${cl.ans}.`,
+        visualData: { kind: 'angle_arc', degrees: deg, label: '?', showProtractor: true, baseAngle: 0 },
+        questionType: 'numeric',
+        correctAnswer: String(deg),
+        explanation: `Al ubicar el centro del transportador en el vértice de ${aName}, el segundo rayo coincide con ${deg}°.`,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: 'Nivel 1: Ángulos en Situaciones Cotidianas',
+        categoryLabel: 'Nivel 1: Medición con Transportador',
       };
     } else if (level === 'medio') {
       const sub = absV % 3;
-      const deg = randInt(3, 33) * 5; // 15..165 step 5
+      const degOptions = [25, 35, 45, 55, 65, 75, 85, 95, 105, 115, 125, 135, 145, 155, 165];
+      const deg = degOptions[Math.floor(absV / 3) % degOptions.length];
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `Al medir un ángulo con el transportador, un rayo pasa por 0° y el otro marca exactamente ${deg}°. ¿Cuál es su medida en grados?`,
+          prompt: `Superpone el transportador sobre el vértice de ${aName} para medir su abertura. ¿Cuántos grados mide exactamente?`,
           visualType: 'angle_figure',
-          visualData: { kind: 'angle_arc', degrees: deg, label: '?' },
+          visualData: { kind: 'angle_arc', degrees: deg, label: '?', showProtractor: true, baseAngle: 0 },
           questionType: 'numeric',
           correctAnswer: String(deg),
-          explanation: `Al partir desde 0°, la medida se lee directamente en ${deg}°.`,
+          explanation: `Al alinear el transportador con el vértice y el 0°, el otro rayo marca ${deg}°.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Lectura del Transportador',
+          categoryLabel: 'Nivel 2: Medición con Transportador',
         };
       } else if (sub === 1) {
-        const a1 = randInt(4, 16) * 10;
+        const a1 = randInt(4, 14) * 10;
         const a2 = a1 + randInt(2, 6) * 5;
         return {
           id: qId,
@@ -2948,10 +3146,10 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       }
     } else {
-      const sub = absV % 3;
+      const sub = absV % 4;
       if (sub === 0) {
         const start = randChoice([10, 15, 20, 25, 30, 35, 40, 50]);
-        const span = randInt(3, 22) * 5; // 15..110 step 5
+        const span = randInt(3, 22) * 5;
         const end = start + span;
         return {
           id: qId,
@@ -2978,7 +3176,7 @@ const GENERATORS: Record<string, OAGenFn> = {
           difficulty: level,
           categoryLabel: 'Nivel 3: Resta de Ángulos',
         };
-      } else {
+      } else if (sub === 2) {
         const hours = randInt(1, 5);
         return {
           id: qId,
@@ -2990,6 +3188,23 @@ const GENERATORS: Record<string, OAGenFn> = {
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Ángulos en el Reloj',
+        };
+      } else {
+        const degPool = [35, 45, 50, 60, 70, 80, 90, 105, 115, 125, 135, 145];
+        const basePool = [10, 15, 20, 25, -10, -15];
+        const deg = degPool[Math.floor(absV / 4) % degPool.length];
+        const tilt = basePool[Math.floor(absV / 8) % basePool.length];
+        return {
+          id: qId,
+          prompt: `Mueve y gira el transportador hasta alinear su 0° con uno de los lados del ángulo ${aName}. ¿Cuántos grados mide su abertura?`,
+          visualType: 'angle_figure',
+          visualData: { kind: 'angle_arc', degrees: deg, label: '?', showProtractor: true, baseAngle: tilt },
+          questionType: 'numeric',
+          correctAnswer: String(deg),
+          explanation: `Al centrar el transportador en el vértice de ${aName} y alinearlo con el rayo base, el ángulo mide ${deg}°.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Medición con Transportador Girado',
         };
       }
     }
@@ -3009,7 +3224,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En el primer cuadrante del plano cartesiano, ¿cuál par ordenado representa avanzar ${x} unidades en el eje X y subir ${y} unidades en el eje Y desde (0, 0)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 1, maxCoord: 10, points: [{ x, y, label: 'P' }] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`(${x}, ${y})`, [`(${y}, ${x})`, `(0, ${x + y})`, `(${x + 1}, ${Math.max(0, y - 1)})`], ['(1, 3)', '(2, 5)', '(4, 1)', '(6, 2)']),
           correctAnswer: `(${x}, ${y})`,
@@ -3022,8 +3238,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const askX = absV % 6 < 3;
         return {
           id: qId,
-          prompt: `El punto P está ubicado en (${x}, ${y}) del primer cuadrante. ¿Cuál es el valor de su coordenada ${askX ? 'X (horizontal / abscisa)' : 'Y (vertical / ordenada)'}?`,
-          visualType: 'none',
+          prompt: `Observa el punto P(${x}, ${y}) en el primer cuadrante. ¿Cuál es el valor de su coordenada ${askX ? 'X (horizontal / abscisa)' : 'Y (vertical / ordenada)'}?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 1, maxCoord: 10, points: [{ x, y, label: 'P' }] },
           questionType: 'numeric',
           correctAnswer: String(askX ? x : y),
           explanation: `En (${x}, ${y}), el primer valor es X = ${x} y el segundo es Y = ${y}.`,
@@ -3037,8 +3254,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const pt = onXAxis ? `(${val}, 0)` : `(0, ${val})`;
         return {
           id: qId,
-          prompt: `${name} ubicó el punto ${pt} en el primer cuadrante. ¿Sobre qué parte del plano cartesiano se encuentra exactamente?`,
-          visualType: 'none',
+          prompt: `${name} ubicó el punto P${pt} en el primer cuadrante. ¿Sobre qué parte del plano cartesiano se encuentra exactamente?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 1, maxCoord: 10, points: [{ x: onXAxis ? val : 0, y: onXAxis ? 0 : val, label: 'P' }] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(
             onXAxis ? 'Sobre el eje horizontal X' : 'Sobre el eje vertical Y',
@@ -3055,11 +3273,13 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 3;
       const dx = randInt(2, 6);
       const dy = randInt(2, 6);
+      const maxC = Math.max(10, x + dx + 1, y + dy + 1);
       if (sub === 0) {
         return {
           id: qId,
           prompt: `Un punto A está en (${x}, ${y}) del primer cuadrante. Si se traslada ${dx} unidades a la derecha y ${dy} unidades hacia arriba, ¿en qué punto queda?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 1, maxCoord: maxC, points: [{ x, y, label: 'A' }] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`(${x + dx}, ${y + dy})`, [`(${x + dy}, ${y + dx})`, `(${Math.max(0, x - dx)}, ${y + dy})`, `(${x + dx}, ${y})`], ['(1, 2)', '(3, 7)', '(5, 4)', '(8, 3)']),
           correctAnswer: `(${x + dx}, ${y + dy})`,
@@ -3073,8 +3293,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         const y2 = y + dy;
         return {
           id: qId,
-          prompt: `${name} movió un vértice desde (${x}, ${y}) hasta (${x2}, ${y2}) en el primer cuadrante. ¿Cuántas unidades en total avanzó (horizontal + vertical)?`,
-          visualType: 'none',
+          prompt: `${name} movió un vértice desde A(${x}, ${y}) hasta B(${x2}, ${y2}) en el primer cuadrante. ¿Cuántas unidades en total avanzó (horizontal + vertical)?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'cartesian_plane',
+            quadrants: 1,
+            maxCoord: maxC,
+            points: [{ x, y, label: 'A' }, { x: x2, y: y2, label: 'B', color: '#0284c7' }],
+            segments: [{ from: [x, y], to: [x2, y2], dashed: true }],
+          },
           questionType: 'numeric',
           correctAnswer: String(dx + dy),
           explanation: `Avanzó ${dx} en X y ${dy} en Y: ${dx} + ${dy} = ${dx + dy} unidades.`,
@@ -3088,7 +3315,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un segmento une A(${xm}, ${ym}) con B(${xm + dx}, ${ym}) en el plano cartesiano. ¿Cuál es la longitud de ese segmento horizontal (en unidades)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'cartesian_plane',
+            quadrants: 1,
+            maxCoord: Math.max(10, xm + dx + 1, ym + 1),
+            points: [{ x: xm, y: ym, label: 'A' }, { x: xm + dx, y: ym, label: 'B', color: '#0284c7' }],
+            segments: [{ from: [xm, ym], to: [xm + dx, ym] }],
+          },
           questionType: 'numeric',
           correctAnswer: String(dx),
           explanation: `Al compartir la misma altura Y = ${ym}, la longitud es ${xm + dx} − ${xm} = ${dx}.`,
@@ -3155,9 +3389,9 @@ const GENERATORS: Record<string, OAGenFn> = {
     const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
     if (level === 'facil') {
       const parallelItems = [
-        { q: 'dos líneas o lados de una ventana que nunca se cruzan y mantienen siempre la misma distancia', ans: 'Paralelos', opts: ['Perpendiculares', 'Secantes oblicuos', 'Curvos'], exp: 'Las líneas paralelas conservan distancia constante y no se intersecan.' },
-        { q: 'la tapa superior y la base inferior de una caja de zapatos (paralelepípedo)', ans: 'Caras paralelas', opts: ['Caras perpendiculares', 'Caras secantes en una arista', 'Caras curvas'], exp: 'Están frente a frente y nunca se intersectan: son paralelas.' },
-        { q: 'dos peldaños horizontales consecutivos de una escalera recta', ans: 'Segmentos paralelos', opts: ['Segmentos perpendiculares', 'Segmentos curvos', 'Ángulos agudos'], exp: 'Los peldaños van en la misma dirección manteniendo distancia.' },
+        { q: 'dos líneas o lados de una ventana que nunca se cruzan y mantienen siempre la misma distancia', ans: 'Paralelos', opts: ['Perpendiculares', 'Secantes oblicuos', 'Curvos'], exp: 'Las líneas paralelas conservan distancia constante y no se intersecan.', vis: { kind: 'lines_demo', mode: 'parallel_pair' } },
+        { q: 'la tapa superior y la base inferior de una caja de zapatos (paralelepípedo)', ans: 'Caras paralelas', opts: ['Caras perpendiculares', 'Caras secantes en una arista', 'Caras curvas'], exp: 'Están frente a frente y nunca se intersectan: son paralelas.', vis: { kind: 'solid_3d', body: 'paralelepipedo' } },
+        { q: 'dos peldaños horizontales consecutivos de una escalera recta', ans: 'Segmentos paralelos', opts: ['Segmentos perpendiculares', 'Segmentos curvos', 'Ángulos agudos'], exp: 'Los peldaños van en la misma dirección manteniendo distancia.', vis: { kind: 'lines_demo', mode: 'ladder' } },
       ];
       const perpItems = [
         { q: 'las dos líneas de la esquina de una hoja que se cortan formando exactamente 90°', ans: 'Perpendiculares', opts: ['Paralelos', 'Coincidentes', 'Divergentes'], exp: 'Las rectas perpendiculares se intersecan formando 90°.' },
@@ -3170,7 +3404,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} observa ${it.q}. ¿Cómo son entre sí?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: it.vis,
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -3185,7 +3420,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si dos rectas o superficies corresponden a ${it.q}, ¿qué relación geométrica cumplen?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'lines_demo', mode: 'perpendicular_pair' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -3197,15 +3433,16 @@ const GENERATORS: Record<string, OAGenFn> = {
       }
       const n = randInt(2, 6);
       const fig = randChoice([
-        { name: 'rectángulos', pairs: 2 },
-        { name: 'cuadrados', pairs: 2 },
-        { name: 'romboides', pairs: 2 },
-        { name: 'trapecios', pairs: 1 },
+        { name: 'rectángulos', pairs: 2, shape: 'rectangulo' },
+        { name: 'cuadrados', pairs: 2, shape: 'cuadrado' },
+        { name: 'romboides', pairs: 2, shape: 'paralelogramo' },
+        { name: 'trapecios', pairs: 1, shape: 'trapecio' },
       ]);
       return {
         id: qId,
         prompt: `Si cada ${fig.name.slice(0, -1)} tiene ${fig.pairs} par(es) de lados paralelos, ¿cuántos pares de lados paralelos hay en ${n} ${fig.name}?`,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'shape_2d', shape: fig.shape },
         questionType: 'numeric',
         correctAnswer: String(n * fig.pairs),
         explanation: `${n} × ${fig.pairs} = ${n * fig.pairs} pares de lados paralelos.`,
@@ -3217,16 +3454,17 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 4;
       if (sub === 0) {
         const shapes = [
-          { q: '¿Cuántos pares de lados opuestos PARALELOS tiene un rectángulo o un romboide?', ans: '2' },
-          { q: '¿Cuántos pares de lados PARALELOS tiene un trapecio común?', ans: '1' },
-          { q: '¿Cuántos pares de lados PARALELOS tiene un triángulo cualquiera?', ans: '0' },
-          { q: '¿Cuántos pares de lados opuestos PARALELOS tiene un hexágono regular?', ans: '3' },
+          { q: '¿Cuántos pares de lados opuestos PARALELOS tiene un rectángulo o un romboide?', ans: '2', shape: 'rectangulo' },
+          { q: '¿Cuántos pares de lados PARALELOS tiene un trapecio común?', ans: '1', shape: 'trapecio' },
+          { q: '¿Cuántos pares de lados PARALELOS tiene un triángulo cualquiera?', ans: '0', shape: 'triangulo' },
+          { q: '¿Cuántos pares de lados opuestos PARALELOS tiene un hexágono regular?', ans: '3', shape: 'hexagono' },
         ];
         const s = shapes[Math.floor(absV / 4) % shapes.length];
         return {
           id: qId,
           prompt: s.q,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: s.shape },
           questionType: 'numeric',
           correctAnswer: s.ans,
           explanation: `Tiene ${s.ans} par(es) de lados paralelos.`,
@@ -3251,16 +3489,17 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else if (sub === 2) {
         const figs = [
-          { n: 'un cuadrado o rectángulo', perp: 4 },
-          { n: 'un triángulo rectángulo', perp: 1 },
-          { n: 'un trapecio rectángulo', perp: 2 },
+          { n: 'un cuadrado o rectángulo', perp: 4, shape: 'cuadrado' },
+          { n: 'un triángulo rectángulo', perp: 1, shape: 'triangulo_rectangulo' },
+          { n: 'un trapecio rectángulo', perp: 2, shape: 'trapecio' },
         ];
         const f = figs[Math.floor(absV / 4) % figs.length];
         const k = randInt(1, 4);
         return {
           id: qId,
           prompt: `¿Cuántos ángulos rectos de 90° (esquinas con lados perpendiculares) hay en ${k} figura${k > 1 ? 's' : ''} de tipo "${f.n}"?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: f.shape, showRightAngle: f.shape !== 'trapecio' },
           questionType: 'numeric',
           correctAnswer: String(k * f.perp),
           explanation: `Cada uno tiene ${f.perp} esquina(s) perpendicular(es): ${k} × ${f.perp} = ${k * f.perp}.`,
@@ -3269,15 +3508,17 @@ const GENERATORS: Record<string, OAGenFn> = {
           categoryLabel: 'Nivel 2: Lados Perpendiculares',
         };
       } else {
-        const st = randChoice([
-          { q: 'En el paralelepípedo de un edificio, la cara del techo y la cara de la pared frontal son:', ans: 'Perpendiculares', opts: ['Paralelas', 'Curvas', 'No se intersectan'] },
-          { q: 'En un cubo, una arista vertical y una arista horizontal que nacen del mismo vértice son:', ans: 'Perpendiculares (90°)', opts: ['Paralelas', 'Alabeadas sin tocarse', 'Opuestas'] },
-          { q: 'En un cubo, dos aristas verticales ubicadas en esquinas opuestas de la base son:', ans: 'Paralelas', opts: ['Perpendiculares', 'Secantes en 45°', 'Curvas'] },
-        ]);
+        const stIdx = Math.floor(absV / 4) % 3;
+        const st = [
+          { q: 'En el paralelepípedo de un edificio, la cara del techo y la cara de la pared frontal son:', ans: 'Perpendiculares', opts: ['Paralelas', 'Curvas', 'No se intersectan'], body: 'paralelepipedo' },
+          { q: 'En un cubo, una arista vertical y una arista horizontal que nacen del mismo vértice son:', ans: 'Perpendiculares (90°)', opts: ['Paralelas', 'Alabeadas sin tocarse', 'Opuestas'], body: 'cubo' },
+          { q: 'En un cubo, dos aristas verticales ubicadas en esquinas opuestas de la base son:', ans: 'Paralelas', opts: ['Perpendiculares', 'Secantes en 45°', 'Curvas'], body: 'cubo' },
+        ][stIdx];
         return {
           id: qId,
           prompt: st.q,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: st.body },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(st.ans, st.opts),
           correctAnswer: st.ans,
@@ -3358,10 +3599,12 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 4;
       if (sub === 0) {
         const tf = randChoice(['traslación', 'rotación', 'reflexión']);
+        const isoMode = tf === 'traslación' ? 'traslacion' : tf === 'rotación' ? 'rotacion' : 'reflexion';
         return {
           id: qId,
-          prompt: `Si a una figura 2D se le aplica una ${tf}, ¿por qué la figura imagen resulta CONGRUENTE con la original?`,
-          visualType: 'none',
+          prompt: `Observa la ${tf}: si a una figura 2D se le aplica una ${tf}, ¿por qué la figura imagen resulta CONGRUENTE con la original?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: isoMode, angleText: '90°' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions('Porque conserva exactamente la misma forma y el mismo tamaño', [
             'Porque cambia su tamaño al doble',
@@ -3380,7 +3623,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un cuadrado de lado ${side} cm se ${tf}. ¿Cuántos cm mide el lado del cuadrado congruente resultante?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'cuadrado', sideLabels: [`${side} cm`, `${side} cm`] },
           questionType: 'numeric',
           correctAnswer: String(side),
           explanation: `Las figuras congruentes conservan sus medidas: ${side} cm.`,
@@ -3393,7 +3637,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si dos triángulos son congruentes y en el primero un ángulo mide ${ang}°, ¿cuánto mide su ángulo correspondiente en el segundo triángulo (en grados)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo', angleLabels: ['', `${ang}°`, ''] },
           questionType: 'numeric',
           correctAnswer: String(ang),
           explanation: `En triángulos congruentes, los ángulos homólogos miden igual (${ang}°).`,
@@ -3406,7 +3651,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} dibujó un rectángulo de ${area} cm² de área y luego dibujó otro rectángulo CONGRUENTE tras girarlo 180°. ¿Cuál es el área de la segunda figura (en cm²)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'rectangulo' },
           questionType: 'numeric',
           correctAnswer: String(area),
           explanation: `Dos figuras congruentes tienen exactamente la misma área (${area} cm²).`,
@@ -3424,7 +3670,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `El triángulo ABC es congruente con el triángulo DEF tras una rotación. Si el lado AB mide ${b} cm y el lado BC mide ${c} cm, ¿cuánto mide el lado correspondiente DE (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo', sideLabels: [`${b} cm`, `${c} cm`, ''] },
           questionType: 'numeric',
           correctAnswer: String(b),
           explanation: `Por congruencia, los lados correspondientes miden lo mismo: DE = AB = ${b} cm.`,
@@ -3437,7 +3684,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un triángulo tiene lados de ${a} cm, ${b} cm y ${c} cm. Se le aplica una reflexión obteniendo un triángulo congruente. ¿Cuál es el PERÍMETRO del nuevo triángulo (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'reflexion' },
           questionType: 'numeric',
           correctAnswer: String(perim),
           explanation: `Mantiene los mismos lados: ${a} + ${b} + ${c} = ${perim} cm.`,
@@ -3447,14 +3695,15 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else {
         const pairQs = [
-          { q: 'Dos cuadrados: uno tiene 4 cm de lado y el otro 8 cm de lado. ¿Son congruentes?', ans: 'No, porque tienen distinto tamaño aunque tengan la misma forma', opts: ['Sí, porque ambos son cuadrados', 'Sí, porque 8 es el doble de 4', 'Solo si uno se gira'] },
-          { q: 'Si recortas dos hojas iguales de un cuaderno y las superpones exactamente una encima de la otra, ¿son congruentes?', ans: 'Sí, porque coinciden exactamente en forma y tamaño', opts: ['No, porque están en distinto lugar', 'No, porque son rectángulos', 'Solo si se doblan por la mitad'] },
+          { q: 'Dos cuadrados: uno tiene 4 cm de lado y el otro 8 cm de lado. ¿Son congruentes?', ans: 'No, porque tienen distinto tamaño aunque tengan la misma forma', opts: ['Sí, porque ambos son cuadrados', 'Sí, porque 8 es el doble de 4', 'Solo si uno se gira'], vis: { kind: 'shape_2d', shape: 'pair_compare', compareShapeA: 'cuadrado', compareShapeB: 'cuadrado', compareLabelA: 'Lado 4 cm', compareLabelB: 'Lado 8 cm' } },
+          { q: 'Si recortas dos hojas iguales de un cuaderno y las superpones exactamente una encima de la otra, ¿son congruentes?', ans: 'Sí, porque coinciden exactamente en forma y tamaño', opts: ['No, porque están en distinto lugar', 'No, porque son rectángulos', 'Solo si se doblan por la mitad'], vis: { kind: 'shape_2d', shape: 'pair_compare', compareShapeA: 'rectangulo', compareShapeB: 'rectangulo', compareLabelA: 'Hoja 1', compareLabelB: 'Hoja 2' } },
         ];
         const pq = pairQs[Math.floor(absV / 3) % pairQs.length];
         return {
           id: qId,
           prompt: pq.q,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: pq.vis,
           questionType: 'multiple_choice',
           options: uniqueMcOptions(pq.ans, pq.opts),
           correctAnswer: pq.ans,
@@ -3524,18 +3773,19 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 3;
       if (sub === 0) {
         const kinds = [
-          { q: 'sus 3 lados de igual medida', ans: 'Equilátero', opts: ['Isósceles', 'Escaleno', 'Rectángulo'] },
-          { q: 'exactamente 2 lados iguales y 1 distinto', ans: 'Isósceles', opts: ['Equilátero', 'Escaleno', 'Obtusángulo'] },
-          { q: 'sus 3 lados de medidas diferentes entre sí', ans: 'Escaleno', opts: ['Equilátero', 'Isósceles', 'Acutángulo'] },
-          { q: 'un ángulo interior exactamente de 90°', ans: 'Triángulo rectángulo', opts: ['Triángulo acutángulo', 'Triángulo obtusángulo', 'Triángulo equilátero'] },
-          { q: 'sus 3 ángulos interiores menores que 90° (agudos)', ans: 'Triángulo acutángulo', opts: ['Triángulo rectángulo', 'Triángulo obtusángulo', 'Triángulo escaleno'] },
-          { q: 'un ángulo interior mayor que 90° (obtuso)', ans: 'Triángulo obtusángulo', opts: ['Triángulo acutángulo', 'Triángulo rectángulo', 'Triángulo equilátero'] },
+          { q: 'sus 3 lados de igual medida', ans: 'Equilátero', opts: ['Isósceles', 'Escaleno', 'Rectángulo'], vis: { kind: 'shape_2d', shape: 'triangulo_equilatero', sideLabels: ['5 cm', '5 cm', '5 cm'] } },
+          { q: 'exactamente 2 lados iguales y 1 distinto', ans: 'Isósceles', opts: ['Equilátero', 'Escaleno', 'Obtusángulo'], vis: { kind: 'shape_2d', shape: 'triangulo_isosceles', sideLabels: ['6 cm', '6 cm', '4 cm'] } },
+          { q: 'sus 3 lados de medidas diferentes entre sí', ans: 'Escaleno', opts: ['Equilátero', 'Isósceles', 'Acutángulo'], vis: { kind: 'shape_2d', shape: 'triangulo_escaleno', sideLabels: ['4 cm', '7 cm', '6 cm'] } },
+          { q: 'un ángulo interior exactamente de 90°', ans: 'Triángulo rectángulo', opts: ['Triángulo acutángulo', 'Triángulo obtusángulo', 'Triángulo equilátero'], vis: { kind: 'shape_2d', shape: 'triangulo_rectangulo', showRightAngle: true } },
+          { q: 'sus 3 ángulos interiores menores que 90° (agudos)', ans: 'Triángulo acutángulo', opts: ['Triángulo rectángulo', 'Triángulo obtusángulo', 'Triángulo escaleno'], vis: { kind: 'shape_2d', shape: 'triangulo_equilatero', angleLabels: ['60°', '60°', '60°'] } },
+          { q: 'un ángulo interior mayor que 90° (obtuso)', ans: 'Triángulo obtusángulo', opts: ['Triángulo acutángulo', 'Triángulo rectángulo', 'Triángulo equilátero'], vis: { kind: 'shape_2d', shape: 'triangulo_obtusangulo', angleLabels: ['110°', '35°', '35°'] } },
         ];
         const k = kinds[Math.floor(absV / 3) % kinds.length];
         return {
           id: qId,
-          prompt: `Un triángulo que posee ${k.q} se clasifica como:`,
-          visualType: 'none',
+          prompt: `Observa la figura: un triángulo que posee ${k.q} se clasifica como:`,
+          visualType: 'geometry_diagram',
+          visualData: k.vis,
           questionType: 'multiple_choice',
           options: uniqueMcOptions(k.ans, k.opts),
           correctAnswer: k.ans,
@@ -3552,7 +3802,12 @@ const GENERATORS: Record<string, OAGenFn> = {
           prompt: typeAsk === 'perímetro'
             ? `Un triángulo EQUILÁTERO tiene un lado de ${s} cm. ¿Cuál es su perímetro (en cm)?`
             : `El perímetro de un triángulo EQUILÁTERO es ${s * 3} cm. ¿Cuánto mide cada uno de sus lados (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'triangulo_equilatero',
+            sideLabels: typeAsk === 'perímetro' ? [`${s} cm`, `${s} cm`, `${s} cm`] : ['?', '?', '?'],
+          },
           questionType: 'numeric',
           correctAnswer: String(typeAsk === 'perímetro' ? s * 3 : s),
           explanation: `En un triángulo equilátero los 3 lados son iguales: ${typeAsk === 'perímetro' ? `3 × ${s} = ${s * 3}` : `${s * 3} ÷ 3 = ${s}`} cm.`,
@@ -3566,7 +3821,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un triángulo ISÓSCELES tiene dos lados iguales de ${equalSide} cm y una base distinta de ${base} cm. ¿Cuál es su perímetro (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo_isosceles', sideLabels: [`${equalSide} cm`, `${equalSide} cm`, `${base} cm`] },
           questionType: 'numeric',
           correctAnswer: String(2 * equalSide + base),
           explanation: `${equalSide} + ${equalSide} + ${base} = ${2 * equalSide + base} cm.`,
@@ -3586,7 +3842,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} quiere armar un triángulo con tres varillas de ${a} cm, ${b} cm y ${c} cm. ¿Es posible construirlo?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo_escaleno', sideLabels: [`${a} cm`, `${b} cm`, `${c} cm`] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, [
             'Sí, porque la suma de dos lados menores supera al mayor',
@@ -3609,7 +3866,12 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si un triángulo tiene ángulos interiores de ${ang1}°, ${ang2}° y ${ang3}°, ¿cómo se clasifica según sus ángulos?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: kind === 'rectángulo' ? 'triangulo_rectangulo' : 'triangulo_obtusangulo',
+            angleLabels: kind === 'rectángulo' ? [`${ang2}°`, `${ang3}°`] : [`${ang1}°`, `${ang2}°`, `${ang3}°`],
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, ['Acutángulo', kind === 'rectángulo' ? 'Obtusángulo' : 'Rectángulo', 'Equilátero']),
           correctAnswer: ans,
@@ -3625,7 +3887,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un triángulo ISÓSCELES tiene un perímetro de ${p} cm y su base (lado distinto) mide ${base} cm. ¿Cuánto mide cada uno de sus dos lados iguales (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'triangulo_isosceles', sideLabels: ['?', '?', `${base} cm`] },
           questionType: 'numeric',
           correctAnswer: String(equalS),
           explanation: `(${p} − ${base}) ÷ 2 = ${p - base} ÷ 2 = ${equalS} cm.`,
@@ -3707,8 +3970,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `La red de un cubo está formada por 6 cuadrados de ${a} cm de lado cada uno. ¿Cuál es el área de UNA sola de sus caras (en cm²)?`,
-          visualType: 'cube_prism',
-          visualData: { kind: 'prism', length: a, width: a, height: a, unit: 'cm' },
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: 'cubo_cruz', caption: `Cada cuadrado tiene lado ${a} cm` },
           questionType: 'numeric',
           correctAnswer: String(faceArea),
           explanation: `Cada cara cuadrada mide ${a} × ${a} = ${faceArea} cm².`,
@@ -3720,8 +3983,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const openBox = 5 * a * a;
         return {
           id: qId,
-          prompt: `Para armar una caja cúbica SIN TAPA (solo 5 caras) de arista ${a} cm usando su red, ¿cuántos cm² de cartón se necesitan?`,
-          visualType: 'none',
+          prompt: `Para armar una caja cúbica SIN TAPA (solo 5 caras, como muestra la red) de arista ${a} cm, ¿cuántos cm² de cartón se necesitan?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'net_2d', net: 'cubo_abierto', caption: `5 caras cuadradas de ${a} cm × ${a} cm` },
           questionType: 'numeric',
           correctAnswer: String(openBox),
           explanation: `5 caras × (${a} × ${a}) = 5 × ${a * a} = ${openBox} cm².`,
@@ -3835,13 +4099,23 @@ const GENERATORS: Record<string, OAGenFn> = {
     const absV = Math.abs(v);
     const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
     if (level === 'facil') {
-      const sub = absV % 3;
+      const sub = absV % 6;
       if (sub === 0) {
-        const mosaicType = randChoice(['baldosas cuadradas', 'hexágonos regulares', 'triángulos equiláteros', 'figuras congruentes']);
+        const mosaicList = [
+          { name: 'baldosas cuadradas', mode: 'teselado_cuadrado' },
+          { name: 'hexágonos regulares', mode: 'teselado_hexagono' },
+          { name: 'triángulos equiláteros', mode: 'teselado_triangulo' },
+          { name: 'figuras congruentes', mode: 'teselado_cuadrado' },
+          { name: 'piezas de un mural', mode: 'teselado_hexagono' },
+          { name: 'cerámicas de un piso', mode: 'teselado_cuadrado' },
+        ];
+        const mosaicPicked = mosaicList[Math.floor(absV / 6) % mosaicList.length];
+        const placeCtx = ['en el patio', 'en un mural', 'en una cartulina', 'en un tablero'][Math.floor(absV / 12) % 4];
         return {
           id: qId,
-          prompt: `${name} arma un teselado en el plano con ${mosaicType} sin huecos ni superposiciones. ¿Cuánto deben sumar todos los ángulos que se juntan en un vértice (en grados)?`,
-          visualType: 'none',
+          prompt: `${name} arma un teselado ${placeCtx} con ${mosaicPicked.name} sin huecos ni superposiciones. ¿Cuánto deben sumar todos los ángulos que se juntan en un vértice (en grados)?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: mosaicPicked.mode },
           questionType: 'numeric',
           correctAnswer: '360',
           explanation: 'Alrededor de cada vértice, los ángulos completan un giro completo de 360°.',
@@ -3850,31 +4124,37 @@ const GENERATORS: Record<string, OAGenFn> = {
           categoryLabel: 'Nivel 1: Condición de Teselado',
         };
       } else if (sub === 1) {
-        const angle = randChoice([60, 90, 120]);
-        const namePoly = angle === 60 ? 'triángulo equilátero' : angle === 90 ? 'cuadrado' : 'hexágono regular';
-        const count = 360 / angle;
+        const regTiles = [
+          { angle: 60, namePoly: 'triángulo equilátero', mode: 'teselado_triangulo' },
+          { angle: 90, namePoly: 'cuadrado', mode: 'teselado_cuadrado' },
+          { angle: 120, namePoly: 'hexágono regular', mode: 'teselado_hexagono' },
+        ];
+        const picked = regTiles[Math.floor(absV / 6) % regTiles.length];
+        const count = 360 / picked.angle;
         return {
           id: qId,
-          prompt: `En un teselado regular hecho con figuras de tipo "${namePoly}" (cuyo ángulo interior mide ${angle}°), ¿cuántas figuras se juntan en un mismo vértice para completar 360°?`,
-          visualType: 'none',
+          prompt: `Observa el teselado regular hecho con figuras de tipo "${picked.namePoly}" (cuyo ángulo interior mide ${picked.angle}°). ¿Cuántas figuras se juntan en un mismo vértice para completar 360°?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: picked.mode },
           questionType: 'numeric',
           correctAnswer: String(count),
-          explanation: `360° ÷ ${angle}° = ${count} figuras por vértice.`,
+          explanation: `360° ÷ ${picked.angle}° = ${count} figuras por vértice.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Teselados Regulares',
         };
-      } else {
+      } else if (sub === 2) {
         const qs = [
-          { q: '¿Qué movimiento isométrico consiste en deslizar una baldosa sobre el plano sin girarla para continuar un teselado?', ans: 'Traslación', opts: ['Rotación', 'Ampliación', 'Deformación'] },
-          { q: '¿Qué movimiento isométrico gira una figura alrededor de un vértice manteniendo su tamaño en un teselado?', ans: 'Rotación', opts: ['Traslación', 'Reflexión axial', 'Corte'] },
-          { q: '¿Qué movimiento isométrico produce el reflejo espejo de una pieza en un teselado?', ans: 'Reflexión', opts: ['Traslación', 'Rotación', 'Multiplicación'] },
+          { q: '¿Qué movimiento isométrico consiste en deslizar una baldosa sobre el plano sin girarla para continuar un teselado?', ans: 'Traslación', opts: ['Rotación', 'Ampliación', 'Deformación'], mode: 'traslacion' },
+          { q: '¿Qué movimiento isométrico gira una figura alrededor de un vértice manteniendo su tamaño en un teselado?', ans: 'Rotación', opts: ['Traslación', 'Reflexión axial', 'Corte'], mode: 'rotacion' },
+          { q: '¿Qué movimiento isométrico produce el reflejo espejo de una pieza en un teselado?', ans: 'Reflexión', opts: ['Traslación', 'Rotación', 'Multiplicación'], mode: 'reflexion' },
         ];
-        const q = qs[Math.floor(absV / 3) % qs.length];
+        const q = qs[Math.floor(absV / 6) % qs.length];
         return {
           id: qId,
           prompt: `${name} diseña un mosaico: ${q.q}`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: q.mode, angleText: '90°' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(q.ans, q.opts),
           correctAnswer: q.ans,
@@ -3882,6 +4162,77 @@ const GENERATORS: Record<string, OAGenFn> = {
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Isometrías en Teselados',
+        };
+      } else if (sub === 3) {
+        const regPolys = [
+          { q: '¿Cuál de los siguientes polígonos regulares SÍ permite cubrir todo el plano (teselar) sin dejar espacios por sí solo?', ans: 'Hexágono regular', opts: ['Pentágono regular', 'Octágono regular', 'Círculo'] },
+          { q: '¿Cuál de los siguientes polígonos regulares NO puede formar un teselado regular por sí solo?', ans: 'Pentágono regular', opts: ['Triángulo equilátero', 'Cuadrado', 'Hexágono regular'] },
+          { q: 'Además del cuadrado y del triángulo equilátero, ¿qué otro polígono regular tesela el plano por sí solo?', ans: 'Hexágono regular', opts: ['Heptágono regular', 'Pentágono regular', 'Eneágono regular'] },
+          { q: 'Si quieres cubrir un piso usando únicamente baldosas de un mismo polígono regular sin dejar huecos, ¿cuál NO sirve?', ans: 'Octágono regular', opts: ['Cuadrado', 'Hexágono regular', 'Triángulo equilátero'] },
+        ];
+        const rp = regPolys[Math.floor(absV / 6) % regPolys.length];
+        return {
+          id: qId,
+          prompt: `${name} debe elegir piezas para un teselado regular. ${rp.q}`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(rp.ans, rp.opts),
+          correctAnswer: rp.ans,
+          explanation: `Solo el triángulo equilátero (60°), el cuadrado (90°) y el hexágono regular (120°) dividen exactamente a 360° y teselan por sí solos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Polígonos que Teselan',
+        };
+      } else if (sub === 4) {
+        const setups = [
+          { count: 4, poly: 'cuadrados iguales', deg: 90, mode: 'teselado_cuadrado' },
+          { count: 6, poly: 'triángulos equiláteros iguales', deg: 60, mode: 'teselado_triangulo' },
+          { count: 3, poly: 'hexágonos regulares iguales', deg: 120, mode: 'teselado_hexagono' },
+        ];
+        const st = setups[Math.floor(absV / 6) % setups.length];
+        return {
+          id: qId,
+          prompt: `En un teselado regular hecho con ${st.poly}, se juntan exactamente ${st.count} vértices en un mismo punto para completar 360°. ¿Cuántos grados mide cada uno de esos ángulos?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: st.mode },
+          questionType: 'numeric',
+          correctAnswer: String(st.deg),
+          explanation: `Dividiendo el giro completo de 360° entre ${st.count} figuras iguales: 360° ÷ ${st.count} = ${st.deg}°.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Medida Angular en Vértices',
+        };
+      } else {
+        const propQs = [
+          {
+            q: '¿Qué condición obligatoria debe cumplir cualquier diseño para ser considerado un teselado del plano?',
+            ans: 'Cubrir toda la superficie sin dejar espacios ni superponer figuras',
+            opts: ['Usar solo círculos de distintos tamaños', 'Dejar pequeños espacios blancos entre las piezas', 'Superponer las figuras una encima de otra'],
+          },
+          {
+            q: 'Al aplicar una traslación, rotación o reflexión a una baldosa para continuar un teselado, ¿qué ocurre con su forma y tamaño?',
+            ans: 'Conserva exactamente la misma forma y el mismo tamaño (son congruentes)',
+            opts: ['Aumenta al doble de tamaño', 'Cambia el número de lados de la figura', 'Se deforma para rellenar los bordes'],
+          },
+          {
+            q: '¿Con qué tipo de cuadrilátero sencillo de cuatro ángulos de 90° se forma la cuadrícula clásica de un cuaderno (teselado rectangular)?',
+            ans: 'Rectángulo o cuadrado',
+            opts: ['Pentágono irregular', 'Círculo', 'Estrella de cinco puntas'],
+          },
+        ];
+        const pq = propQs[Math.floor(absV / 6) % propQs.length];
+        return {
+          id: qId,
+          prompt: pq.q,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'teselado_cuadrado' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(pq.ans, pq.opts),
+          correctAnswer: pq.ans,
+          explanation: pq.ans + '.',
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Propiedades de los Teselados',
         };
       }
     } else if (level === 'medio') {
@@ -3908,21 +4259,19 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       } else if (sub === 1) {
         const used = randChoice([
-          { text: '2 cuadrados (90° cada uno) y 3 triángulos equiláteros (60° cada uno)', sum: 360, rem: 0 },
-          { text: '1 hexágono regular (120°) y 2 cuadrados (90° cada uno)', sum: 300, rem: 60 },
-          { text: '2 octágonos regulares (135° cada uno)', sum: 270, rem: 90 },
-          { text: '3 pentágonos regulares (108° cada uno)', sum: 324, rem: 36 },
+          { text: '2 cuadrados (90° cada uno) y 1 hexágono regular (120°)', sum: 300, rem: 60, angles: [120, 90, 90] },
+          { text: '1 hexágono regular (120°), 1 cuadrado (90°) y 1 triángulo equilátero (60°)', sum: 270, rem: 90, angles: [120, 90, 60] },
+          { text: '2 octágonos regulares (135° cada uno) y 1 triángulo de 45°', sum: 315, rem: 45, angles: [135, 135, 45] },
+          { text: '3 pentágonos regulares (108° cada uno)', sum: 324, rem: 36, angles: [108, 108, 108] },
         ]);
-        const target = used.rem === 0 ? 60 : used.rem;
         return {
           id: qId,
-          prompt: used.rem === 0
-            ? `En un vértice de un teselado semirregular se juntan 1 hexágono regular (120°) y 2 cuadrados (90° c/u). ¿Cuántos grados mide el ángulo de la pieza que falta para completar 360°?`
-            : `Alrededor de un vértice se colocan ${used.text} (suman ${used.sum}°). ¿Cuántos grados faltan para completar el giro completo de 360°?`,
-          visualType: 'none',
+          prompt: `Observa el vértice del teselado: alrededor del punto rojo se colocan ${used.text} (suman ${used.sum}°). ¿Cuántos grados mide el ángulo "?" que falta para completar 360°?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'teselado_vertice', vertexAngles: used.angles },
           questionType: 'numeric',
-          correctAnswer: String(used.rem === 0 ? 60 : used.rem),
-          explanation: `360° − ${used.rem === 0 ? 300 : used.sum}° = ${target}°.`,
+          correctAnswer: String(used.rem),
+          explanation: `360° − ${used.sum}° = ${used.rem}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Teselado Semirregular',
@@ -3933,7 +4282,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} cubre un mural con un teselado de ${count} baldosas cuadradas iguales de ${side} cm de lado (sin espacios ni superposición). ¿Cuál es el área total cubierta (en cm²)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'isometry', mode: 'teselado_cuadrado' },
           questionType: 'numeric',
           correctAnswer: String(count * side * side),
           explanation: `Cada baldosa mide ${side}×${side} = ${side * side} cm². Total: ${count} × ${side * side} = ${count * side * side} cm².`,
@@ -4082,7 +4432,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Si construyes un ángulo de ${a}° y junto a él añades otro de ${b}°, el ángulo resultante de ${sum}° es:`,
-          visualType: 'none',
+          visualType: sum <= 180 ? 'angle_figure' : 'none',
+          ...(sum <= 180 ? { visualData: { kind: 'angle_arc', degrees: sum, label: `${sum}°` } } : {}),
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, ['Agudo', 'Recto', 'Obtuso', 'Extendido (o llano)']),
           correctAnswer: ans,
@@ -4160,14 +4511,15 @@ const GENERATORS: Record<string, OAGenFn> = {
   '6_basico::OA 16': (level, oa, qId, v) => {
     const absV = Math.abs(v);
     if (level === 'facil') {
-      const sub = absV % 3;
+      const sub = absV % 5;
       const a = randInt(15, 78);
       if (sub === 0) {
         const ans = 90 - a;
         return {
           id: qId,
-          prompt: `Dos ángulos son COMPLEMENTARIOS (suman 90°). Si uno mide ${a}°, ¿cuánto mide el otro ángulo (en grados)?`,
-          visualType: 'none',
+          prompt: `Dos ángulos son COMPLEMENTARIOS (suman 90°). Observa la figura: si uno mide ${a}°, ¿cuánto mide el ángulo x (en grados)?`,
+          visualType: 'angle_figure',
+          visualData: { kind: 'complementary', a },
           questionType: 'numeric',
           correctAnswer: String(ans),
           explanation: `90° − ${a}° = ${ans}°.`,
@@ -4179,8 +4531,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const s = randInt(25, 155);
         return {
           id: qId,
-          prompt: `Dos ángulos son SUPLEMENTARIOS (suman 180°). Si uno mide ${s}°, ¿cuánto mide el otro ángulo (en grados)?`,
-          visualType: 'none',
+          prompt: `Dos ángulos son SUPLEMENTARIOS (suman 180°). Observa la figura: si uno mide ${s}°, ¿cuánto mide el ángulo x (en grados)?`,
+          visualType: 'angle_figure',
+          visualData: { kind: 'supplementary', a: s },
           questionType: 'numeric',
           correctAnswer: String(180 - s),
           explanation: `180° − ${s}° = ${180 - s}°.`,
@@ -4188,104 +4541,266 @@ const GENERATORS: Record<string, OAGenFn> = {
           difficulty: level,
           categoryLabel: 'Nivel 1: Ángulos Suplementarios',
         };
-      } else {
-        const x = randInt(30, 145);
+      } else if (sub === 2) {
+        const x = randInt(30, 82);
+        const isAcuteSlot = Math.floor(absV / 5) % 2 === 0;
+        const shownDeg = isAcuteSlot ? x : 180 - x;
+        const pair = isAcuteSlot ? ['tl', 'br'] : ['tr', 'bl'];
         return {
           id: qId,
-          prompt: `Al cruzarse dos rectas, uno de los ángulos mide ${x}°. ¿Cuánto mide su ángulo OPUESTO POR EL VÉRTICE (en grados)?`,
-          visualType: 'none',
+          prompt: `Al cruzarse dos rectas en un punto, uno de los ángulos mide ${shownDeg}°. Observa la figura: ¿cuánto mide su ángulo x OPUESTO POR EL VÉRTICE (en grados)?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'intersecting',
+            marks: [
+              { slot: pair[0], label: `${shownDeg}°`, color: 'blue' },
+              { slot: pair[1], label: 'x', color: 'red' },
+            ],
+          },
           questionType: 'numeric',
-          correctAnswer: String(x),
-          explanation: `Los ángulos opuestos por el vértice son congruentes: ${x}°.`,
+          correctAnswer: String(shownDeg),
+          explanation: `Los ángulos opuestos por el vértice son congruentes: x = ${shownDeg}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Opuestos por el Vértice',
         };
-      }
-    } else if (level === 'medio') {
-      const sub = absV % 3;
-      const a = randInt(32, 138);
-      if (sub === 0) {
+      } else if (sub === 3) {
+        const acuteDeg = randInt(38, 78);
+        const obtuseDeg = 180 - acuteDeg;
+        const useAcute = Math.floor(absV / 5) % 2 === 0;
+        const shown = useAcute ? acuteDeg : obtuseDeg;
+        const slots: [string, string] = useAcute ? ['p1_br', 'p2_br'] : ['p1_tr', 'p2_tr'];
         return {
           id: qId,
-          prompt: `Dos rectas se cortan en un punto formando cuatro ángulos. Si uno mide ${a}°, ¿cuánto mide su ángulo OPUESTO POR EL VÉRTICE (en grados)?`,
-          visualType: 'none',
+          prompt: `En la imagen, las rectas paralelas L1 // L2 son cortadas por la transversal T. Si el ángulo marcado mide ${shown}°, ¿cuánto mide su ángulo CORRESPONDIENTE x en L2?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'transversal',
+            marks: [
+              { slot: slots[0], label: `${shown}°`, color: 'blue' },
+              { slot: slots[1], label: 'x', color: 'red' },
+            ],
+          },
           questionType: 'numeric',
-          correctAnswer: String(a),
-          explanation: `Los ángulos opuestos por el vértice tienen igual medida (${a}°).`,
+          correctAnswer: String(shown),
+          explanation: `Entre rectas paralelas (L1 // L2), los ángulos correspondientes ocupan la misma posición y tienen igual medida: ${shown}°.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Ángulos entre Paralelas',
+        };
+      } else {
+        const acuteDeg = randInt(40, 76);
+        const obtuseDeg = 180 - acuteDeg;
+        const useAltIntAcute = Math.floor(absV / 5) % 2 === 0;
+        const shown = useAltIntAcute ? acuteDeg : obtuseDeg;
+        const slots: [string, string] = useAltIntAcute ? ['p1_br', 'p2_tl'] : ['p1_bl', 'p2_tr'];
+        return {
+          id: qId,
+          prompt: `Observa las rectas paralelas L1 // L2 cortadas por T. El ángulo interior marcado en L1 mide ${shown}°. ¿Cuánto mide el ángulo alterno interno x en L2 (en grados)?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'transversal',
+            marks: [
+              { slot: slots[0], label: `${shown}°`, color: 'blue' },
+              { slot: slots[1], label: 'x', color: 'red' },
+            ],
+          },
+          questionType: 'numeric',
+          correctAnswer: String(shown),
+          explanation: `Los ángulos alternos internos entre rectas paralelas son congruentes, por lo que x = ${shown}°.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Alternos entre Paralelas',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 4;
+      const ag = randInt(34, 78);
+      if (sub === 0) {
+        const isAcute = Math.floor(absV / 4) % 2 === 0;
+        const shown = isAcute ? ag : 180 - ag;
+        const slots = isAcute ? ['tl', 'br'] : ['bl', 'tr'];
+        return {
+          id: qId,
+          prompt: `Dos rectas se cortan formando cuatro ángulos como muestra el diagrama. Si el ángulo azul mide ${shown}°, ¿cuánto mide su ángulo x OPUESTO POR EL VÉRTICE?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'intersecting',
+            marks: [
+              { slot: slots[0], label: `${shown}°`, color: 'blue' },
+              { slot: slots[1], label: 'x', color: 'red' },
+            ],
+          },
+          questionType: 'numeric',
+          correctAnswer: String(shown),
+          explanation: `Los ángulos opuestos por el vértice tienen exactamente la misma medida: ${shown}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Opuestos por el Vértice',
         };
       } else if (sub === 1) {
+        const slotPairs: [string, string][] = [
+          ['p1_br', 'p2_br'],
+          ['p1_tl', 'p2_tl'],
+        ];
+        const chosen = slotPairs[Math.floor(absV / 4) % slotPairs.length];
         return {
           id: qId,
-          prompt: `Dos rectas paralelas son cortadas por una transversal formando un ángulo agudo de ${Math.min(a, 180 - a)}°. ¿Cuánto mide su ángulo CORRESPONDIENTE en la otra paralela (en grados)?`,
-          visualType: 'none',
+          prompt: `Dos rectas paralelas L1 // L2 son cortadas por la transversal T, formando un ángulo agudo de ${ag}°. Observa la imagen: ¿cuánto mide el ángulo CORRESPONDIENTE x en la otra paralela?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'transversal',
+            marks: [
+              { slot: chosen[0], label: `${ag}°`, color: 'blue' },
+              { slot: chosen[1], label: 'x', color: 'red' },
+            ],
+          },
           questionType: 'numeric',
-          correctAnswer: String(Math.min(a, 180 - a)),
-          explanation: `Entre rectas paralelas, los ángulos correspondientes miden exactamente igual: ${Math.min(a, 180 - a)}°.`,
+          correctAnswer: String(ag),
+          explanation: `Entre rectas paralelas, los ángulos correspondientes miden exactamente igual: ${ag}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Ángulos entre Paralelas',
         };
-      } else {
-        const ag = randInt(35, 78);
+      } else if (sub === 2) {
+        const supPairs: [string, string][] = [
+          ['p1_br', 'p2_tr'],
+          ['p1_bl', 'p2_tl'],
+        ];
+        const chosen = supPairs[Math.floor(absV / 4) % supPairs.length];
+        const isFirstAcute = chosen[0] === 'p1_br';
+        const shown = isFirstAcute ? ag : 180 - ag;
+        const ans = 180 - shown;
         return {
           id: qId,
-          prompt: `Dos rectas paralelas L1 // L2 son cortadas por una transversal. Si un ángulo agudo mide ${ag}°, ¿cuánto mide el ángulo OBTUSO adyacente (suplementario) en la otra paralela?`,
-          visualType: 'none',
+          prompt: `Las rectas paralelas L1 // L2 son cortadas por la transversal T. Si el ángulo marcado mide ${shown}°, ¿cuánto mide el ángulo x señalado en la otra paralela (par suplementario)?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'transversal',
+            marks: [
+              { slot: chosen[0], label: `${shown}°`, color: 'blue' },
+              { slot: chosen[1], label: 'x', color: 'red' },
+            ],
+          },
           questionType: 'numeric',
-          correctAnswer: String(180 - ag),
-          explanation: `Forman par suplementario: 180° − ${ag}° = ${180 - ag}°.`,
+          correctAnswer: String(ans),
+          explanation: `Como ambos ángulos interiores del mismo lado de la transversal son suplementarios, suman 180°: 180° − ${shown}° = ${ans}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Paralelas y Suplementarios',
         };
+      } else {
+        const altPairs: [string, string][] = [
+          ['p1_tl', 'p2_br'], // alternos externos agudos
+          ['p1_br', 'p2_tl'], // alternos internos agudos
+        ];
+        const chosen = altPairs[Math.floor(absV / 4) % altPairs.length];
+        const isExterno = chosen[0] === 'p1_tl';
+        return {
+          id: qId,
+          prompt: `En la figura, L1 // L2 y la transversal T forman un par de ángulos ${isExterno ? 'alternos externos' : 'alternos internos'}. Si el ángulo conocido mide ${ag}°, ¿cuánto mide x?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'transversal',
+            marks: [
+              { slot: chosen[0], label: `${ag}°`, color: 'blue' },
+              { slot: chosen[1], label: 'x', color: 'red' },
+            ],
+          },
+          questionType: 'numeric',
+          correctAnswer: String(ag),
+          explanation: `Los ángulos ${isExterno ? 'alternos externos' : 'alternos internos'} entre rectas paralelas miden lo mismo: ${ag}°.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Alternos entre Paralelas',
+        };
       }
     } else {
-      const sub = absV % 3;
+      const sub = absV % 4;
       if (sub === 0) {
-        const a = randInt(35, 140);
+        const a = randInt(35, 80);
         const adj = 180 - a;
         return {
           id: qId,
-          prompt: `Dos rectas secantes se cortan formando un ángulo α = ${a}°. ¿Cuánto mide cada uno de sus ángulos adyacentes (suplementarios sobre la recta)?`,
-          visualType: 'none',
+          prompt: `Dos rectas secantes se cortan formando un ángulo α = ${a}° como muestra el diagrama. ¿Cuánto mide su ángulo suplementario adyacente x (en grados)?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'intersecting',
+            marks: [
+              { slot: 'tl', label: `${a}°`, color: 'blue' },
+              { slot: 'tr', label: 'x', color: 'red' },
+            ],
+          },
           questionType: 'numeric',
           correctAnswer: String(adj),
-          explanation: `180° − ${a}° = ${adj}°.`,
+          explanation: `Los ángulos adyacentes sobre una recta suman 180°: 180° − ${a}° = ${adj}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Rectas que se Cortan',
         };
       } else if (sub === 1) {
-        const x = randInt(15, 55);
+        const x = randInt(16, 40);
         const deg1 = 2 * x;
         const deg2 = 180 - deg1;
         return {
           id: qId,
-          prompt: `Dos ángulos opuestos por el vértice miden (2x)° y ${deg1}°. ¿Cuánto mide cada uno de los ángulos suplementarios adyacentes a ellos (en grados)?`,
-          visualType: 'none',
+          prompt: `En el cruce de dos rectas, dos ángulos opuestos por el vértice miden (2x)° y ${deg1}°. ¿Cuánto mide cada ángulo suplementario adyacente y (en grados)?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'intersecting',
+            marks: [
+              { slot: 'tl', label: '(2x)°', color: 'emerald' },
+              { slot: 'br', label: `${deg1}°`, color: 'blue' },
+              { slot: 'tr', label: 'y', color: 'red' },
+            ],
+          },
           questionType: 'numeric',
           correctAnswer: String(deg2),
-          explanation: `Cada ángulo mide ${deg1}°; su suplementario adyacente mide 180° − ${deg1}° = ${deg2}°.`,
+          explanation: `Cada ángulo agudo mide ${deg1}°; su suplementario adyacente mide 180° − ${deg1}° = ${deg2}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Ángulos en Cruce de Rectas',
         };
-      } else {
+      } else if (sub === 2) {
         const alt = randInt(38, 82);
         return {
           id: qId,
-          prompt: `Si L1 // L2 y una transversal forma un ángulo alterno interno de ${alt}°, ¿cuánto miden en conjunto ESE ángulo y su ángulo alterno interno congruente (suma de ambos en grados)?`,
-          visualType: 'none',
+          prompt: `En la figura L1 // L2, la transversal T forma un par de ángulos alternos internos donde uno mide ${alt}°. ¿Cuánto suman ese ángulo y el ángulo x juntos (en grados)?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'transversal',
+            marks: [
+              { slot: 'p1_br', label: `${alt}°`, color: 'blue' },
+              { slot: 'p2_tl', label: 'x', color: 'red' },
+            ],
+          },
           questionType: 'numeric',
           correctAnswer: String(alt * 2),
-          explanation: `Los alternos internos entre paralelas son iguales (${alt}° cada uno): ${alt}° + ${alt}° = ${alt * 2}°.`,
+          explanation: `Como son alternos internos entre paralelas, x = ${alt}°. Suma de ambos: ${alt}° + ${alt}° = ${alt * 2}°.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Alternos Internos',
+        };
+      } else {
+        const ag = randInt(36, 78);
+        const obt = 180 - ag;
+        return {
+          id: qId,
+          prompt: `En la figura con rectas paralelas L1 // L2, el ángulo marcado arriba mide ${ag}°. ¿Cuánto mide el ángulo obtuso x señalado en la recta L2?`,
+          visualType: 'angle_figure',
+          visualData: {
+            kind: 'transversal',
+            marks: [
+              { slot: 'p1_tl', label: `${ag}°`, color: 'blue' },
+              { slot: 'p2_bl', label: 'x', color: 'red' },
+            ],
+          },
+          questionType: 'numeric',
+          correctAnswer: String(obt),
+          explanation: `El ángulo correspondiente a ${ag}° en L2 también mide ${ag}°, y x es suplementario con él: 180° − ${ag}° = ${obt}°.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Deducción entre Paralelas',
         };
       }
     }
@@ -4349,8 +4864,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const d = 360 - a - b - c;
         return {
           id: qId,
-          prompt: `En un cuadrilátero cualquiera, tres de sus ángulos interiores miden ${a}°, ${b}° y ${c}°. ¿Cuánto mide el cuarto ángulo interior (en grados)?`,
-          visualType: 'none',
+          prompt: `Observa el cuadrilátero: tres de sus ángulos interiores miden ${a}°, ${b}° y ${c}°. ¿Cuánto mide el cuarto ángulo interior "?" (en grados)?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'trapecio', angleLabels: [`${a}°`, `${b}°`, `${c}°`, '?'] },
           questionType: 'numeric',
           correctAnswer: String(d),
           explanation: `360° − (${a}° + ${b}° + ${c}°) = ${d}°.`,
@@ -4377,8 +4893,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ang1 = randInt(50, 125);
         return {
           id: qId,
-          prompt: `En un paralelogramo (romboide), un ángulo interior mide ${ang1}°. ¿Cuánto mide el ángulo interior vecino (consecutivo) a él (en grados)?`,
-          visualType: 'none',
+          prompt: `En el paralelogramo (romboide) de la figura, un ángulo interior mide ${ang1}°. ¿Cuánto mide el ángulo interior vecino "?" (consecutivo a él, en grados)?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'shape_2d', shape: 'paralelogramo', angleLabels: [`${ang1}°`, '?', '', ''] },
           questionType: 'numeric',
           correctAnswer: String(180 - ang1),
           explanation: `En todo paralelogramo, dos ángulos consecutivos suman 180°: 180° − ${ang1}° = ${180 - ang1}°.`,
@@ -4461,7 +4978,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `¿Cuánto suman todos los ángulos INTERIORES de un ${p.name}? (Fórmula: (n − 2) × 180°)`,
-          visualType: 'none',
+          visualType: p.n <= 10 ? 'geometry_diagram' : 'none',
+          ...(p.n <= 10 ? { visualData: { kind: 'polygon_diagonals', sides: p.n, showDiagonals: false } } : {}),
           questionType: 'numeric',
           correctAnswer: String(sum),
           explanation: `(${p.n} − 2) × 180° = ${p.n - 2} × 180° = ${sum}°.`,
@@ -4473,7 +4991,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Al trazar todas las diagonales desde un solo vértice de un ${p.name}, ¿en cuántos triángulos queda dividido el polígono?`,
-          visualType: 'none',
+          visualType: p.n <= 10 ? 'geometry_diagram' : 'none',
+          ...(p.n <= 10 ? { visualData: { kind: 'polygon_diagonals', sides: p.n, showDiagonals: true } } : {}),
           questionType: 'numeric',
           correctAnswer: String(p.n - 2),
           explanation: `Todo polígono convexo de n lados se triangula en n − 2 = ${p.n - 2} triángulos.`,
@@ -4485,8 +5004,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ext = randInt(25, 130);
         return {
           id: qId,
-          prompt: `En un polígono de ${p.n} lados, uno de sus ángulos interiores mide ${ext}°. ¿Cuánto mide el ángulo EXTERIOR suplementario en ese mismo vértice (en grados)?`,
-          visualType: 'none',
+          prompt: `En un vértice de un polígono de ${p.n} lados, el ángulo interior mide ${ext}°. ¿Cuánto mide el ángulo EXTERIOR suplementario "?" (en grados)?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'polygon_diagonals', mode: 'ext_angle', intLabel: `${ext}°`, extLabel: '?' },
           questionType: 'numeric',
           correctAnswer: String(180 - ext),
           explanation: `180° − ${ext}° = ${180 - ext}°.`,
@@ -4512,7 +5032,12 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `¿Cuánto mide CADA ángulo interior de un ${r.name} (en grados)?`,
-          visualType: 'none',
+          visualType: r.n <= 10 ? 'geometry_diagram' : 'none',
+          ...(r.n === 3
+            ? { visualData: { kind: 'shape_2d', shape: 'triangulo_equilatero' } }
+            : r.n <= 10
+            ? { visualData: { kind: 'polygon_diagonals', sides: r.n, showDiagonals: false } }
+            : {}),
           questionType: 'numeric',
           correctAnswer: String(r.int),
           explanation: `(${r.n} − 2) × 180° ÷ ${r.n} = ${r.int}°.`,
@@ -4526,7 +5051,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En todo polígono convexo los ángulos exteriores suman 360°. ¿Cuánto mide cada ángulo exterior de un polígono regular de ${sides} lados (en grados)?`,
-          visualType: 'none',
+          visualType: sides >= 4 && sides <= 10 ? 'geometry_diagram' : 'none',
+          ...(sides >= 4 && sides <= 10 ? { visualData: { kind: 'polygon_diagonals', sides, showDiagonals: false } } : {}),
           questionType: 'numeric',
           correctAnswer: String(ext),
           explanation: `360° ÷ ${sides} = ${ext}°.`,
@@ -4539,8 +5065,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const extAng = 180 - intAng;
         return {
           id: qId,
-          prompt: `En un vértice de un polígono convexo, el ángulo interior mide ${intAng}°. ¿Cuánto mide el ángulo EXTERIOR adyacente (en grados)?`,
-          visualType: 'none',
+          prompt: `En un vértice de un polígono convexo, el ángulo interior mide ${intAng}°. ¿Cuánto mide el ángulo EXTERIOR adyacente "?" (en grados)?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'polygon_diagonals', mode: 'ext_angle', intLabel: `${intAng}°`, extLabel: '?' },
           questionType: 'numeric',
           correctAnswer: String(extAng),
           explanation: `180° − ${intAng}° = ${extAng}°.`,
@@ -4766,20 +5293,21 @@ const GENERATORS: Record<string, OAGenFn> = {
       const sub = absV % 3;
       if (sub === 0) {
         const items = [
-          { q: '¿Qué es la BISECTRIZ de un ángulo?', ans: 'El rayo que divide al ángulo en dos ángulos exactamente iguales', opts: ['La recta perpendicular al lado opuesto desde un vértice', 'El segmento que une un vértice con el punto medio opuesto', 'Una recta paralela a la base'] },
-          { q: '¿Qué es la ALTURA de un triángulo respecto de una base?', ans: 'El segmento perpendicular trazado desde un vértice hasta el lado opuesto (o su prolongación)', opts: ['La línea que divide un ángulo por la mitad sin formar 90°', 'Cualquier diagonal de un cuadrado', 'Un segmento paralelo a la base'] },
-          { q: '¿Qué caracteriza a la SIMETRAL (mediatriz) de un segmento?', ans: 'Pasa por el punto medio del segmento formando un ángulo de 90°', opts: ['Pasa siempre por el origen (0,0)', 'Divide un lado en tres partes', 'Es paralela al segmento'] },
-          { q: '¿Qué es la TRANSVERSAL DE GRAVEDAD (mediana) de un triángulo?', ans: 'El segmento que une un vértice con el punto medio del lado opuesto', opts: ['La recta paralela a la base por el vértice', 'Siempre forma 90° con el vértice', 'Divide un ángulo en 3 partes'] },
-          { q: '¿Qué ángulo forma SIEMPRE una altura con la base (o su prolongación) en un triángulo?', ans: 'Un ángulo recto de 90°', opts: ['Un ángulo agudo de 45°', 'Un ángulo extendido de 180°', 'Un ángulo obtuso de 120°'] },
-          { q: '¿Qué propiedad cumple todo punto P que pertenece a la simetral del segmento AB?', ans: 'Está a la misma distancia de A y de B (PA = PB)', opts: ['Siempre forma un ángulo obtuso con AB', 'Divide el ángulo en tres partes iguales', 'Está al doble de distancia de A que de B'] },
-          { q: '¿Cuál elemento secundario divide un lado de un triángulo en dos segmentos de igual longitud sin exigir ángulo recto desde el vértice?', ans: 'Transversal de gravedad', opts: ['Bisectriz', 'Altura exterior', 'Diagonal mayor'] },
-          { q: 'Si una recta corta a un segmento formando 90° exactamente en su centro, ¿qué elemento geométrico es?', ans: 'Simetral (mediatriz)', opts: ['Transversal oblicua', 'Bisectriz', 'Cuerda paralela'] },
+          { q: '¿Qué es la BISECTRIZ de un ángulo?', ans: 'El rayo que divide al ángulo en dos ángulos exactamente iguales', opts: ['La recta perpendicular al lado opuesto desde un vértice', 'El segmento que une un vértice con el punto medio opuesto', 'Una recta paralela a la base'], ek: 'bisectriz' },
+          { q: '¿Qué es la ALTURA de un triángulo respecto de una base?', ans: 'El segmento perpendicular trazado desde un vértice hasta el lado opuesto (o su prolongación)', opts: ['La línea que divide un ángulo por la mitad sin formar 90°', 'Cualquier diagonal de un cuadrado', 'Un segmento paralelo a la base'], ek: 'altura' },
+          { q: '¿Qué caracteriza a la SIMETRAL (mediatriz) de un segmento?', ans: 'Pasa por el punto medio del segmento formando un ángulo de 90°', opts: ['Pasa siempre por el origen (0,0)', 'Divide un lado en tres partes', 'Es paralela al segmento'], ek: 'simetral' },
+          { q: '¿Qué es la TRANSVERSAL DE GRAVEDAD (mediana) de un triángulo?', ans: 'El segmento que une un vértice con el punto medio del lado opuesto', opts: ['La recta paralela a la base por el vértice', 'Siempre forma 90° con el vértice', 'Divide un ángulo en 3 partes'], ek: 'mediana' },
+          { q: '¿Qué ángulo forma SIEMPRE una altura con la base (o su prolongación) en un triángulo?', ans: 'Un ángulo recto de 90°', opts: ['Un ángulo agudo de 45°', 'Un ángulo extendido de 180°', 'Un ángulo obtuso de 120°'], ek: 'altura' },
+          { q: '¿Qué propiedad cumple todo punto P que pertenece a la simetral del segmento AB?', ans: 'Está a la misma distancia de A y de B (PA = PB)', opts: ['Siempre forma un ángulo obtuso con AB', 'Divide el ángulo en tres partes iguales', 'Está al doble de distancia de A que de B'], ek: 'simetral' },
+          { q: '¿Cuál elemento secundario divide un lado de un triángulo en dos segmentos de igual longitud sin exigir ángulo recto desde el vértice?', ans: 'Transversal de gravedad', opts: ['Bisectriz', 'Altura exterior', 'Diagonal mayor'], ek: 'mediana' },
+          { q: 'Si una recta corta a un segmento formando 90° exactamente en su centro, ¿qué elemento geométrico es?', ans: 'Simetral (mediatriz)', opts: ['Transversal oblicua', 'Bisectriz', 'Cuerda paralela'], ek: 'simetral' },
         ];
         const it = items[Math.floor(absV / 3) % items.length];
         return {
           id: qId,
           prompt: it.q,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'triangle_elements', elementKind: it.ek },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
@@ -4809,7 +5337,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Se traza la SIMETRAL (mediatriz) perpendicular del segmento AB que mide ${seg} cm, cortándolo en el punto medio M. ¿Cuánto mide AM (en cm)?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'triangle_elements', elementKind: 'simetral' },
           questionType: 'numeric',
           correctAnswer: String(halfSeg),
           explanation: `La simetral pasa justo por el punto medio: ${seg} ÷ 2 = ${halfSeg} cm.`,
@@ -4853,7 +5382,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En un triángulo ABC se traza la ALTURA CD desde C hacia la base AB (formando 90° en D). Si el ángulo en A mide ${angA}°, ¿cuánto mide el ángulo ACD en el triángulo rectángulo ADC?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'triangle_elements', elementKind: 'altura' },
           questionType: 'numeric',
           correctAnswer: String(90 - angA),
           explanation: `En el triángulo rectángulo ADC (con 90° en D): 180° − 90° − ${angA}° = ${90 - angA}°.`,
@@ -4928,8 +5458,9 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `¿En qué cuadrante del plano cartesiano se ubica el punto P(${x}, ${y})?`,
-          visualType: 'none',
+          prompt: `Observa el punto P(${x}, ${y}) en el plano cartesiano. ¿En qué cuadrante se ubica?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 9, points: [{ x, y, label: 'P' }], showQuadrantLabels: false },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(quad, ['Cuadrante I (+, +)', 'Cuadrante II (-, +)', 'Cuadrante III (-, -)', 'Cuadrante IV (+, -)']),
           correctAnswer: quad,
@@ -4947,7 +5478,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `En el plano cartesiano, ¿dónde queda ubicado exactamente el punto R(${px}, ${py})?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 9, points: [{ x: px, y: py, label: 'R' }], showQuadrantLabels: true },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(axisAns, [
             onX ? 'Sobre el eje Y (ordenadas)' : 'Sobre el eje X (abscisas)',
@@ -4965,7 +5497,8 @@ const GENERATORS: Record<string, OAGenFn> = {
       return {
         id: qId,
         prompt: `Observa el punto Q(${x}, ${y}) en el plano cartesiano. ¿Cuál es el valor de su ${askX ? 'abscisa (coordenada X)' : 'ordenada (coordenada Y)'}?`,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 9, points: [{ x, y, label: 'Q' }] },
         questionType: 'numeric',
         correctAnswer: String(askX ? x : y),
         explanation: `En Q(${x}, ${y}), la abscisa X es ${x} y la ordenada Y es ${y}.`,
@@ -4981,11 +5514,13 @@ const GENERATORS: Record<string, OAGenFn> = {
       const vy = randChoice([-5, -4, -2, 2, 3, 4, 5]);
       const xf = x0 + vx;
       const yf = y0 + vy;
+      const maxC = Math.max(8, Math.abs(x0) + 1, Math.abs(y0) + 1, Math.abs(xf) + 1, Math.abs(yf) + 1);
       if (sub === 0) {
         return {
           id: qId,
           prompt: `Al punto A(${x0}, ${y0}) se le aplica el vector de traslación v⃗ = (${vx}, ${vy}). ¿Cuál es el punto resultante A'?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: maxC, points: [{ x: x0, y: y0, label: 'A' }] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`(${xf}, ${yf})`, [
             `(${x0 - vx}, ${y0 - vy})`,
@@ -5004,7 +5539,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un punto B(${x0}, ${y0}) se trasladó hasta llegar a B'(${xf}, ${yf}). ¿Cuál es el desplazamiento en ${askDx ? 'el eje X (vx)' : 'el eje Y (vy)'}?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'cartesian_plane',
+            quadrants: 4,
+            maxCoord: maxC,
+            points: [{ x: x0, y: y0, label: 'B' }, { x: xf, y: yf, label: "B'", color: '#0284c7' }],
+            segments: [{ from: [x0, y0], to: [xf, yf], dashed: true }],
+          },
           questionType: 'numeric',
           correctAnswer: String(askDx ? vx : vy),
           explanation: `El vector de traslación es (${xf} − (${x0}), ${yf} − (${y0})) = (${vx}, ${vy}).`,
@@ -5018,9 +5560,10 @@ const GENERATORS: Record<string, OAGenFn> = {
       return {
         id: qId,
         prompt: askQuad
-          ? `Si trasladas el punto (${x0}, ${y0}) según el vector (${vx}, ${vy}), ¿en qué cuadrante queda el punto resultante (${xf}, ${yf})?`
-          : `Un punto (${x0}, ${y0}) se traslada según el vector (${vx}, ${vy}). ¿Cuánto suman ambas coordenadas finales (X' + Y')?`,
-        visualType: 'none',
+          ? `Si trasladas el punto P(${x0}, ${y0}) según el vector (${vx}, ${vy}), ¿en qué cuadrante queda el punto resultante (${xf}, ${yf})?`
+          : `Un punto P(${x0}, ${y0}) se traslada según el vector (${vx}, ${vy}). ¿Cuánto suman ambas coordenadas finales (X' + Y')?`,
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: maxC, points: [{ x: x0, y: y0, label: 'P' }] },
         questionType: askQuad ? 'multiple_choice' : 'numeric',
         ...(askQuad ? { options: uniqueMcOptions(targetQuad, ['Cuadrante I', 'Cuadrante II', 'Cuadrante III', 'Cuadrante IV']) } : {}),
         correctAnswer: askQuad ? targetQuad : String(xf + yf),
@@ -5109,8 +5652,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ry = -y;
         return {
           id: qId,
-          prompt: `¿Cuáles son las coordenadas de P(${x}, ${y}) al REFLEJARLO respecto al EJE X?`,
-          visualType: 'none',
+          prompt: `Observa P(${x}, ${y}) en el plano. ¿Cuáles son sus coordenadas al REFLEJARLO respecto al EJE X?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 8, points: [{ x, y, label: 'P' }] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`(${rx}, ${ry})`, [
             `(${-rx}, ${-ry})`,
@@ -5129,8 +5673,9 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ry = y;
         return {
           id: qId,
-          prompt: `Si aplicas una simetría axial respecto al EJE Y sobre el punto Q(${x}, ${y}), ¿qué coordenadas obtienes?`,
-          visualType: 'none',
+          prompt: `Observa Q(${x}, ${y}) en el plano. Si aplicas una simetría axial respecto al EJE Y, ¿qué coordenadas obtienes?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 8, points: [{ x, y, label: 'Q' }] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`(${rx}, ${ry})`, [
             `(${-rx}, ${-ry})`,
@@ -5151,7 +5696,8 @@ const GENERATORS: Record<string, OAGenFn> = {
       return {
         id: qId,
         prompt: `Si el punto A(${x}, ${y}) se traslada según el vector v⃗ = (${vx}, ${vy}), ¿cuál es el valor de la coordenada ${askCoord} del punto trasladado A'?`,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 8, points: [{ x, y, label: 'A' }] },
         questionType: 'numeric',
         correctAnswer: String(ans),
         explanation: `A' = (${x + vx}, ${y + vy}), así que su coordenada ${askCoord} es ${ans}.`,
@@ -5168,7 +5714,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Al punto P(${x}, ${y}) se le aplica una ROTACIÓN de ${rot}° en sentido antihorario alrededor del origen (0, 0). ¿Cuál es el punto P' resultante?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 8, points: [{ x, y, label: 'P' }] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`(${rx}, ${ry})`, [
             `(${-rx}, ${-ry})`,
@@ -5194,7 +5741,8 @@ const GENERATORS: Record<string, OAGenFn> = {
           prompt: askSingle
             ? `Si rotas el punto K(${x}, ${y}) exactamente 180° alrededor del origen (0, 0), ¿cuál es el valor de su coordenada ${which}?`
             : `¿En qué punto se transforma K(${x}, ${y}) tras aplicar una rotación de 180° centrada en el origen?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 8, points: [{ x, y, label: 'K' }] },
           questionType: askSingle ? 'numeric' : 'multiple_choice',
           ...(askSingle ? {} : {
             options: uniqueMcOptions(`(${rx}, ${ry})`, [
@@ -5216,7 +5764,8 @@ const GENERATORS: Record<string, OAGenFn> = {
       return {
         id: qId,
         prompt: `Al punto M(${x}, ${y}) se le aplica una rotación de ${rotC}° en sentido HORARIO (como el reloj) en torno al origen. ¿Qué coordenada resulta?`,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 8, points: [{ x, y, label: 'M' }] },
         questionType: 'multiple_choice',
         options: uniqueMcOptions(`(${rx}, ${ry})`, [
           `(${-rx}, ${-ry})`,
@@ -5301,11 +5850,19 @@ const GENERATORS: Record<string, OAGenFn> = {
       const v1 = randChoice([-4, -2, 1, 3, 5]);
       const u2 = randChoice([-4, -1, 1, 3, 5]);
       const v2 = randChoice([-5, -3, 2, 4]);
+      const maxC8 = Math.max(8, Math.abs(u1) + 2, Math.abs(v1) + 2);
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `Si compones dos traslaciones sucesivas con vectores u⃗ = (${u1}, ${v1}) y w⃗ = (${u2}, ${v2}), ¿cuál es el vector equivalente único?`,
-          visualType: 'none',
+          prompt: `Si compones dos traslaciones sucesivas desde O(0,0) con vectores u⃗ = (${u1}, ${v1}) (hasta A) y luego w⃗ = (${u2}, ${v2}), ¿cuál es el vector equivalente único?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'cartesian_plane',
+            quadrants: 4,
+            maxCoord: maxC8,
+            points: [{ x: 0, y: 0, label: 'O', color: '#475569' }, { x: u1, y: v1, label: 'A', color: '#0284c7' }],
+            segments: [{ from: [0, 0], to: [u1, v1], color: '#0284c7' }],
+          },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`(${u1 + u2}, ${v1 + v2})`, [
             `(${u1 - u2}, ${v1 - v2})`,
@@ -5325,7 +5882,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `Un punto se traslada primero con u⃗ = (${u1}, ${v1}) y después con w⃗ = (${u2}, ${v2}). ¿Cuánto vale la componente ${askX ? 'horizontal (X)' : 'vertical (Y)'} del vector total?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'cartesian_plane',
+            quadrants: 4,
+            maxCoord: maxC8,
+            points: [{ x: 0, y: 0, label: 'O', color: '#475569' }, { x: u1, y: v1, label: 'A', color: '#0284c7' }],
+            segments: [{ from: [0, 0], to: [u1, v1], color: '#0284c7' }],
+          },
           questionType: 'numeric',
           correctAnswer: String(net),
           explanation: `Componente ${askX ? 'X' : 'Y'} total = ${askX ? `${u1} + (${u2})` : `${v1} + (${v2})`} = ${net}.`,
@@ -5340,7 +5904,8 @@ const GENERATORS: Record<string, OAGenFn> = {
       return {
         id: qId,
         prompt: `Si aplicas dos rotaciones sucesivas centradas en el origen en sentido antihorario: primero ${rot1}° y luego ${rot2}°, ¿a qué única rotación antihoraria equivale?`,
-        visualType: 'none',
+        visualType: 'geometry_diagram',
+        visualData: { kind: 'isometry', mode: 'rotacion', angleText: `${rot1}°` },
         questionType: 'numeric',
         correctAnswer: String(totRot === 0 ? 360 : totRot),
         explanation: `${rot1}° + ${rot2}° = ${totRot === 0 ? 360 : totRot}°.`,
@@ -5355,8 +5920,9 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `Si a un punto P(${x}, ${y}) se le aplica primero una reflexión respecto al eje X y luego una reflexión respecto al eje Y, ¿a qué transformación única equivale?`,
-          visualType: 'none',
+          prompt: `Observa P(${x}, ${y}). Si le aplicas primero una reflexión respecto al eje X y luego una reflexión respecto al eje Y, ¿a qué transformación única equivale?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 10, points: [{ x, y, label: 'P' }] },
           questionType: 'multiple_choice',
           options: uniqueMcOptions('A una rotación de 180° respecto al origen (queda (-x, -y))', [
             'A no mover el punto en absoluto (identidad)',
@@ -5374,7 +5940,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `¿Cuántos ejes de simetría tiene un polígono regular de ${sides} lados?`,
-          visualType: 'none',
+          visualType: sides <= 10 ? 'geometry_diagram' : 'none',
+          ...(sides <= 10 ? { visualData: { kind: 'polygon_diagonals', sides, showDiagonals: false } } : {}),
           questionType: 'numeric',
           correctAnswer: String(sides),
           explanation: `Todo polígono regular de n lados posee exactamente ${sides} ejes de simetría.`,

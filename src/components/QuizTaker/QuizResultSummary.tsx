@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { CheckCircle2, XCircle, Clock, Award, RotateCcw, ArrowLeft, BookOpen, AlertCircle } from 'lucide-react';
 import { QuizAttempt } from '../../types';
 import { getGradeColorClass, formatGrade } from '../../utils/chileanGrades';
+import { AppFooter } from '../AppFooter';
 
 interface QuizResultSummaryProps {
   attempt: QuizAttempt;
@@ -10,6 +11,7 @@ interface QuizResultSummaryProps {
   onExit: () => void;
   onPracticeSameTopic?: () => void;
   isFreePractice?: boolean;
+  showFooter?: boolean;
 }
 
 export const QuizResultSummary: React.FC<QuizResultSummaryProps> = ({
@@ -18,6 +20,7 @@ export const QuizResultSummary: React.FC<QuizResultSummaryProps> = ({
   onExit,
   onPracticeSameTopic,
   isFreePractice = false,
+  showFooter = false,
 }) => {
   const gradeStyles = getGradeColorClass(attempt.chileanGrade);
 
@@ -251,6 +254,7 @@ export const QuizResultSummary: React.FC<QuizResultSummaryProps> = ({
           )}
         </div>
       </div>
+      {showFooter && <AppFooter />}
     </div>
   );
 };

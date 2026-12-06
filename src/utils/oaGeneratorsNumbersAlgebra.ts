@@ -14,7 +14,314 @@ import {
 
 const makeKey = (grade: GradeLevel, code: string) => `${grade}::${code}`;
 
+const ONE_BASICO_WORDS_0_20: string[] = [
+  'cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez',
+  'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte',
+];
+
+const CONCRETE_OBJECTS: Array<{
+  item: 'apple' | 'pencil' | 'star' | 'flower' | 'ball' | 'butterfly' | 'cookie' | 'car' | 'balloon' | 'fish' | 'book' | 'candy';
+  plural: string;
+  singular: string;
+}> = [
+  { item: 'apple', plural: 'manzanas', singular: 'manzana' },
+  { item: 'pencil', plural: 'lápices', singular: 'lápiz' },
+  { item: 'star', plural: 'estrellas', singular: 'estrella' },
+  { item: 'flower', plural: 'flores', singular: 'flor' },
+  { item: 'ball', plural: 'pelotas', singular: 'pelota' },
+  { item: 'butterfly', plural: 'mariposas', singular: 'mariposa' },
+  { item: 'cookie', plural: 'galletas', singular: 'galleta' },
+  { item: 'car', plural: 'autitos', singular: 'autito' },
+  { item: 'balloon', plural: 'globos', singular: 'globo' },
+  { item: 'fish', plural: 'peces', singular: 'pez' },
+  { item: 'book', plural: 'libros', singular: 'libro' },
+  { item: 'candy', plural: 'dulces', singular: 'dulce' },
+];
+
 const GENERATORS: Record<string, OAGenFn> = {
+  // =========================================================
+  // 1° BÁSICO OA 03: Lectura y representación de números del 0 al 20
+  // =========================================================
+  '1_basico::OA 03': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const obj = CONCRETE_OBJECTS[absV % CONCRETE_OBJECTS.length];
+
+    const clamp0_20 = (num: number) => Math.max(0, Math.min(20, num));
+    const distractorNums0_20 = (target: number): string[] => {
+      const candidates = [
+        target + 1,
+        target - 1,
+        target + 2,
+        target - 2,
+        target + 3,
+        target - 3,
+        target <= 10 ? target + 10 : target - 10,
+      ]
+        .map(clamp0_20)
+        .filter(x => x !== target);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 4) {
+        const extra = randInt(0, 20);
+        if (extra !== target && !unique.includes(extra)) unique.push(extra);
+      }
+      return unique.map(String);
+    };
+
+    if (level === 'facil') {
+      const sub = absV % 5;
+      if (sub === 0) {
+        const n = randInt(2, 12);
+        return {
+          id: qId,
+          prompt: `Cuenta con atención las ${obj.plural} del dibujo. ¿Cuántas ${obj.plural} hay?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count: n, layout: 'grid' },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: `Al contar una por una, hay exactamente ${n} ${n === 1 ? obj.singular : obj.plural}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Contar Objetos Concretos',
+        };
+      } else if (sub === 1) {
+        const n = randInt(1, 15);
+        return {
+          id: qId,
+          prompt: `Observa el dibujo y selecciona el número que representa la cantidad de ${obj.plural}:`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count: n, layout: 'grid' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(n), distractorNums0_20(n)),
+          correctAnswer: String(n),
+          explanation: `En el dibujo hay ${n} ${n === 1 ? obj.singular : obj.plural}, que corresponde al número ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Asociar Numeral y Cantidad',
+        };
+      } else if (sub === 2) {
+        const n = randInt(4, 18);
+        return {
+          id: qId,
+          prompt: `Cada tablero tiene 10 espacios. ¿Cuántas ${obj.plural} hay representadas en total?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count: n, layout: 'ten_frame' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(n), distractorNums0_20(n)),
+          correctAnswer: String(n),
+          explanation: n > 10
+            ? `Un tablero completo son 10 más ${n - 10} del segundo tablero = ${n}.`
+            : `Contamos ${n} ${obj.plural} dentro del tablero de 10.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Tablero de 10',
+        };
+      } else if (sub === 3) {
+        const n = randInt(0, 20);
+        const word = ONE_BASICO_WORDS_0_20[n];
+        return {
+          id: qId,
+          prompt: `¿Cómo se escribe con números la palabra "${word}"?`,
+          context: `"${word}"`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(n), distractorNums0_20(n)),
+          correctAnswer: String(n),
+          explanation: `La palabra "${word}" se escribe con cifras como ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Lectura del 0 al 20',
+        };
+      } else {
+        const n = randInt(0, 9);
+        return {
+          id: qId,
+          prompt: `Mira el dibujo con atención. ¿Qué número muestra cuántas ${obj.plural} hay?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count: n, layout: 'grid' },
+          questionType: 'numeric',
+          correctAnswer: String(n),
+          explanation: n === 0
+            ? `La canasta está vacía, por lo tanto hay 0 ${obj.plural}.`
+            : `Contamos ${n} ${n === 1 ? obj.singular : obj.plural}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Cantidad y Numeral',
+        };
+      }
+    } else if (level === 'medio') {
+      const sub = absV % 5;
+      if (sub === 0) {
+        const n = randInt(11, 20);
+        return {
+          id: qId,
+          prompt: `Cuenta todas las ${obj.plural} del dibujo. ¿Cuántas hay en total?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count: n, layout: 'grid' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(n), distractorNums0_20(n)),
+          correctAnswer: String(n),
+          explanation: `Hay ${Math.floor(n / 10)} fila${n >= 20 ? 's' : ''} de 10 y ${n % 10} más: en total son ${n}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Conteo del 11 al 20',
+        };
+      } else if (sub === 1) {
+        const u = randInt(1, 10);
+        const total = 10 + u;
+        return {
+          id: qId,
+          prompt: `Observa los dos grupos de ${obj.plural}: 1 decena (10) en el Grupo A y ${u} en el Grupo B. ¿Cuántas ${obj.plural} hay en total?`,
+          visualType: 'object_collection',
+          visualData: {
+            item: obj.item,
+            count: total,
+            layout: 'two_groups',
+            groupACount: 10,
+            groupBCount: u,
+            groupALabel: 'Grupo A (1 decena)',
+            groupBLabel: 'Grupo B (sueltas)',
+          },
+          questionType: 'numeric',
+          correctAnswer: String(total),
+          explanation: `1 decena (10) + ${u} unidades = ${total} ${obj.plural}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Decenas y Unidades hasta 20',
+        };
+      } else if (sub === 2) {
+        const a = randInt(5, 14);
+        const offset = randChoice([-3, -2, 2, 3]);
+        const b = clamp0_20(Math.max(1, a + offset === a ? a + 2 : a + offset));
+        const pickA = absV % 2 === 0;
+        const target = pickA ? a : b;
+        const ans = pickA ? 'El Grupo A' : 'El Grupo B';
+        return {
+          id: qId,
+          prompt: `Cuenta las ${obj.plural} en cada grupo. ¿Cuál grupo tiene exactamente ${target} ${obj.plural}?`,
+          visualType: 'object_collection',
+          visualData: {
+            item: obj.item,
+            count: a + b,
+            layout: 'two_groups',
+            groupACount: a,
+            groupBCount: b,
+            groupALabel: 'Grupo A',
+            groupBLabel: 'Grupo B',
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(ans, [pickA ? 'El Grupo B' : 'El Grupo A', 'Ambos grupos', 'Ninguno de los dos']),
+          correctAnswer: ans,
+          explanation: `El Grupo A tiene ${a} y el Grupo B tiene ${b}; por lo tanto ${ans.toLowerCase()} tiene ${target}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Asociar Grupo y Numeral',
+        };
+      } else if (sub === 3) {
+        const target = absV % 10 < 5 ? 10 : 20;
+        const count = target === 10 ? randInt(3, 8) : randInt(11, 18);
+        const missing = target - count;
+        return {
+          id: qId,
+          prompt: `Observa las ${obj.plural} que ya están en el tablero. ¿Cuántas faltan en los espacios vacíos para completar ${target}?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count, emptyTarget: target, layout: 'ten_frame' },
+          questionType: 'numeric',
+          correctAnswer: String(missing),
+          explanation: `Hay ${count} ${obj.plural} dibujadas y ${missing} espacios vacíos para llegar a ${target}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Completar 10 o 20',
+        };
+      } else {
+        const n = randInt(10, 20);
+        const word = ONE_BASICO_WORDS_0_20[n];
+        const fakeWords = distractorNums0_20(n).map(d => ONE_BASICO_WORDS_0_20[Number(d)]);
+        return {
+          id: qId,
+          prompt: `¿Cómo se lee el número ${n}?`,
+          context: String(n),
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count: n, layout: 'ten_frame' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(word, fakeWords),
+          correctAnswer: word,
+          explanation: `El número ${n} se lee "${word}".`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Lectura y Representación',
+        };
+      }
+    } else {
+      const sub = absV % 4;
+      const name = randChoice(CHILEAN_NAMES);
+      if (sub === 0) {
+        const initial = randInt(5, 14);
+        const added = randInt(2, Math.min(6, 20 - initial));
+        const total = initial + added;
+        return {
+          id: qId,
+          prompt: `${name} tiene estas ${obj.plural} dibujadas y recibe ${added} más de regalo. ¿Cuántas ${obj.plural} tendrá en total?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count: initial, layout: 'grid' },
+          questionType: 'numeric',
+          correctAnswer: String(total),
+          explanation: `Contando el dibujo hay ${initial} ${obj.plural}. Si agregamos ${added}: ${initial} + ${added} = ${total}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Contar y Agregar hasta 20',
+        };
+      } else if (sub === 1) {
+        const initial = randInt(10, 20);
+        const given = randInt(2, Math.min(7, initial - 2));
+        const left = initial - given;
+        return {
+          id: qId,
+          prompt: `Observa las ${obj.plural} de la mesa. Si ${name} entrega ${given} a sus amigos, ¿cuántas le quedan?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count: initial, layout: 'grid' },
+          questionType: 'numeric',
+          correctAnswer: String(left),
+          explanation: `En el dibujo hay ${initial} ${obj.plural}. Al quitar ${given}: ${initial} − ${given} = ${left}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas hasta 20',
+        };
+      } else if (sub === 2) {
+        const count = randInt(11, 18);
+        const missing = 20 - count;
+        return {
+          id: qId,
+          prompt: `${name} quiere juntar 20 ${obj.plural} y ya consiguió las que ves en los tableros. ¿Cuántas le faltan para llegar a 20?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count, emptyTarget: 20, layout: 'ten_frame' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(missing), distractorNums0_20(missing)),
+          correctAnswer: String(missing),
+          explanation: `En los tableros hay ${count} y quedan ${missing} casillas vacías para completar 20.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Completar la Veintena',
+        };
+      } else {
+        const count = randInt(11, 19);
+        const nextNum = count + 1;
+        return {
+          id: qId,
+          prompt: `Cuenta las ${obj.plural} del dibujo. ¿Cuál es el número que viene justo DESPUÉS (sucesor) de esa cantidad?`,
+          visualType: 'object_collection',
+          visualData: { item: obj.item, count, layout: 'grid' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(nextNum), distractorNums0_20(nextNum)),
+          correctAnswer: String(nextNum),
+          explanation: `En el dibujo hay ${count} ${obj.plural}. El número que sigue inmediatamente es ${nextNum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Conteo y Secuencia',
+        };
+      }
+    }
+  },
+
   // =========================================================
   // 1° BÁSICO OA 11: Patrones repetitivos y numéricos hasta 20
   // =========================================================
