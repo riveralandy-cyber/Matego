@@ -3898,50 +3898,286 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       }
     } else {
-      const sub = absV % 3;
-      const a = randInt(5, 14);
-      const b = randInt(5, 14);
+      const sub = absV % 10;
+      const alt = Math.floor(absV / 10) % 2;
       if (sub === 0) {
+        const a = randInt(6, 15);
+        const b = randInt(5, 14);
         const maxInt = a + b - 1;
         return {
           id: qId,
-          prompt: `Si dos lados de un triángulo miden ${a} cm y ${b} cm, ¿cuál es la MAYOR longitud entera (en cm) que puede tener el tercer lado para que el triángulo exista?`,
+          prompt: alt === 0
+            ? `${name} arma la estructura triangular de un volantín con dos varillas de ${a} cm y ${b} cm. ¿Cuál es la MAYOR longitud entera (en cm) que puede medir la tercera varilla para cerrar el triángulo?`
+            : `Para sostener una repisa en la pared, un carpintero corta dos listones de ${a} cm y ${b} cm que formarán un soporte triangular. ¿Cuál es el MÁXIMO largo entero (en cm) que puede tener el tercer listón?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(maxInt),
-          explanation: `El tercer lado debe ser menor que ${a} + ${b} = ${a + b} cm, así que el mayor entero posible es ${maxInt} cm.`,
+          explanation: `Por desigualdad triangular, el tercer lado debe ser estrictamente menor que ${a} + ${b} = ${a + b} cm; por eso el mayor entero posible es ${maxInt} cm.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Límite Superior del Triángulo',
+          categoryLabel: 'Nivel 3: Desigualdad Triangular (Máximo)',
         };
       } else if (sub === 1) {
+        const a = randInt(6, 16);
+        let b = randInt(4, 15);
+        if (a === b) b = a + 2;
         const minInt = Math.abs(a - b) + 1;
         return {
           id: qId,
-          prompt: `Dos lados de un triángulo miden ${a} cm y ${b} cm. ¿Cuál es la MENOR medida entera (en cm) que puede tener el tercer lado para cerrar el triángulo?`,
+          prompt: alt === 0
+            ? `En la clase de tecnología, ${name} une dos barras de ${a} cm y ${b} cm para fabricar un banderín triangular. ¿Cuál es la MENOR medida entera (en cm) que puede tener el tercer borde?`
+            : `Un ingeniero diseña una pieza triangular con dos vigas de ${a} m y ${b} m. ¿Cuál es la longitud entera MÍNIMA (en m) que debe medir la tercera viga para que la estructura cierre?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(minInt),
-          explanation: `El tercer lado debe ser mayor que la diferencia |${a} − ${b}| = ${Math.abs(a - b)}, por lo tanto al menos ${minInt} cm.`,
+          explanation: `El tercer lado debe superar la diferencia |${a} − ${b}| = ${Math.abs(a - b)}, así que el menor entero posible es ${minInt} ${alt === 0 ? 'cm' : 'm'}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Límite Inferior del Triángulo',
+          categoryLabel: 'Nivel 3: Desigualdad Triangular (Mínimo)',
         };
-      } else {
-        const perim = randInt(24, 54);
-        const s = Math.floor(perim / 3);
-        const exactP = s * 3;
+      } else if (sub === 2) {
+        const topDeg = randChoice([32, 36, 40, 44, 48, 52, 70, 76, 84, 96, 100, 108, 116, 124]);
+        const baseDeg = (180 - topDeg) / 2;
         return {
           id: qId,
-          prompt: `Con un alambre de ${exactP} cm de longitud se construye un triángulo equilátero y además se sabe que cada ángulo interior de un triángulo equilátero mide 60°. ¿Cuánto mide cada lado (en cm)?`,
+          prompt: alt === 0
+            ? `El techo a dos aguas de una cabaña forma un triángulo isósceles cuyo ángulo superior (en la cumbrera) mide ${topDeg}°. ¿Cuántos grados mide cada uno de los dos ángulos basales?`
+            : `La entrada de una carpa de camping tiene forma de triángulo isósceles con un ángulo superior de ${topDeg}° y dos bordes laterales iguales. ¿Cuál es la medida (en grados) de cada ángulo de la base?`,
           visualType: 'none',
           questionType: 'numeric',
-          correctAnswer: String(s),
-          explanation: `${exactP} ÷ 3 = ${s} cm.`,
+          correctAnswer: String(baseDeg),
+          explanation: `Los ángulos interiores suman 180°. Al restar el ángulo superior quedan 180° − ${topDeg}° = ${180 - topDeg}°, divididos en 2 ángulos basales iguales: ${baseDeg}° cada uno.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Construcción y Medida',
+          categoryLabel: 'Nivel 3: Ángulos en Triángulo Isósceles',
         };
+      } else if (sub === 3) {
+        const baseDeg = randChoice([35, 38, 42, 46, 50, 54, 65, 68, 72, 75, 78]);
+        const topDeg = 180 - 2 * baseDeg;
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `Los soportes laterales de un columpio forman con el suelo un triángulo isósceles donde cada ángulo con el piso mide ${baseDeg}°. ¿Cuántos grados mide el ángulo superior donde cuelgan las cadenas?`
+            : `Un colgador de ropa triangular isósceles tiene dos ángulos iguales de ${baseDeg}° en sus extremos inferiores. ¿Cuántos grados mide el ángulo superior junto al gancho?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(topDeg),
+          explanation: `Los dos ángulos basales suman 2 × ${baseDeg}° = ${2 * baseDeg}°. El ángulo superior mide 180° − ${2 * baseDeg}° = ${topDeg}°.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Ángulo Superior en Isósceles',
+        };
+      } else if (sub === 4) {
+        const sMin = randInt(5, 9);
+        const diff = randInt(4, 8);
+        const sMax = sMin + diff;
+        const badHigh1 = sMax + sMin;
+        const badHigh2 = sMax + sMin + randInt(2, 6);
+        const badLow = diff;
+        if (alt === 0) {
+          const validLen = sMax + randInt(1, sMin - 1);
+          const ans = `${validLen} m`;
+          return {
+            id: qId,
+            prompt: `Para cercar una esquina triangular del huerto escolar, ${name} ya tiene dos tablas de ${sMin} m y ${sMax} m. ¿Cuál de las siguientes medidas para la tercera tabla SÍ permite formar el triángulo?`,
+            visualType: 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(ans, [`${badLow} m`, `${badHigh1} m`, `${badHigh2} m`]),
+            correctAnswer: ans,
+            explanation: `El tercer lado debe ser mayor que ${sMax} − ${sMin} = ${diff} m y menor que ${sMax} + ${sMin} = ${badHigh1} m. La única medida válida es ${validLen} m.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Factibilidad de Construcción',
+          };
+        } else {
+          const ans = `${badHigh1} cm`;
+          return {
+            id: qId,
+            prompt: `${name} tiene dos varillas de ${sMin} cm y ${sMax} cm para construir el marco de una cometa triangular. ¿Con cuál de estas medidas para el tercer lado NO es posible armar el triángulo?`,
+            visualType: 'none',
+            questionType: 'multiple_choice',
+            options: uniqueMcOptions(ans, [`${sMax} cm`, `${sMax + 1} cm`, `${diff + 2} cm`]),
+            correctAnswer: ans,
+            explanation: `Con ${badHigh1} cm no se cumple la desigualdad triangular porque ${sMin} + ${sMax} = ${badHigh1} cm (no es estrictamente mayor que el tercer lado, por lo que queda plano).`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Factibilidad de Construcción',
+          };
+        }
+      } else if (sub === 5) {
+        const scenarios = [
+          {
+            prompt: `Una señal de tránsito "Ceda el paso" tiene sus 3 bordes iguales de 70 cm y sus 3 ángulos interiores de 60°. ¿Cómo se clasifica este triángulo según sus lados y sus ángulos?`,
+            ans: 'Equilátero y acutángulo',
+            opts: ['Isósceles y acutángulo', 'Equilátero y rectángulo', 'Escaleno y obtusángulo'],
+            exp: `Sus 3 lados iguales lo hacen equilátero, y sus ángulos de 60° (menores a 90°) lo hacen acutángulo.`,
+          },
+          {
+            prompt: `Una escuadra escolar de dibujo tiene un ángulo recto (90°) y los dos lados que lo forman de igual medida (20 cm cada uno), mientras el tercer borde es más largo. ¿Cómo se clasifica?`,
+            ans: 'Isósceles y rectángulo',
+            opts: ['Equilátero y rectángulo', 'Escaleno y rectángulo', 'Isósceles y acutángulo'],
+            exp: `Tiene exactamente 2 lados iguales (isósceles) y un ángulo de 90° (rectángulo).`,
+          },
+          {
+            prompt: `Una rampa de madera forma un triángulo rectángulo (90° entre el muro y el piso) con lados de 3 m, 4 m y 5 m. ¿Cómo se clasifica según sus lados y ángulos?`,
+            ans: 'Escaleno y rectángulo',
+            opts: ['Isósceles y rectángulo', 'Escaleno y obtusángulo', 'Escaleno y acutángulo'],
+            exp: `Sus 3 lados son distintos (escaleno) y posee un ángulo de 90° (rectángulo).`,
+          },
+          {
+            prompt: `El techo inclinado de un paradero forma un triángulo con dos vigas laterales iguales de 2 m, una base más larga y un ángulo superior de 120°. ¿Cómo se clasifica?`,
+            ans: 'Isósceles y obtusángulo',
+            opts: ['Isósceles y acutángulo', 'Escaleno y obtusángulo', 'Equilátero y obtusángulo'],
+            exp: `Tiene 2 lados iguales (isósceles) y un ángulo de 120° mayor a 90° (obtusángulo).`,
+          },
+          {
+            prompt: `La vela de un bote de juguete tiene lados de 12 cm, 15 cm y 18 cm, y sus ángulos miden 41°, 56° y 83°. ¿Cómo se clasifica esta vela triangular?`,
+            ans: 'Escaleno y acutángulo',
+            opts: ['Escaleno y obtusángulo', 'Isósceles y acutángulo', 'Escaleno y rectángulo'],
+            exp: `Sus 3 lados son distintos (escaleno) y sus 3 ángulos miden menos de 90° (acutángulo).`,
+          },
+          {
+            prompt: `Una cuña de madera para afirmar una puerta tiene lados de 8 cm, 10 cm y 15 cm, con un ángulo interior de 112°. ¿Cómo se clasifica según sus lados y ángulos?`,
+            ans: 'Escaleno y obtusángulo',
+            opts: ['Isósceles y obtusángulo', 'Escaleno y rectángulo', 'Escaleno y acutángulo'],
+            exp: `Tiene 3 lados distintos (escaleno) y un ángulo de 112° mayor que 90° (obtusángulo).`,
+          },
+        ];
+        const sc = scenarios[Math.floor(absV / 10) % scenarios.length];
+        return {
+          id: qId,
+          prompt: sc.prompt,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(sc.ans, sc.opts),
+          correctAnswer: sc.ans,
+          explanation: sc.exp,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Doble Clasificación Contextual',
+        };
+      } else if (sub === 6) {
+        const ang = randInt(18, 64);
+        const ans = 90 - ang;
+        return {
+          id: qId,
+          prompt: alt === 0
+            ? `Una escalera apoyada en una pared vertical forma un triángulo rectángulo con el suelo (la pared y el piso forman 90°). Si la escalera forma un ángulo de ${ang}° con el suelo, ¿cuántos grados mide el ángulo que forma arriba con la pared?`
+            : `En una plaza, un resbalín recto se apoya desde la parte superior de una torre vertical (90° respecto al suelo). Si arriba el resbalín forma un ángulo de ${ang}° con la torre, ¿cuántos grados mide el ángulo con que llega al suelo?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `Como ya hay un ángulo recto de 90°, los dos ángulos agudos suman 90°: 90° − ${ang}° = ${ans}°.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Ángulos en Triángulo Rectángulo',
+        };
+      } else if (sub === 7) {
+        if (alt === 0) {
+          const s1 = randInt(5, 11);
+          const d1 = randInt(2, 4);
+          const d2 = d1 + randInt(1, 3);
+          const s2 = s1 + d1;
+          const s3 = s1 + d2;
+          const total = s1 + s2 + s3;
+          return {
+            id: qId,
+            prompt: `Una jardinera triangular tiene su lado más corto de ${s1} m. El segundo lado mide ${d1} m más que el primero, y el tercer lado mide ${d2} m más que el primero. ¿Cuántos metros de borde de madera se necesitan para rodear toda la jardinera?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(total),
+            explanation: `Los tres lados miden ${s1} m, ${s2} m y ${s3} m (cumplen ${s1} + ${s2} > ${s3}). El perímetro total es ${s1} + ${s2} + ${s3} = ${total} m.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Perímetro y Relación de Lados',
+          };
+        } else {
+          const base = randInt(8, 16);
+          const extra = randInt(4, 12);
+          const equalSide = base + extra;
+          const total = base + 2 * equalSide;
+          return {
+            id: qId,
+            prompt: `Para coser cinta alrededor de un banderín triangular isósceles se usaron exactamente ${total} cm de cinta. Si la base mide ${base} cm, ¿cuántos centímetros más mide cada lado igual que la base?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(extra),
+            explanation: `Cada lado igual mide (${total} − ${base}) ÷ 2 = ${equalSide} cm. La diferencia con la base es ${equalSide} − ${base} = ${extra} cm.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Perímetro y Relación de Lados',
+          };
+        }
+      } else if (sub === 8) {
+        if (alt === 0) {
+          const diff = randChoice([10, 14, 18, 22, 26, 30, 34, 40, 46]);
+          const smallAng = (90 - diff) / 2;
+          const largeAng = (90 + diff) / 2;
+          return {
+            id: qId,
+            prompt: `En la estructura triangular rectángula de un puente de madera (con un ángulo de 90°), uno de los ángulos agudos mide ${diff}° más que el otro ángulo agudo. ¿Cuántos grados mide el ángulo agudo MAYOR?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(largeAng),
+            explanation: `Los dos ángulos agudos suman 90°. Al repartir 90° con una diferencia de ${diff}°, el menor mide ${smallAng}° y el mayor mide ${smallAng}° + ${diff}° = ${largeAng}°.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Relación entre Ángulos',
+          };
+        } else {
+          const ratioOpts = [
+            { word: 'doble', mult: 2, basal: 45, top: 90 },
+            { word: 'triple', mult: 3, basal: 36, top: 108 },
+            { word: 'cuádruple', mult: 4, basal: 30, top: 120 },
+          ];
+          const chosen = ratioOpts[Math.floor(absV / 20) % ratioOpts.length];
+          const askTop = Math.floor(absV / 60) % 2 === 1;
+          return {
+            id: qId,
+            prompt: `Un carpintero construye un frontón triangular isósceles en el que el ángulo superior mide el ${chosen.word} que cada ángulo de la base. ¿Cuántos grados mide ${askTop ? 'el ángulo SUPERIOR' : 'cada ángulo de la BASE'}?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(askTop ? chosen.top : chosen.basal),
+            explanation: `En total hay 1 + 1 + ${chosen.mult} = ${2 + chosen.mult} partes iguales en 180°: cada ángulo basal mide 180° ÷ ${2 + chosen.mult} = ${chosen.basal}° y el superior mide ${chosen.top}°.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Relación entre Ángulos',
+          };
+        }
+      } else {
+        const s = randInt(8, 18);
+        const exactP = 3 * s;
+        const maxBase = Math.floor(exactP / 2) - 2;
+        const baseCandidates = (exactP % 2 === 0 ? [4, 6, 8, 10, 12, 14] : [5, 7, 9, 11, 13, 15])
+          .filter(b => b !== s && b <= maxBase);
+        const isoBase = randChoice(baseCandidates);
+        const isoSide = (exactP - isoBase) / 2;
+        const diffSides = Math.abs(isoSide - s);
+        if (alt === 0) {
+          return {
+            id: qId,
+            prompt: `${name} usa una cuerda de ${exactP} cm para formar un triángulo equilátero. Su amiga usa otra cuerda de igual largo (${exactP} cm) para formar un triángulo isósceles cuya base mide ${isoBase} cm. ¿Cuántos centímetros mide cada lado igual del triángulo isósceles?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(isoSide),
+            explanation: `Al quitar la base quedan ${exactP} − ${isoBase} = ${exactP - isoBase} cm para los dos lados iguales: ${exactP - isoBase} ÷ 2 = ${isoSide} cm.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Comparación de Construcciones',
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `Con un alambre de ${exactP} cm, ${name} arma un triángulo equilátero y luego decide desarmarlo para formar un triángulo isósceles de base ${isoBase} cm usando todo el alambre. ¿En cuántos centímetros cambia la medida de los lados iguales respecto al lado del equilátero?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(diffSides),
+            explanation: `En el equilátero cada lado mide ${exactP} ÷ 3 = ${s} cm. En el isósceles cada lado igual mide (${exactP} − ${isoBase}) ÷ 2 = ${isoSide} cm. La diferencia es |${isoSide} − ${s}| = ${diffSides} cm.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 3: Comparación de Construcciones',
+          };
+        }
       }
     }
   },
