@@ -407,7 +407,7 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
             ) : currentQuestion.questionType === 'tens_grouping_builder' ? (
               <div key="tens-grouping-builder-status" className="text-center text-xs tq-text-muted py-1">
                 {currentAnswer
-                  ? <span className="font-mono font-semibold tq-text-2">{currentAnswer}</span>
+                  ? <span className="font-semibold tq-text-2">Objetos ubicados en la caja. Presiona Siguiente cuando termines de agrupar.</span>
                   : <span>Toca o arrastra objetos a la caja de 1 decena antes de continuar.</span>}
               </div>
             ) : currentQuestion.questionType === 'multiple_choice' ? (

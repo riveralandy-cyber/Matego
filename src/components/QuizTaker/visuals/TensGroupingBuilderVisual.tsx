@@ -209,12 +209,12 @@ export const TensGroupingBuilderVisual: React.FC<TensGroupingBuilderVisualProps>
   const looseIds = Array.from({ length: totalCount }, (_, i) => i).filter(i => !selectedSet.has(i));
   const overflowIds = selectedIds.slice(10);
 
-  const renderObjectToken = (id: number, location: 'decena' | 'loose', slotNumber?: number) => {
+  const renderObjectToken = (id: number, location: 'decena' | 'loose') => {
     const isDragging = draggingId === id;
     const actionLabel =
       location === 'loose'
-        ? `Mover ${itemSingular} ${id + 1} a la caja de decena`
-        : `Devolver ${itemSingular} ${id + 1} a objetos sueltos`;
+        ? `Mover ${itemSingular} a la caja de decena`
+        : `Devolver ${itemSingular} a objetos sueltos`;
 
     return (
       <button
@@ -250,11 +250,6 @@ export const TensGroupingBuilderVisual: React.FC<TensGroupingBuilderVisualProps>
         <svg viewBox="-16 -16 32 32" className="w-8 h-8 pointer-events-none">
           {renderItemGlyph(item, 0, 0, `tok-${id}`)}
         </svg>
-        {slotNumber !== undefined && (
-          <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-mono font-bold flex items-center justify-center shadow-2xs pointer-events-none">
-            {slotNumber}
-          </span>
-        )}
       </button>
     );
   };
@@ -268,19 +263,11 @@ export const TensGroupingBuilderVisual: React.FC<TensGroupingBuilderVisualProps>
           </div>
         )}
 
-        {/* Instruction & live counts */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+        {/* Instruction */}
+        <div className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-center">
           <span className="font-semibold text-indigo-800">
             Toca o arrastra objetos a la caja para formar 1 decena
           </span>
-          <div className="flex items-center gap-2 font-mono text-[11px] font-bold">
-            <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-900 border border-indigo-200 tabular-nums">
-              En caja: {selectedIds.length}
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 tabular-nums">
-              Sueltos: {looseIds.length}
-            </span>
-          </div>
         </div>
 
         {/* Zone 1: Decena Drop Zone (2x5 Ten-Frame grid + overflow) */}
@@ -325,40 +312,31 @@ export const TensGroupingBuilderVisual: React.FC<TensGroupingBuilderVisualProps>
             )}
           </div>
 
-          {/* 10-frame grid (2 rows x 5 columns) */}
+          {/* 10-frame grid (2 rows x 5 columns, unnumbered slots) */}
           <div className="grid grid-cols-5 gap-2 max-w-[280px] sm:max-w-[300px] mx-auto justify-items-center">
             {Array.from({ length: 10 }, (_, slotIdx) => {
               const placedId = selectedIds[slotIdx];
               if (placedId !== undefined) {
                 return (
                   <div key={`slot-filled-${slotIdx}`}>
-                    {renderObjectToken(placedId, 'decena', slotIdx + 1)}
+                    {renderObjectToken(placedId, 'decena')}
                   </div>
                 );
               }
               return (
                 <div
                   key={`slot-empty-${slotIdx}`}
-                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl border-2 border-dashed border-indigo-200 bg-white/75 flex items-center justify-center text-[11px] font-mono font-bold text-indigo-300"
+                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl border-2 border-dashed border-indigo-200 bg-white/75"
                   aria-hidden="true"
-                >
-                  {slotIdx + 1}
-                </div>
+                />
               );
             })}
           </div>
 
-          {/* Extra items if student places more than 10 */}
+          {/* Extra items if student places more than 10 (rendered without revealing count) */}
           {overflowIds.length > 0 && (
-            <div className="mt-2.5 pt-2 border-t border-indigo-200/80">
-              <div className="text-[11px] font-semibold text-amber-800 text-center mb-1.5">
-                Objetos extra dentro de la caja ({overflowIds.length} sobre 10):
-              </div>
-              <div className="flex flex-wrap justify-center gap-2">
-                {overflowIds.map((id, idx) =>
-                  renderObjectToken(id, 'decena', 11 + idx)
-                )}
-              </div>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              {overflowIds.map(id => renderObjectToken(id, 'decena'))}
             </div>
           )}
         </div>
@@ -390,7 +368,7 @@ export const TensGroupingBuilderVisual: React.FC<TensGroupingBuilderVisualProps>
           }`}
         >
           <div className="text-[11px] font-bold text-amber-900 text-center mb-2">
-            Objetos sueltos ({looseIds.length} {looseIds.length === 1 ? itemSingular : itemPlural})
+            Objetos sueltos
           </div>
           {looseIds.length === 0 ? (
             <div className="py-3 text-center text-xs font-medium text-slate-400">
