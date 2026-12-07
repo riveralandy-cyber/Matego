@@ -5,6 +5,7 @@ import { ClockVisual } from './visuals/ClockVisual';
 import { GeometryDiagramVisual } from './visuals/GeometryDiagramVisual';
 import { BaseTenBlocksVisual } from './visuals/BaseTenBlocksVisual';
 import { TensGroupingBuilderVisual } from './visuals/TensGroupingBuilderVisual';
+import { FractionVisual } from './visuals/FractionVisual';
 
 interface MathVisualsProps {
   visualType: VisualType;
@@ -677,7 +678,18 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
 }) => {
   if (visualType === 'none' || !visualData) return null;
 
+  if (visualType === 'fraction_circle') {
+    return <FractionVisual visualData={visualData} defaultVariant="circle" />;
+  }
+
+  if (visualType === 'fraction_model') {
+    return <FractionVisual visualData={visualData} defaultVariant="grid" />;
+  }
+
   if (visualType === 'fraction_bar') {
+    if (visualData.variant && visualData.variant !== 'bar') {
+      return <FractionVisual visualData={visualData} defaultVariant={visualData.variant} />;
+    }
     const { numerator = 1, denominator = 4 } = visualData;
     const items = Array.from({ length: denominator }, (_, i) => i < numerator);
 

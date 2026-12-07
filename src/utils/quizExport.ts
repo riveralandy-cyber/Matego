@@ -377,7 +377,7 @@ async function collectVisualImages(
     const q = questions[idx];
     if (!q.visualType || q.visualType === 'none') continue;
 
-    if (q.visualType === 'fraction_bar' && q.visualData) {
+    if (q.visualType === 'fraction_bar' && q.visualData && (!q.visualData.variant || q.visualData.variant === 'bar')) {
       const img = buildFractionBarPng(
         Number(q.visualData.numerator ?? 1),
         Number(q.visualData.denominator ?? 4)
@@ -699,11 +699,15 @@ export async function exportQuizToPdf(
         const maxDrawW =
           q.visualType === 'pie_chart'
             ? 46
-            : q.visualType === 'clock' || q.visualType === 'fraction_circle'
+            : q.visualType === 'clock'
               ? 44
-              : q.visualType === 'angle_figure'
-                ? 76
-                : 96;
+              : q.visualType === 'fraction_circle'
+                ? 62
+                : q.visualType === 'fraction_model'
+                  ? 84
+                  : q.visualType === 'angle_figure'
+                    ? 76
+                    : 96;
         const ratio = img.height / Math.max(1, img.width);
         let drawW = maxDrawW;
         let drawH = drawW * ratio;
@@ -1194,11 +1198,15 @@ export async function exportQuizToWord(
         const targetW =
           q.visualType === 'pie_chart'
             ? 150
-            : q.visualType === 'clock' || q.visualType === 'fraction_circle'
+            : q.visualType === 'clock'
               ? 150
-              : q.visualType === 'angle_figure'
-                ? 270
-                : 340;
+              : q.visualType === 'fraction_circle'
+                ? 210
+                : q.visualType === 'fraction_model'
+                  ? 280
+                  : q.visualType === 'angle_figure'
+                    ? 270
+                    : 340;
         const targetH = Math.round((targetW * img.height) / Math.max(1, img.width));
         children.push(
           new Paragraph({

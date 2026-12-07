@@ -10,19 +10,29 @@ interface ParentReportViewProps {
 }
 
 export const ParentReportView: React.FC<ParentReportViewProps> = ({ initialStudentId, onBack }) => {
-  const { selectedCourseId, selectedCourse, teacherStudents, teacherAttempts, currentTeacher } = useApp();
+  const { selectedCourseId, selectedCourse, teacherStudents, teacherAssignments, teacherAttempts, currentTeacher } = useApp();
 
   const courseStudents = teacherStudents.filter(s => s.courseId === selectedCourseId);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     initialStudentId || courseStudents[0]?.id || ''
   );
+  const [includeDeletedExams, setIncludeDeletedExams] = useState(false);
 
   const [customTeacherNotes, setCustomTeacherNotes] = useState<string>(
     'El estudiante demuestra compromiso constante en sus evaluaciones formativas. Se recomienda reforzar en casa el cálculo mental de tablas y la resolución paso a paso de problemas con enunciados durante 15 minutos al día.'
   );
 
   const student = courseStudents.find(s => s.id === selectedStudentId) || courseStudents[0];
-  const studentAttempts = teacherAttempts.filter(a => a.studentId === student?.id);
+  const activeQuizIds = new Set(
+    teacherAssignments.filter(a => a.courseId === selectedCourseId).map(a => a.id)
+  );
+  const allStudentAttempts = teacherAttempts.filter(
+    a => a.studentId === student?.id && a.courseId === selectedCourseId
+  );
+  const orphanStudentAttempts = allStudentAttempts.filter(a => !activeQuizIds.has(a.quizId));
+  const studentAttempts = includeDeletedExams
+    ? allStudentAttempts
+    : allStudentAttempts.filter(a => activeQuizIds.has(a.quizId));
 
   // Compute student metrics
   const avgGrade =
@@ -97,6 +107,18 @@ export const ParentReportView: React.FC<ParentReportViewProps> = ({ initialStude
               ))}
             </select>
           </div>
+
+          {orphanStudentAttempts.length > 0 && (
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold cursor-pointer self-end md:self-auto">
+              <input
+                type="checkbox"
+                checked={includeDeletedExams}
+                onChange={e => setIncludeDeletedExams(e.target.checked)}
+                className="accent-amber-600 cursor-pointer"
+              />
+              <span>Incluir eliminadas ({orphanStudentAttempts.length})</span>
+            </label>
+          )}
 
           <button
             type="button"

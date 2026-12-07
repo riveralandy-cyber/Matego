@@ -1333,7 +1333,14 @@ export const ThatQuizGradeMatrix: React.FC<ThatQuizGradeMatrixProps> = ({ onSele
             }
             onUpdateGrade={updateQuizAttemptGrade}
             onDeleteAttempt={attemptId => {
-              deleteQuizAttempt(attemptId);
+              const sameQuizIds = teacherAttempts
+                .filter(
+                  a =>
+                    a.studentId === targetAttempt.studentId &&
+                    a.quizId === targetAttempt.quizId
+                )
+                .map(a => a.id);
+              deleteQuizAttempts(sameQuizIds.length > 0 ? sameQuizIds : [attemptId]);
               setSelectedAttemptIdForDetail(null);
               if (openedFromStudentModal && selectedStudentDetail) {
                 setModalDeleteNotice(

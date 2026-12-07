@@ -34,6 +34,7 @@ export type VisualType =
   | 'none' 
   | 'fraction_bar' 
   | 'fraction_circle' 
+  | 'fraction_model'
   | 'grid_multiplication' 
   | 'geometry_shape' 
   | 'clock' 

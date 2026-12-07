@@ -2132,8 +2132,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `${name} dividió una barra de chocolate en ${den} trozos iguales y se comió ${num} trozos. ¿Qué fracción del chocolate quedó sin comer?`,
-          visualType: 'fraction_bar',
-          visualData: { numerator: num, denominator: den },
+          visualType: den === 4 || den === 6 || den === 8 ? 'fraction_model' : 'fraction_bar',
+          visualData: { numerator: num, denominator: den, variant: den === 4 || den === 6 || den === 8 ? 'chocolate' : 'bar' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [`${num}/${den}`, `${rest}/${den + 1}`, `1/${den + 2}`, `${den}/${rest}`]),
           correctAnswer: correct,
@@ -2164,12 +2164,12 @@ const GENERATORS: Record<string, OAGenFn> = {
         const eaten = randInt(1, parts - 2);
         return {
           id: qId,
-          prompt: `Una pizza está cortada en ${parts} trozos iguales. Si la figura sombreada muestra los ${eaten} trozos que ya se repartieron, ¿cuántos trozos quedan para completar el entero (${parts}/${parts})?`,
-          visualType: 'fraction_bar',
-          visualData: { numerator: eaten, denominator: parts },
+          prompt: `Una pizza está cortada en ${parts} trozos iguales. Los trozos que quedan en el plato son los ${eaten} mostrados. ¿Cuántos trozos faltan para completar la pizza entera (${parts}/${parts})?`,
+          visualType: 'fraction_circle',
+          visualData: { numerator: eaten, denominator: parts, variant: 'pizza' },
           questionType: 'numeric',
           correctAnswer: String(parts - eaten),
-          explanation: `De ${parts} partes totales ya se usaron ${eaten}, quedan ${parts} − ${eaten} = ${parts - eaten} trozos.`,
+          explanation: `De ${parts} trozos totales hay ${eaten} en el plato, faltan ${parts} − ${eaten} = ${parts - eaten} trozos.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Completar el Entero',
@@ -2179,59 +2179,257 @@ const GENERATORS: Record<string, OAGenFn> = {
   },
 
   // =========================================================
-  // 4° BÁSICO OA 08: Fracciones den hasta 12 y 100 (equivalencias y partes)
+  // 4° BÁSICO OA 08: Fracciones den hasta 12 y 100 (equivalencias y representaciones variadas)
   // =========================================================
   '4_basico::OA 08': (level, oa, qId, v) => {
     const absV = Math.abs(v);
+
+    const pickPolygonVariant = (den: number, seed: number): { variant: string; label: string } => {
+      if (den === 2) {
+        return seed % 2 === 0
+          ? { variant: 'triangle', label: 'el triángulo dividido en partes iguales' }
+          : { variant: 'square_diagonals', label: 'el cuadrado dividido por su diagonal' };
+      }
+      if (den === 3) return { variant: 'hexagon', label: 'el hexágono dividido en 3 rombos iguales' };
+      if (den === 4) {
+        const opts = [
+          { variant: 'square_diagonals', label: 'el cuadrado dividido por sus diagonales' },
+          { variant: 'triangle', label: 'el triángulo dividido en triángulos iguales' },
+          { variant: 'grid', label: 'el cuadrado cuadriculado en partes iguales' },
+        ];
+        return opts[seed % opts.length];
+      }
+      if (den === 5) return { variant: 'pentagon', label: 'el pentágono dividido en triángulos iguales' };
+      if (den === 6) return { variant: 'hexagon', label: 'el hexágono dividido en triángulos iguales' };
+      if (den === 8) return { variant: 'octagon', label: 'el octágono dividido en triángulos iguales' };
+      return { variant: 'grid', label: 'la cuadrícula rectangular' };
+    };
+
+    const pickDiverseVisual = (
+      den: number,
+      seed: number
+    ): { visualType: 'fraction_circle' | 'fraction_model'; variant: string; desc: string } => {
+      const pool: Array<{ visualType: 'fraction_circle' | 'fraction_model'; variant: string; desc: string }> = [
+        { visualType: 'fraction_circle', variant: 'circle', desc: 'el círculo dividido en partes iguales' },
+        { visualType: 'fraction_circle', variant: 'pizza', desc: 'la pizza dividida en trozos iguales' },
+        { visualType: 'fraction_circle', variant: 'pie', desc: 'la tarta dividida en porciones iguales' },
+        { visualType: 'fraction_model', variant: 'grid', desc: 'la figura cuadriculada en partes iguales' },
+        { visualType: 'fraction_model', variant: 'bar', desc: 'la barra dividida en partes iguales' },
+      ];
+      if ([2, 3, 4, 5, 6, 8].includes(den)) {
+        const poly = pickPolygonVariant(den, seed);
+        pool.push({ visualType: 'fraction_model', variant: poly.variant, desc: poly.label });
+      }
+      if ([4, 6, 8, 10, 12].includes(den)) {
+        pool.push({ visualType: 'fraction_model', variant: 'chocolate', desc: 'la tableta de chocolate' });
+      }
+      if ([2, 3, 4, 5, 6, 8, 10].includes(den)) {
+        pool.push({ visualType: 'fraction_model', variant: 'jar', desc: 'la jarra graduada en partes iguales' });
+      }
+      return pool[seed % pool.length];
+    };
+
     if (level === 'facil') {
-      const sub = absV % 3;
+      const sub = absV % 8;
       const den = randChoice([2, 3, 4, 5, 6, 8, 10, 12]);
       const num = randInt(1, den - 1);
+
       if (sub === 0) {
+        // Circular everyday/geometric models: pizza, pie, circle
+        const circleVariants: Array<{ variant: 'pizza' | 'pie' | 'circle'; prompt: string; noun: string }> = [
+          {
+            variant: 'pizza',
+            prompt: `Observa esta pizza cortada en trozos iguales. ¿Qué fracción de la pizza representan los trozos que están en el plato?`,
+            noun: 'trozos',
+          },
+          {
+            variant: 'pie',
+            prompt: `Una tarta se dividió en porciones iguales. ¿Qué fracción representa las porciones con relleno rosado?`,
+            noun: 'porciones',
+          },
+          {
+            variant: 'circle',
+            prompt: `Observa el círculo dividido en partes iguales. ¿Qué fracción corresponde a la parte sombreada?`,
+            noun: 'partes',
+          },
+        ];
+        const picked = circleVariants[Math.floor(absV / 7) % circleVariants.length];
         const correct = `${num}/${den}`;
         return {
           id: qId,
-          prompt: `La barra representa un entero dividido en ${den} partes iguales. ¿Qué fracción corresponde a la parte sombreada?`,
-          visualType: 'fraction_bar',
-          visualData: { numerator: num, denominator: den },
+          prompt: picked.prompt,
+          visualType: 'fraction_circle',
+          visualData: { numerator: num, denominator: den, variant: picked.variant },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [`${den - num}/${den}`, `${num}/${den + 2}`, `${den}/${num}`, `${Math.max(1, num - 1)}/${den + 1}`]),
           correctAnswer: correct,
-          explanation: `Se sombrearon ${num} de ${den} partes iguales: ${correct}.`,
+          explanation: `De un entero dividido en ${den} ${picked.noun} iguales se destacan ${num}: la fracción es ${correct}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Representación',
+          categoryLabel: 'Nivel 1: Representación Circular y Cotidiana',
         };
       } else if (sub === 1) {
+        // Geometric polygons divided into congruent parts
+        const poly = pickPolygonVariant(den, Math.floor(absV / 7));
+        const correct = `${num}/${den}`;
+        return {
+          id: qId,
+          prompt: `Observa ${poly.label}. ¿Qué fracción de la figura completa está sombreada?`,
+          visualType: 'fraction_model',
+          visualData: { numerator: num, denominator: den, variant: poly.variant },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${den - num}/${den}`, `${num}/${den + 1}`, `${den}/${num}`, `${Math.max(1, num - 1)}/${den + 2}`]),
+          correctAnswer: correct,
+          explanation: `La figura tiene ${den} partes iguales y ${num} están sombreadas: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Representación en Figuras Geométricas',
+        };
+      } else if (sub === 2) {
+        // Chocolate bar or 2D rectangular grid
+        const gridDen = randChoice([4, 6, 8, 10, 12]);
+        const gridNum = randInt(1, gridDen - 1);
+        const isChoc = Math.floor(absV / 7) % 2 === 0;
+        const correct = `${gridNum}/${gridDen}`;
+        return {
+          id: qId,
+          prompt: isChoc
+            ? `Esta tableta de chocolate está marcada en cuadritos iguales. ¿Qué fracción de la tableta representan los trozos de chocolate?`
+            : `Observa la cuadrícula rectangular formada por partes iguales. ¿Qué fracción está pintada?`,
+          visualType: 'fraction_model',
+          visualData: { numerator: gridNum, denominator: gridDen, variant: isChoc ? 'chocolate' : 'grid' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${gridDen - gridNum}/${gridDen}`, `${gridNum}/${gridDen + 2}`, `${gridDen}/${gridNum}`, `${Math.max(1, gridNum - 1)}/${gridDen + 1}`]),
+          correctAnswer: correct,
+          explanation: `Hay ${gridNum} cuadritos destacados de un total de ${gridDen} cuadritos iguales: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: isChoc ? 'Nivel 1: Chocolate en Cuadritos' : 'Nivel 1: Cuadrícula Rectangular',
+        };
+      } else if (sub === 3) {
+        // Everyday graduated measuring jar
+        const jarDen = randChoice([2, 3, 4, 5, 6, 8, 10]);
+        const jarNum = randInt(1, jarDen - 1);
+        const isOrangeJuice = Math.floor(absV / 7) % 2 === 0;
+        const correct = `${jarNum}/${jarDen}`;
+        return {
+          id: qId,
+          prompt: `Observa las marcas de esta jarra graduada en partes iguales. ¿Qué fracción de la capacidad total está llena de ${isOrangeJuice ? 'jugo' : 'agua'}?`,
+          visualType: 'fraction_model',
+          visualData: {
+            numerator: jarNum,
+            denominator: jarDen,
+            variant: 'jar',
+            fillColor: isOrangeJuice ? '#fb923c' : '#38bdf8',
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${jarDen - jarNum}/${jarDen}`, `${jarNum}/${jarDen + 1}`, `${jarDen}/${jarNum}`, `${Math.max(1, jarNum - 1)}/${jarDen + 2}`]),
+          correctAnswer: correct,
+          explanation: `La jarra está dividida en ${jarDen} niveles iguales y el líquido llega hasta ${jarNum} partes: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Recipientes Graduados',
+        };
+      } else if (sub === 4) {
+        // Discrete everyday collection / set of objects
+        const setDen = randChoice([3, 4, 5, 6, 8, 10, 12]);
+        const setNum = randInt(1, setDen - 1);
+        const obj = CONCRETE_OBJECTS[(absV + 2) % CONCRETE_OBJECTS.length];
+        const correct = `${setNum}/${setDen}`;
+        return {
+          id: qId,
+          prompt: `Observa esta colección de ${obj.plural}. ¿Qué fracción del grupo total aparece pintada a color?`,
+          visualType: 'fraction_model',
+          visualData: {
+            numerator: setNum,
+            denominator: setDen,
+            variant: 'set',
+            item: obj.item,
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${setDen - setNum}/${setDen}`, `${setNum}/${setDen + 1}`, `${setDen}/${setNum}`, `${Math.max(1, setNum - 1)}/${setDen + 2}`]),
+          correctAnswer: correct,
+          explanation: `Del grupo de ${setDen} ${obj.plural}, hay ${setNum} a color: la fracción es ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Fracción de una Colección',
+        };
+      } else if (sub === 5) {
+        // Complementary (unshaded) fraction across diverse shapes
+        const vis = pickDiverseVisual(den, Math.floor(absV / 7) + 2);
         const rest = den - num;
         const correct = `${rest}/${den}`;
         return {
           id: qId,
-          prompt: `Observa la barra dividida en ${den} partes iguales (con ${num} pintadas). ¿Qué fracción representa la parte SIN sombrear?`,
-          visualType: 'fraction_bar',
-          visualData: { numerator: num, denominator: den },
+          prompt: `Observa ${vis.desc}. ¿Qué fracción representa la parte SIN pintar (blanca o vacía)?`,
+          visualType: vis.visualType,
+          visualData: { numerator: num, denominator: den, variant: vis.variant },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [`${num}/${den}`, `${rest}/${den + 2}`, `${den}/${rest}`, `${Math.max(1, rest - 1)}/${den + 1}`]),
           correctAnswer: correct,
-          explanation: `Quedan ${den} − ${num} = ${rest} partes blancas de un total de ${den}: ${correct}.`,
+          explanation: `De ${den} partes iguales, ${num} están ocupadas y quedan ${den} − ${num} = ${rest} partes sin pintar: ${correct}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 1: Fracción Complementaria',
         };
-      } else {
-        const cents = randInt(7, 89);
+      } else if (sub === 6) {
+        // Visual 10x10 Hundredths Grid
+        const cents = randInt(12, 88);
         const correct = `${cents}/100`;
         return {
           id: qId,
-          prompt: `Una cuadrícula de 100 cuadritos iguales tiene ${cents} cuadritos pintados. ¿Cómo se escribe esa fracción con denominador 100?`,
-          visualType: 'none',
+          prompt: `Observa la cuadrícula de 100 cuadritos iguales (10 filas de 10). ¿Qué fracción representa la parte sombreada?`,
+          visualType: 'fraction_model',
+          visualData: { numerator: cents, denominator: 100, variant: 'hundred_grid' },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [`${cents}/10`, `100/${cents}`, `${100 - cents}/100`, `${cents}/1000`]),
           correctAnswer: correct,
-          explanation: `Al tomar ${cents} partes de 100 iguales se forma ${correct}.`,
+          explanation: `En la cuadrícula de 100 cuadritos hay ${cents} sombreados: ${correct}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Fracciones con Denominador 100',
+          categoryLabel: 'Nivel 1: Cuadrícula de Centésimos (100)',
+        };
+      } else {
+        // Common everyday pictorial equivalences in Nivel 1
+        const commonEq = [
+          { n1: 1, d1: 2, v1: 'circle', n2: 2, d2: 4, v2: 'square_diagonals' },
+          { n1: 1, d1: 2, v1: 'pizza', n2: 3, d2: 6, v2: 'hexagon' },
+          { n1: 1, d1: 2, v1: 'pie', n2: 4, d2: 8, v2: 'chocolate' },
+          { n1: 1, d1: 3, v1: 'circle', n2: 2, d2: 6, v2: 'hexagon' },
+          { n1: 1, d1: 4, v1: 'square_diagonals', n2: 2, d2: 8, v2: 'pizza' },
+          { n1: 3, d1: 4, v1: 'pie', n2: 6, d2: 8, v2: 'chocolate' },
+          { n1: 1, d1: 5, v1: 'pentagon', n2: 2, d2: 10, v2: 'grid' },
+        ];
+        const pair = commonEq[Math.floor(absV / 8) % commonEq.length];
+        const correct = `${pair.n2}/${pair.d2}`;
+        return {
+          id: qId,
+          prompt: `La Figura A y la Figura B muestran la misma parte del entero (son equivalentes). Si la Figura A es ${pair.n1}/${pair.d1}, ¿qué fracción representa la Figura B?`,
+          visualType: 'fraction_model',
+          visualData: {
+            numerator: pair.n1,
+            denominator: pair.d1,
+            variant: pair.v1,
+            label: `Figura A (${pair.n1}/${pair.d1})`,
+            secondary: {
+              numerator: pair.n2,
+              denominator: pair.d2,
+              variant: pair.v2,
+              label: 'Figura B (?)',
+            },
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${pair.n2 + 1}/${pair.d2}`,
+            `${pair.d2}/${pair.n2}`,
+            `${pair.n1}/${pair.d2}`,
+            `${pair.n2}/${pair.d1}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `La Figura B está dividida en ${pair.d2} partes iguales y tiene ${pair.n2} pintadas: ${correct}, equivalente a ${pair.n1}/${pair.d1}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Equivalencia Pictórica Básica',
         };
       }
     } else if (level === 'medio') {
@@ -2240,31 +2438,81 @@ const GENERATORS: Record<string, OAGenFn> = {
         { n: 1, d: 5 }, { n: 2, d: 5 }, { n: 3, d: 5 }, { n: 4, d: 5 },
         { n: 1, d: 6 }, { n: 5, d: 6 }, { n: 1, d: 10 }, { n: 3, d: 10 }, { n: 7, d: 10 },
       ];
-      const b = bases[absV % bases.length];
-      const sub = Math.floor(absV / bases.length) % 3;
+      const b = bases[Math.floor(absV / 5) % bases.length];
+      const sub = absV % 5;
       const k = randChoice([2, 3, 4, 5, 10]);
+
       if (sub === 0) {
+        const vis = pickDiverseVisual(b.d, absV);
         const correct = `${b.n * k}/${b.d * k}`;
+        const hideNumericPrompt = Math.floor(absV / 5) % 2 === 0;
         return {
           id: qId,
-          prompt: `¿Qué fracción es EQUIVALENTE a ${b.n}/${b.d}?`,
-          visualType: 'fraction_bar',
-          visualData: { numerator: b.n, denominator: b.d },
+          prompt: hideNumericPrompt
+            ? `Observa la parte destacada en ${vis.desc}. ¿Cuál de las siguientes fracciones es EQUIVALENTE a la representada en el dibujo?`
+            : `Observa la fracción representada en ${vis.desc} (${b.n}/${b.d}). ¿Qué otra fracción es EQUIVALENTE a ella?`,
+          visualType: vis.visualType,
+          visualData: { numerator: b.n, denominator: b.d, variant: vis.variant },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [`${b.n + k}/${b.d + k}`, `${b.n * k + 1}/${b.d * k}`, `${b.n * k}/${b.d}`, `${b.d * k}/${b.n * k}`]),
           correctAnswer: correct,
-          explanation: `Al amplificar numerador y denominador por ${k} se obtiene ${correct}.`,
+          explanation: `El dibujo representa ${b.n}/${b.d}. Al amplificar numerador y denominador por ${k} se obtiene la fracción equivalente ${correct}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Fracciones Equivalentes',
         };
       } else if (sub === 1) {
+        // Side-by-side pictorial equivalence across two different representations
+        const eqPairs = [
+          { n1: 1, d1: 2, v1: 'circle', n2: 3, d2: 6, v2: 'hexagon' },
+          { n1: 1, d1: 2, v1: 'pizza', n2: 2, d2: 4, v2: 'square_diagonals' },
+          { n1: 1, d1: 3, v1: 'circle', n2: 2, d2: 6, v2: 'hexagon' },
+          { n1: 2, d1: 3, v1: 'pie', n2: 4, d2: 6, v2: 'chocolate' },
+          { n1: 1, d1: 4, v1: 'square_diagonals', n2: 2, d2: 8, v2: 'octagon' },
+          { n1: 3, d1: 4, v1: 'pie', n2: 6, d2: 8, v2: 'grid' },
+          { n1: 2, d1: 5, v1: 'pentagon', n2: 4, d2: 10, v2: 'chocolate' },
+          { n1: 1, d1: 4, v1: 'jar', n2: 3, d2: 12, v2: 'grid' },
+          { n1: 1, d1: 2, v1: 'triangle', n2: 4, d2: 8, v2: 'pizza' },
+        ];
+        const pair = eqPairs[absV % eqPairs.length];
+        const correct = `${pair.n1}/${pair.d1} = ${pair.n2}/${pair.d2}`;
+        return {
+          id: qId,
+          prompt: `Observa ambas representaciones distintas del mismo entero. ¿Qué equivalencia de fracciones muestran la Figura A y la Figura B?`,
+          visualType: 'fraction_model',
+          visualData: {
+            numerator: pair.n1,
+            denominator: pair.d1,
+            variant: pair.v1,
+            label: 'Figura A',
+            secondary: {
+              numerator: pair.n2,
+              denominator: pair.d2,
+              variant: pair.v2,
+              label: 'Figura B',
+            },
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${pair.n1}/${pair.d1} = ${pair.n2 + 1}/${pair.d2}`,
+            `${pair.d1}/${pair.n1} = ${pair.n2}/${pair.d2}`,
+            `${pair.n1}/${pair.d2} = ${pair.n2}/${pair.d1}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `La Figura A representa ${pair.n1}/${pair.d1} y la Figura B representa ${pair.n2}/${pair.d2}. Ambas cubren exactamente la misma porción del entero: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Equivalencia en Distintas Figuras',
+        };
+      } else if (sub === 2) {
         const bigN = b.n * k;
         const bigD = b.d * k;
+        const vis = pickDiverseVisual(b.d, absV + 1);
         return {
           id: qId,
           prompt: `Completa la equivalencia encontrando el numerador faltante (?): ${b.n}/${b.d} = ?/${bigD}`,
-          visualType: 'none',
+          visualType: vis.visualType,
+          visualData: { numerator: b.n, denominator: b.d, variant: vis.variant },
           questionType: 'numeric',
           correctAnswer: String(bigN),
           explanation: `Como el denominador se multiplicó por ${k} (${b.d} × ${k} = ${bigD}), multiplicamos ${b.n} × ${k} = ${bigN}.`,
@@ -2272,28 +2520,58 @@ const GENERATORS: Record<string, OAGenFn> = {
           difficulty: level,
           categoryLabel: 'Nivel 2: Amplificación de Fracciones',
         };
-      } else {
-        const bigN = b.n * k;
-        const bigD = b.d * k;
+      } else if (sub === 3) {
+        const smallK = 2;
+        const useVisual = b.d * smallK <= 12;
+        const actualK = useVisual ? smallK : k;
+        const bigN = b.n * actualK;
+        const bigD = b.d * actualK;
         const correct = `${b.n}/${b.d}`;
+        const vis = useVisual ? pickDiverseVisual(bigD, absV + 3) : null;
         return {
           id: qId,
           prompt: `Al simplificar al máximo la fracción ${bigN}/${bigD}, ¿qué fracción irreductible equivalente se obtiene?`,
-          visualType: 'none',
+          visualType: vis ? vis.visualType : 'none',
+          visualData: vis ? { numerator: bigN, denominator: bigD, variant: vis.variant } : undefined,
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [`${b.n + 1}/${b.d}`, `${b.n}/${b.d + 1}`, `${b.d}/${b.n}`, `1/${b.d + 2}`]),
           correctAnswer: correct,
-          explanation: `Dividiendo numerador y denominador entre ${k} resulta ${correct}.`,
+          explanation: `Dividiendo numerador y denominador entre ${actualK} resulta ${correct}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Simplificación de Fracciones',
         };
+      } else {
+        const vis = pickDiverseVisual(b.d, absV + 4);
+        const eqN = b.n * k;
+        const eqD = b.d * k;
+        const correct = `${b.n}/${b.d} y ${eqN}/${eqD}`;
+        return {
+          id: qId,
+          prompt: `¿Cuál de las siguientes parejas de fracciones son EQUIVALENTES (representan exactamente la misma parte del entero)?`,
+          visualType: vis.visualType,
+          visualData: { numerator: b.n, denominator: b.d, variant: vis.variant },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [
+            `${b.n}/${b.d} y ${b.n + k}/${b.d + k}`,
+            `${b.n}/${b.d} y ${eqN}/${b.d}`,
+            `${b.n}/${b.d} y ${b.n}/${eqD}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `Al multiplicar numerador y denominador por el mismo número (${k}), ${b.n}/${b.d} = ${eqN}/${eqD}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Parejas Equivalentes',
+        };
       }
     } else {
-      const sub = absV % 3;
+      const sub = absV % 5;
       const mult = randInt(2, 6);
       const d = randChoice([4, 5, 6, 8, 10]);
       const n = randInt(1, d - 1);
+      const name1 = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+      const name2 = CHILEAN_NAMES[(absV + 2) % CHILEAN_NAMES.length];
+
       if (sub === 0) {
         const total = d * mult;
         const ans = n * mult;
@@ -2309,38 +2587,91 @@ const GENERATORS: Record<string, OAGenFn> = {
           categoryLabel: 'Nivel 3: Fracción de un Grupo',
         };
       } else if (sub === 1) {
-        const name1 = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
-        const name2 = CHILEAN_NAMES[(absV + 2) % CHILEAN_NAMES.length];
-        const k = randChoice([2, 3]);
+        const eqPairs = [
+          { n1: 1, d1: 2, v1: 'circle', n2: 3, d2: 6, v2: 'chocolate' },
+          { n1: 1, d1: 3, v1: 'pie', n2: 2, d2: 6, v2: 'hexagon' },
+          { n1: 3, d1: 4, v1: 'pizza', n2: 6, d2: 8, v2: 'chocolate' },
+          { n1: 2, d1: 5, v1: 'pentagon', n2: 4, d2: 10, v2: 'jar' },
+          { n1: 1, d1: 4, v1: 'square_diagonals', n2: 3, d2: 12, v2: 'grid' },
+        ];
+        const pair = eqPairs[absV % eqPairs.length];
         return {
           id: qId,
-          prompt: `${name1} recorrió ${n}/${d} de una pista y ${name2} recorrió ${n * k}/${d * k} de la misma pista. ¿Cuál afirmación es verdadera?`,
-          visualType: 'none',
+          prompt: `${name1} y ${name2} representaron la fracción de su colación o cartulina en estas dos figuras del mismo entero. ¿Cuál afirmación es verdadera?`,
+          visualType: 'fraction_model',
+          visualData: {
+            numerator: pair.n1,
+            denominator: pair.d1,
+            variant: pair.v1,
+            label: name1,
+            secondary: {
+              numerator: pair.n2,
+              denominator: pair.d2,
+              variant: pair.v2,
+              label: name2,
+            },
+          },
           questionType: 'multiple_choice',
-          options: uniqueMcOptions('Ambos recorrieron exactamente la misma fracción', [
-            `${name1} recorrió una fracción mayor`,
-            `${name2} recorrió una fracción mayor`,
-            'No se pueden comparar ambas fracciones',
+          options: uniqueMcOptions('Ambos representaron exactamente la misma fracción', [
+            `${name1} representó una fracción mayor`,
+            `${name2} representó una fracción mayor`,
+            'No se pueden comparar ambas figuras',
           ]),
-          correctAnswer: 'Ambos recorrieron exactamente la misma fracción',
-          explanation: `${n}/${d} amplificado por ${k} equivale a ${n * k}/${d * k}, por lo tanto son equivalentes.`,
+          correctAnswer: 'Ambos representaron exactamente la misma fracción',
+          explanation: `${name1} mostró ${pair.n1}/${pair.d1} y ${name2} mostró ${pair.n2}/${pair.d2}; son fracciones equivalentes que cubren la misma parte del entero.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Equivalencia en Contexto',
+          categoryLabel: 'Nivel 3: Equivalencia en Contexto Cotidiano',
+        };
+      } else if (sub === 2) {
+        const pct = randChoice([18, 25, 34, 42, 60, 75]);
+        return {
+          id: qId,
+          prompt: `En un mural de 100 azulejos iguales se pintaron los cuadritos sombreados. ¿Cuántos azulejos faltan por pintar?`,
+          visualType: 'fraction_model',
+          visualData: { numerator: pct, denominator: 100, variant: 'hundred_grid' },
+          questionType: 'numeric',
+          correctAnswer: String(100 - pct),
+          explanation: `En la cuadrícula de 100 hay ${pct} pintados, por lo que faltan 100 − ${pct} = ${100 - pct} azulejos por pintar.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas con Centésimos (100)',
+        };
+      } else if (sub === 3) {
+        const jarDen = randChoice([4, 5, 6, 8, 10]);
+        const jarNum = randInt(1, jarDen - 1);
+        const rest = jarDen - jarNum;
+        const correct = `${rest}/${jarDen}`;
+        return {
+          id: qId,
+          prompt: `Esta jarra graduada contiene jugo de naranja hasta la marca que ves. ¿Qué fracción de la jarra falta por llenar para completarla?`,
+          visualType: 'fraction_model',
+          visualData: { numerator: jarNum, denominator: jarDen, variant: 'jar', fillColor: '#fb923c' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${jarNum}/${jarDen}`, `${rest}/${jarDen + 1}`, `${jarDen}/${rest}`, `1/${jarDen}`]),
+          correctAnswer: correct,
+          explanation: `La jarra está llena hasta ${jarNum}/${jarDen}, así que faltan ${jarDen} − ${jarNum} = ${rest} partes de ${jarDen}: ${correct}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problemas con Recipientes',
         };
       } else {
-        const total = 100;
-        const pct = randChoice([15, 25, 40, 60, 75]);
+        const pDen = randChoice([4, 6, 8]);
+        const pLeft = randInt(1, pDen - 1);
+        const pEaten = pDen - pLeft;
+        const correct = `${pEaten}/${pDen}`;
         return {
           id: qId,
-          prompt: `En una colecta de ${total} libros para la biblioteca escolar, ${pct}/100 son novelas infantiles. ¿Cuántos libros NO son novelas infantiles?`,
-          visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: String(total - pct),
-          explanation: `De 100 libros, ${pct} son novelas infantiles, así que 100 − ${pct} = ${total - pct} libros no lo son.`,
+          prompt: `Después de una reunión familiar, en el plato quedaron los trozos de pizza que se muestran. Si todos los trozos eran iguales, ¿qué fracción de la pizza YA se comieron?`,
+          visualType: 'fraction_circle',
+          visualData: { numerator: pLeft, denominator: pDen, variant: 'pizza' },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correct, [`${pLeft}/${pDen}`, `${pEaten}/${pDen + 2}`, `${pDen}/${pEaten}`, `${Math.max(1, pEaten - 1)}/${pDen + 1}`]),
+          correctAnswer: correct,
+          explanation: `La pizza tenía ${pDen} trozos iguales y quedaron ${pLeft} en el plato, así que ya se comieron ${pDen} − ${pLeft} = ${pEaten} trozos (${correct}).`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Fracciones con Denominador 100',
+          categoryLabel: 'Nivel 3: Problemas Cotidianos',
         };
       }
     }

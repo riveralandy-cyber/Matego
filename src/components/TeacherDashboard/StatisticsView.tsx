@@ -1,25 +1,47 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { BarChart3, TrendingUp, AlertTriangle, CheckCircle2, User, FileText, Search, Filter } from 'lucide-react';
-import { formatGrade, getGradeColorClass, formatAxisName } from '../../utils/chileanGrades';
-import { QuizAttempt, PerformanceLevel } from '../../types';
+import { BarChart3, AlertTriangle, FileText, Search, Trash2, CheckCircle2 } from 'lucide-react';
+import { formatGrade, getGradeColorClass } from '../../utils/chileanGrades';
+import { PerformanceLevel } from '../../types';
 
 interface StatisticsViewProps {
   onSelectStudentForReport: (studentId: string) => void;
 }
 
 export const StatisticsView: React.FC<StatisticsViewProps> = ({ onSelectStudentForReport }) => {
-  const { courses, selectedCourseId, setSelectedCourseId, selectedCourse, teacherStudents, teacherAssignments, teacherAttempts } = useApp();
+  const {
+    courses,
+    selectedCourseId,
+    setSelectedCourseId,
+    teacherStudents,
+    teacherAssignments,
+    teacherAttempts,
+    deleteQuizAttempts,
+  } = useApp();
 
   const [studentSearch, setStudentSearch] = useState('');
   const [selectedOaFilter, setSelectedOaFilter] = useState<string>('all');
+  const [includeDeletedExams, setIncludeDeletedExams] = useState(false);
+  const [confirmCleanOrphans, setConfirmCleanOrphans] = useState(false);
+  const [cleanedNotice, setCleanedNotice] = useState<string | null>(null);
 
   const courseStudents = teacherStudents.filter(s => s.courseId === selectedCourseId);
   const courseAssignments = teacherAssignments.filter(a => a.courseId === selectedCourseId);
-  const courseAttempts = teacherAttempts.filter(a => a.courseId === selectedCourseId);
+  const activeQuizIds = new Set(courseAssignments.map(a => a.id));
 
-  // Distinct OAs present in assignments
-  const distinctOAs = Array.from(new Set(courseAssignments.map(a => a.oaCode)));
+  const allCourseAttempts = teacherAttempts.filter(a => a.courseId === selectedCourseId);
+  const orphanCourseAttempts = allCourseAttempts.filter(a => !activeQuizIds.has(a.quizId));
+  const courseAttempts = includeDeletedExams
+    ? allCourseAttempts
+    : allCourseAttempts.filter(a => activeQuizIds.has(a.quizId));
+
+  // Distinct OAs present in active assignments plus any visible attempts (so no attempt lacks an OA column)
+  const distinctOAs = Array.from(
+    new Set([
+      ...courseAssignments.map(a => a.oaCode),
+      ...courseAttempts.map(a => a.oaCode),
+    ].filter(Boolean))
+  );
 
   // Filter attempts based on OA
   const filteredAttempts = selectedOaFilter === 'all'
@@ -30,7 +52,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({ onSelectStudentF
   const totalAttempts = filteredAttempts.length;
   const overallAverage =
     totalAttempts > 0
-      ? filteredAttempts.reduce((acc, curr) => acc + curr.chileanGrade, 0) / totalAttempts
+      ? Math.round((filteredAttempts.reduce((acc, curr) => acc + curr.chileanGrade, 0) / totalAttempts) * 10) / 10
       : null;
 
   const approvedAttempts = filteredAttempts.filter(a => a.chileanGrade >= 4.0).length;
@@ -43,20 +65,28 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({ onSelectStudentF
     Insuficiente: filteredAttempts.filter(a => a.performanceLevel === 'Insuficiente').length,
   };
 
-  // Student specific aggregates
+  // Student specific aggregates (average per OA and overall average rounded to 1 decimal)
   const studentRows = courseStudents
     .filter(st => st.name.toLowerCase().includes(studentSearch.toLowerCase()) || st.rut.includes(studentSearch))
     .map(st => {
       const stAttempts = courseAttempts.filter(a => a.studentId === st.id);
       const avg =
         stAttempts.length > 0
-          ? stAttempts.reduce((acc, curr) => acc + curr.chileanGrade, 0) / stAttempts.length
+          ? Math.round((stAttempts.reduce((acc, curr) => acc + curr.chileanGrade, 0) / stAttempts.length) * 10) / 10
           : null;
-      
-      // Oa specific grades map
-      const oaGrades: Record<string, number | undefined> = {};
+
+      const oaBuckets: Record<string, { sum: number; count: number }> = {};
       stAttempts.forEach(att => {
-        oaGrades[att.oaCode] = att.chileanGrade;
+        if (!oaBuckets[att.oaCode]) {
+          oaBuckets[att.oaCode] = { sum: 0, count: 0 };
+        }
+        oaBuckets[att.oaCode].sum += att.chileanGrade;
+        oaBuckets[att.oaCode].count += 1;
+      });
+
+      const oaGrades: Record<string, number | undefined> = {};
+      Object.entries(oaBuckets).forEach(([oa, data]) => {
+        oaGrades[oa] = Math.round((data.sum / data.count) * 10) / 10;
       });
 
       return {
@@ -122,6 +152,84 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({ onSelectStudentF
           </div>
         </div>
       </div>
+
+      {/* Orphaned Attempts Notice & Optional Toggle/Cleanup */}
+      {orphanCourseAttempts.length > 0 && (
+        <div className="rounded-xl border border-amber-300/80 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="text-amber-900 dark:text-amber-100 min-w-0">
+            <span className="font-bold">
+              {orphanCourseAttempts.length}{' '}
+              {orphanCourseAttempts.length === 1
+                ? 'nota pertenece a una evaluación eliminada'
+                : 'notas pertenecen a evaluaciones eliminadas'}
+            </span>
+            <span className="text-amber-800/90 dark:text-amber-200/90">
+              {' '}· Por defecto no se suman al progreso actual.
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900/60 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-100 font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeDeletedExams}
+                onChange={e => setIncludeDeletedExams(e.target.checked)}
+                className="accent-amber-600 cursor-pointer"
+              />
+              <span>Incluir eliminadas</span>
+            </label>
+            {confirmCleanOrphans ? (
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const count = orphanCourseAttempts.length;
+                    deleteQuizAttempts(orphanCourseAttempts.map(a => a.id));
+                    setConfirmCleanOrphans(false);
+                    setIncludeDeletedExams(false);
+                    setCleanedNotice(`Se eliminaron ${count} nota(s) de evaluaciones ya borradas.`);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                >
+                  Confirmar limpieza
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmCleanOrphans(false)}
+                  className="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmCleanOrphans(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 font-semibold cursor-pointer"
+                title="Eliminar definitivamente del registro las notas de pruebas ya borradas"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Limpiar notas eliminadas</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {cleanedNotice && (
+        <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-100 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{cleanedNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCleanedNotice(null)}
+            className="text-emerald-700 dark:text-emerald-300 font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">

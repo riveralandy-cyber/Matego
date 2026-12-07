@@ -119,8 +119,16 @@ const QUICK_TOPICS: QuickTopic[] = [
     category: 'aritmetica',
   },
   {
-    id: 'potencias_raices_8',
-    label: 'Potencias y Raíces Cuadradas',
+    id: 'potencias_8',
+    label: 'Potencias y sus Propiedades',
+    subtitle: '8° Básico · OA 03',
+    grade: '8_basico',
+    oaCode: 'OA 03',
+    category: 'aritmetica',
+  },
+  {
+    id: 'raices_cuadradas_8',
+    label: 'Raíces Cuadradas',
     subtitle: '8° Básico · OA 04',
     grade: '8_basico',
     oaCode: 'OA 04',

@@ -55,6 +55,7 @@ export const QuizListView: React.FC = () => {
     currentTeacher,
     updateQuizAttemptGrade,
     deleteQuizAttempt,
+    deleteQuizAttempts,
   } = useApp();
 
   const [selectedQuizForList, setSelectedQuizForList] = useState<QuizAssignment | null>(null);
@@ -1202,7 +1203,14 @@ export const QuizListView: React.FC = () => {
             }
             onUpdateGrade={updateQuizAttemptGrade}
             onDeleteAttempt={attId => {
-              deleteQuizAttempt(attId);
+              const sameQuizIds = teacherAttempts
+                .filter(
+                  a =>
+                    a.studentId === targetAttempt.studentId &&
+                    a.quizId === targetAttempt.quizId
+                )
+                .map(a => a.id);
+              deleteQuizAttempts(sameQuizIds.length > 0 ? sameQuizIds : [attId]);
               setSelectedAttemptIdForDetail(null);
             }}
           />
