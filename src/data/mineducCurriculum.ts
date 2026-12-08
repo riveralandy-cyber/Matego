@@ -98,7 +98,11 @@ export const MINEDUC_OBJECTIVES: LearningObjective[] = [
     axis: 'patrones_algebra',
     title: 'Igualdad y desigualdad en la balanza (0 al 20)',
     description: 'Describir y registrar la igualdad y la desigualdad como equilibrio y desequilibrio, usando una balanza en forma concreta, pictórica y simbólica del 0 al 20, usando el símbolo igual (=).',
-    indicators: ['Representa igualdades en balanzas de dos platos', 'Identifica si dos expresiones tienen el mismo valor']
+    indicators: [
+      'Identifican igualdades y desigualdades como equilibrio y desequilibrio en una balanza.',
+      'Agregan o quitan elementos en una balanza para lograr la igualdad (0 al 20).',
+      'Registran igualdades numéricas asociadas a una balanza usando el símbolo igual (=).'
+    ]
   },
   {
     code: 'OA 13',
@@ -114,7 +118,12 @@ export const MINEDUC_OBJECTIVES: LearningObjective[] = [
     axis: 'geometria',
     title: 'Figuras 3D y figuras 2D en el entorno',
     description: 'Identificar en el entorno figuras 3D y figuras 2D y relacionarlas, usando material concreto.',
-    indicators: ['Distingue formas planas de cuerpos con volumen', 'Reconoce figuras geométricas en objetos de la sala']
+    indicators: [
+      'Muestran diferencias que se dan entre dos figuras 2D.',
+      'Clasifican figuras 2D y explican el criterio de clasificación usado.',
+      'Relacionan partes de una figura 3D con partes de figuras 2D.',
+      'Reconocen en entornos cercanos figuras 3D.'
+    ]
   },
   {
     code: 'OA 15',
@@ -154,7 +163,7 @@ export const MINEDUC_OBJECTIVES: LearningObjective[] = [
     axis: 'datos_probabilidades',
     title: 'Recolección y registro de datos en tablas de conteo',
     description: 'Recolectar y registrar datos para responder preguntas estadísticas sobre sí mismo y el entorno, usando bloques, tablas de conteo y pictogramas.',
-    indicators: ['Organiza información en listas y tablas de marcas', 'Cuenta frecuencias de respuestas en el curso']
+    indicators: ['Organiza información recolectada en listas y tablas de conteo', 'Cuenta frecuencias de respuestas en el curso']
   },
   {
     code: 'OA 20',

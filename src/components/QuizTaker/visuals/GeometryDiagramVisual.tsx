@@ -1,10 +1,12 @@
 import React from 'react';
+import { renderEverydayObjectGlyph } from './EverydayObjectsGlyphs';
 
 export interface GeometryDiagramData {
   kind:
     | 'spatial_position'
     | 'shape_2d'
     | 'solid_3d'
+    | 'everyday_object'
     | 'net_2d'
     | 'lines_demo'
     | 'symmetry_figure'
@@ -310,7 +312,44 @@ export const GeometryDiagramVisual: React.FC<{ visualData: GeometryDiagramData }
       compareShapeB,
       compareLabelA = 'Figura A',
       compareLabelB = 'Figura B',
+      groups = [],
     } = visualData;
+
+    if (shape === 'multi_shapes_count' && Array.isArray(groups) && groups.length > 0) {
+      const twoGroups = groups.length >= 2;
+      const gList = groups.slice(0, 2) as Array<{ shape: string; count: number; label: string }>;
+      return wrap(
+        <svg viewBox="0 0 320 124" className="w-full h-auto bg-slate-50 rounded-lg border border-slate-200">
+          {twoGroups && <line x1="160" y1="12" x2="160" y2="112" stroke="#cbd5e1" strokeWidth="1.5" strokeDasharray="4,3" />}
+          {gList.map((grp, gIdx) => {
+            const zoneW = twoGroups ? 154 : 304;
+            const zoneStart = twoGroups ? (gIdx === 0 ? 4 : 162) : 8;
+            const n = Math.max(1, Math.min(5, grp.count || 1));
+            const shapeScale = twoGroups ? (n >= 3 ? 0.46 : 0.62) : (n >= 4 ? 0.56 : 0.72);
+            const fill = gIdx === 0 ? '#e0f2fe' : '#fef3c7';
+            const stroke = gIdx === 0 ? '#0284c7' : '#d97706';
+            const textCol = gIdx === 0 ? '#0369a1' : '#b45309';
+            return (
+              <g key={`${grp.shape}-${gIdx}`}>
+                {Array.from({ length: n }, (_, idx) => {
+                  const step = zoneW / n;
+                  const cx = zoneStart + idx * step + step / 2;
+                  return (
+                    <g key={idx}>
+                      {drawMini2DShape(grp.shape, cx, 50, shapeScale, fill, stroke)}
+                    </g>
+                  );
+                })}
+                <text x={zoneStart + zoneW / 2} y="106" textAnchor="middle" fontSize="11.5" fontWeight="bold" fill={textCol}>
+                  {grp.label}
+                </text>
+              </g>
+            );
+          })}
+        </svg>,
+        'max-w-sm'
+      );
+    }
 
     if (shape === 'pair_compare' && compareShapeA && compareShapeB) {
       return wrap(
@@ -522,10 +561,77 @@ export const GeometryDiagramVisual: React.FC<{ visualData: GeometryDiagramData }
   }
 
   // =========================================================
-  // 3. 3D SOLIDS (1°–6° Básico)
+  // 3. 3D SOLIDS (1°–6° Básico) & EVERYDAY REFERENCE OBJECTS
   // =========================================================
+  if (kind === 'everyday_object') {
+    const {
+      glyph = 'dado',
+      label = 'Dado',
+      items,
+      compare2DShape,
+      compare2DLabel,
+    } = visualData as {
+      glyph?: string;
+      label?: string;
+      items?: Array<{ glyph: string; label: string }>;
+      compare2DShape?: string;
+      compare2DLabel?: string;
+    };
+
+    if (items && items.length > 0) {
+      return wrap(
+        <svg viewBox="0 0 320 120" className="w-full h-auto bg-slate-50 rounded-lg border border-slate-200">
+          {items.slice(0, 4).map((it, idx) => {
+            const total = Math.min(4, items.length);
+            const slotW = 300 / total;
+            const cx = 10 + idx * slotW + slotW / 2;
+            return (
+              <g key={`${it.glyph}-${idx}`}>
+                {renderEverydayObjectGlyph(it.glyph, cx, 50, total >= 3 ? 1.15 : 1.35)}
+                <text x={cx} y="103" textAnchor="middle" fontSize="10.5" fontWeight="bold" fill="#1e293b">
+                  {it.label}
+                </text>
+              </g>
+            );
+          })}
+        </svg>,
+        'max-w-sm'
+      );
+    }
+
+    if (compare2DShape) {
+      return wrap(
+        <svg viewBox="0 0 300 130" className="w-full h-auto bg-slate-50 rounded-lg border border-slate-200">
+          {renderEverydayObjectGlyph(glyph, 84, 54, 1.45)}
+          <text x="84" y="114" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#1e293b">
+            {label}
+          </text>
+          <line x1="128" y1="60" x2="168" y2="60" stroke="#64748b" strokeWidth="2.2" strokeDasharray="4,3" />
+          <polygon points="174,60 165,55 165,65" fill="#64748b" />
+          {drawMini2DShape(compare2DShape, 224, 58, 0.9, '#e0f2fe', '#0284c7')}
+          <text x="224" y="114" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#0369a1">
+            {compare2DLabel || 'Huella / Cara'}
+          </text>
+        </svg>,
+        'max-w-sm'
+      );
+    }
+
+    return wrap(
+      <svg viewBox="0 0 260 128" className="w-full h-auto bg-slate-50 rounded-lg border border-slate-200">
+        {renderEverydayObjectGlyph(glyph, 130, 52, 1.55)}
+        {label && (
+          <text x="130" y="112" textAnchor="middle" fontSize="11.5" fontWeight="bold" fill="#1e293b">
+            {label}
+          </text>
+        )}
+      </svg>,
+      'max-w-xs'
+    );
+  }
+
   if (kind === 'solid_3d') {
-    const { body = 'cubo', dims, viewTarget, stackCount } = visualData;
+    const { body = 'cubo', dims, viewTarget, stackCount, everydayGlyph, everydayLabel } = visualData;
 
     const renderBody = (b: string, ox = 0) => {
       if (b === 'cubo') {
@@ -630,6 +736,22 @@ export const GeometryDiagramVisual: React.FC<{ visualData: GeometryDiagramData }
         </g>
       );
     };
+
+    if (everydayGlyph) {
+      return wrap(
+        <svg viewBox="0 0 320 145" className="w-full h-auto bg-slate-50 rounded-lg border border-slate-200">
+          {renderEverydayObjectGlyph(everydayGlyph, 74, 62, 1.45)}
+          {everydayLabel && (
+            <text x="74" y="128" textAnchor="middle" fontSize="10.5" fontWeight="bold" fill="#1e293b">
+              {everydayLabel}
+            </text>
+          )}
+          <line x1="122" y1="68" x2="146" y2="68" stroke="#94a3b8" strokeWidth="2" strokeDasharray="3,3" />
+          <g transform="translate(80, 0) scale(0.92)">{renderBody(body, 0)}</g>
+        </svg>,
+        'max-w-sm'
+      );
+    }
 
     return wrap(
       <svg viewBox="0 0 280 150" className="w-full h-auto bg-slate-50 rounded-lg border border-slate-200">
@@ -743,7 +865,22 @@ export const GeometryDiagramVisual: React.FC<{ visualData: GeometryDiagramData }
   // 5. LINES DEMO (1° OA 15, 5° OA 17)
   // =========================================================
   if (kind === 'lines_demo') {
-    const { mode = 'straight_vs_curved', letter = 'A' } = visualData;
+    const {
+      mode = 'straight_vs_curved',
+      letter = 'A',
+      straightCount = 3,
+      curvedCount = 3,
+    } = visualData;
+
+    const mixedTotal = mode === 'mixed_lines' ? Math.max(2, straightCount + curvedCount) : 0;
+    const mixedItems =
+      mode === 'mixed_lines'
+        ? [
+            ...Array.from({ length: straightCount }, (_, i) => ({ kind: 's' as const, idx: i })),
+            ...Array.from({ length: curvedCount }, (_, i) => ({ kind: 'c' as const, idx: i })),
+          ]
+        : [];
+
     return wrap(
       <svg viewBox="0 0 280 130" className="w-full h-auto bg-slate-50 rounded-lg border border-slate-200">
         {mode === 'straight_vs_curved' && (
@@ -752,6 +889,118 @@ export const GeometryDiagramVisual: React.FC<{ visualData: GeometryDiagramData }
             <text x="75" y="102" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#0369a1">Línea A</text>
             <path d="M 160 72 Q 190 25 215 65 T 252 55" fill="none" stroke="#db2777" strokeWidth="4" strokeLinecap="round" />
             <text x="206" y="102" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#be185d">Línea B</text>
+          </g>
+        )}
+        {mode === 'posts_rope' && (
+          <g>
+            {/* Ground */}
+            <line x1="20" y1="112" x2="260" y2="112" stroke="#84cc16" strokeWidth="4" strokeLinecap="round" />
+            {/* Left & Right wooden posts */}
+            <rect x="46" y="28" width="14" height="84" rx="2" fill="#92400e" stroke="#451a03" strokeWidth="1.8" />
+            <rect x="220" y="28" width="14" height="84" rx="2" fill="#92400e" stroke="#451a03" strokeWidth="1.8" />
+            {/* Taut straight rope between the two posts */}
+            <line x1="60" y1="42" x2="220" y2="42" stroke="#dc2626" strokeWidth="4" strokeLinecap="round" />
+            <circle cx="60" cy="42" r="4" fill="#78350f" />
+            <circle cx="220" cy="42" r="4" fill="#78350f" />
+            <text x="140" y="24" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#dc2626">
+              Cuerda tensa entre postes
+            </text>
+          </g>
+        )}
+        {mode === 'ruler_trace' && (
+          <g>
+            {/* Yellow school ruler */}
+            <rect x="42" y="68" width="196" height="32" rx="3" fill="#fde047" stroke="#ca8a04" strokeWidth="2" />
+            {Array.from({ length: 13 }, (_, i) => (
+              <line key={i} x1={54 + i * 14} y1="68" x2={54 + i * 14} y2={i % 2 === 0 ? 80 : 75} stroke="#78350f" strokeWidth="1.4" />
+            ))}
+            {/* Straight traced line along upper edge */}
+            <line x1="46" y1="61" x2="226" y2="61" stroke="#0284c7" strokeWidth="4" strokeLinecap="round" />
+            {/* Pencil tip */}
+            <polygon points="226,61 236,52 241,57" fill="#f97316" stroke="#9a3412" strokeWidth="1.2" />
+            <rect x="236" y="34" width="22" height="8" transform="rotate(-45 236 52)" fill="#ef4444" />
+          </g>
+        )}
+        {mode === 'notebook_edge' && (
+          <g>
+            <rect x="78" y="18" width="124" height="94" rx="4" fill="#ffffff" stroke="#0284c7" strokeWidth="3.2" />
+            <line x1="94" y1="18" x2="94" y2="112" stroke="#fca5a5" strokeWidth="1.5" />
+            {[38, 54, 70, 86, 102].map(ly => (
+              <line key={ly} x1="98" y1={ly} x2="192" y2={ly} stroke="#cbd5e1" strokeWidth="1.2" />
+            ))}
+            {[28, 44, 60, 76, 92].map(sy => (
+              <circle key={sy} cx="78" cy={sy} r="3" fill="#64748b" />
+            ))}
+          </g>
+        )}
+        {mode === 'coin_plate' && (
+          <g>
+            <circle cx="140" cy="65" r="46" fill="#fef3c7" stroke="#d97706" strokeWidth="3.5" />
+            <circle cx="140" cy="65" r="32" fill="none" stroke="#f59e0b" strokeWidth="1.6" strokeDasharray="4,3" />
+          </g>
+        )}
+        {mode === 'waves_s' && (
+          <g>
+            <path d="M 32 54 Q 62 24 92 54 T 152 54 T 212 54 T 252 54" fill="none" stroke="#0284c7" strokeWidth="4" strokeLinecap="round" />
+            <path d="M 32 88 Q 62 58 92 88 T 152 88 T 212 88 T 252 88" fill="none" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" />
+          </g>
+        )}
+        {mode === 'wheel_hoop' && (
+          <g>
+            <circle cx="140" cy="65" r="45" fill="none" stroke="#1e293b" strokeWidth="5" />
+            <circle cx="140" cy="65" r="37" fill="none" stroke="#94a3b8" strokeWidth="2" />
+            <circle cx="140" cy="65" r="5" fill="#dc2626" />
+            {[0, 45, 90, 135].map(deg => {
+              const rad = (deg * Math.PI) / 180;
+              return (
+                <line
+                  key={deg}
+                  x1={140 - 37 * Math.cos(rad)}
+                  y1={65 - 37 * Math.sin(rad)}
+                  x2={140 + 37 * Math.cos(rad)}
+                  y2={65 + 37 * Math.sin(rad)}
+                  stroke="#94a3b8"
+                  strokeWidth="1.5"
+                />
+              );
+            })}
+          </g>
+        )}
+        {mode === 'rainbow_smile' && (
+          <g>
+            <path d="M 55 98 A 85 74 0 0 1 225 98" fill="none" stroke="#ef4444" strokeWidth="6" strokeLinecap="round" />
+            <path d="M 67 98 A 73 62 0 0 1 213 98" fill="none" stroke="#f59e0b" strokeWidth="6" strokeLinecap="round" />
+            <path d="M 79 98 A 61 50 0 0 1 201 98" fill="none" stroke="#3b82f6" strokeWidth="6" strokeLinecap="round" />
+          </g>
+        )}
+        {mode === 'mixed_lines' && (
+          <g>
+            {mixedItems.map((it, idx) => {
+              const cols = Math.min(5, Math.ceil(mixedTotal / 2));
+              const col = idx % cols;
+              const row = Math.floor(idx / cols);
+              const cellW = 240 / cols;
+              const cx = 20 + col * cellW + cellW / 2;
+              const cy = row === 0 ? (mixedTotal <= cols ? 65 : 38) : 92;
+              if (it.kind === 's') {
+                const horiz = it.idx % 2 === 0;
+                return horiz ? (
+                  <line key={idx} x1={cx - 18} y1={cy} x2={cx + 18} y2={cy} stroke="#0284c7" strokeWidth="3.6" strokeLinecap="round" />
+                ) : (
+                  <line key={idx} x1={cx - 14} y1={cy + 14} x2={cx + 14} y2={cy - 14} stroke="#0284c7" strokeWidth="3.6" strokeLinecap="round" />
+                );
+              }
+              return (
+                <path
+                  key={idx}
+                  d={`M ${cx - 18} ${cy + 6} Q ${cx - 6} ${cy - 16} ${cx} ${cy} T ${cx + 18} ${cy - 4}`}
+                  fill="none"
+                  stroke="#db2777"
+                  strokeWidth="3.6"
+                  strokeLinecap="round"
+                />
+              );
+            })}
           </g>
         )}
         {mode === 'open_curve' && (
@@ -1145,7 +1394,16 @@ export const GeometryDiagramVisual: React.FC<{ visualData: GeometryDiagramData }
   // 10. RULER & LENGTH COMPARISON (1° OA 18, 2° OA 19)
   // =========================================================
   if (kind === 'ruler_compare') {
-    const { mode = 'compare_bars', items = [], rulerMax = 15, startCm = 0, endCm = 7, objectLabel = 'Lápiz' } = visualData;
+    const {
+      mode = 'compare_bars',
+      items = [],
+      rulerMax = 15,
+      startCm = 0,
+      endCm = 7,
+      objectLabel = 'Lápiz',
+      unitTicks = false,
+      unitName = '',
+    } = visualData;
     if (mode === 'ruler_measure') {
       const w = 320;
       const ox = 20;
@@ -1188,21 +1446,41 @@ export const GeometryDiagramVisual: React.FC<{ visualData: GeometryDiagramData }
             { label: 'Lápiz B', len: 5, color: '#3b82f6' },
           ];
     const maxLen = Math.max(...barItems.map(i => i.len), 1);
-    const h = 24 + barItems.length * 36;
+    const h = (unitTicks ? 32 : 24) + barItems.length * 36;
     return wrap(
       <svg viewBox={`0 0 300 ${h}`} className="w-full h-auto bg-slate-50 rounded-lg border border-slate-200">
         {barItems.map((it, idx) => {
           const barW = (it.len / maxLen) * 175;
           const y = 20 + idx * 36;
+          const segW = barW / Math.max(1, it.len);
           return (
             <g key={it.label}>
-              <text x="16" y={y + 13} fontSize="11" fontWeight="bold" fill="#1e293b">
+              <text x="14" y={y + 13} fontSize="10.5" fontWeight="bold" fill="#1e293b">
                 {it.label}
               </text>
-              <rect x="95" y={y} width={barW} height="18" rx="4" fill={it.color || '#38bdf8'} stroke="#1e293b" strokeWidth="1.4" />
+              <rect x="95" y={y} width={barW} height="18" rx="3" fill={it.color || '#38bdf8'} stroke="#1e293b" strokeWidth="1.4" />
+              {unitTicks &&
+                it.len > 1 &&
+                Array.from({ length: it.len - 1 }, (_, sIdx) => (
+                  <line
+                    key={sIdx}
+                    x1={95 + (sIdx + 1) * segW}
+                    y1={y}
+                    x2={95 + (sIdx + 1) * segW}
+                    y2={y + 18}
+                    stroke="#ffffff"
+                    strokeOpacity="0.85"
+                    strokeWidth="1.2"
+                  />
+                ))}
             </g>
           );
         })}
+        {unitTicks && unitName && (
+          <text x="95" y={h - 6} fontSize="9.5" fontWeight="600" fill="#475569">
+            Cada bloque representa 1 {unitName}
+          </text>
+        )}
       </svg>,
       'max-w-sm'
     );

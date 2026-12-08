@@ -91,13 +91,19 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
     return false;
   };
 
+  const isInteractiveBuilderType = (qt: string) =>
+    qt === 'pictogram_builder' ||
+    qt === 'stem_leaf_builder' ||
+    qt === 'tens_grouping_builder' ||
+    qt === 'tally_table_builder' ||
+    qt === 'line_select_builder' ||
+    qt === 'classify_builder' ||
+    qt === 'balance_dots_builder';
+
   const handleSubmitAnswer = () => {
     if (
       !currentAnswer.trim() &&
-      (currentQuestion.questionType === 'numeric' ||
-        currentQuestion.questionType === 'pictogram_builder' ||
-        currentQuestion.questionType === 'stem_leaf_builder' ||
-        currentQuestion.questionType === 'tens_grouping_builder')
+      (currentQuestion.questionType === 'numeric' || isInteractiveBuilderType(currentQuestion.questionType))
     ) {
       return; // Do not submit empty numeric or builder answer
     }
@@ -366,16 +372,12 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
             visualType={currentQuestion.visualType}
             visualData={currentQuestion.visualData}
             interactiveValue={
-              currentQuestion.questionType === 'pictogram_builder' ||
-              currentQuestion.questionType === 'stem_leaf_builder' ||
-              currentQuestion.questionType === 'tens_grouping_builder'
+              isInteractiveBuilderType(currentQuestion.questionType)
                 ? currentAnswer
                 : undefined
             }
             onInteractiveChange={
-              currentQuestion.questionType === 'pictogram_builder' ||
-              currentQuestion.questionType === 'stem_leaf_builder' ||
-              currentQuestion.questionType === 'tens_grouping_builder'
+              isInteractiveBuilderType(currentQuestion.questionType)
                 ? setCurrentAnswer
                 : undefined
             }
@@ -385,9 +387,7 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
           <div
             className={
               currentQuestion.questionType === 'multiple_choice' ||
-              currentQuestion.questionType === 'pictogram_builder' ||
-              currentQuestion.questionType === 'stem_leaf_builder' ||
-              currentQuestion.questionType === 'tens_grouping_builder'
+              isInteractiveBuilderType(currentQuestion.questionType)
                 ? 'max-w-xl mx-auto pt-1'
                 : 'max-w-sm mx-auto pt-1'
             }
@@ -409,6 +409,30 @@ export const ThatQuizExam: React.FC<ThatQuizExamProps> = ({
                 {currentAnswer
                   ? <span className="font-semibold tq-text-2">Objetos ubicados en la caja. Presiona Siguiente cuando termines de agrupar.</span>
                   : <span>Toca o arrastra objetos a la caja de 1 decena antes de continuar.</span>}
+              </div>
+            ) : currentQuestion.questionType === 'tally_table_builder' ? (
+              <div key="tally-table-builder-status" className="text-center text-xs tq-text-muted py-1">
+                {currentAnswer
+                  ? <span className="font-mono font-semibold tq-text-2">{currentAnswer}</span>
+                  : <span>Completa las cantidades faltantes en la tabla de conteo arriba antes de continuar.</span>}
+              </div>
+            ) : currentQuestion.questionType === 'line_select_builder' ? (
+              <div key="line-select-builder-status" className="text-center text-xs tq-text-muted py-1">
+                {currentAnswer
+                  ? <span className="font-semibold tq-text-2">Seleccionaste: {currentAnswer}</span>
+                  : <span>Pincha las líneas solicitadas en la actividad de arriba antes de continuar.</span>}
+              </div>
+            ) : currentQuestion.questionType === 'classify_builder' ? (
+              <div key="classify-builder-status" className="text-center text-xs tq-text-muted py-1">
+                {currentAnswer
+                  ? <span className="font-semibold tq-text-2">Elementos clasificados. Presiona Siguiente cuando termines de ordenar todos.</span>
+                  : <span>Toca o arrastra los objetos a cada categoría arriba antes de continuar.</span>}
+              </div>
+            ) : currentQuestion.questionType === 'balance_dots_builder' ? (
+              <div key="balance-dots-builder-status" className="text-center text-xs tq-text-muted py-1">
+                {currentAnswer
+                  ? <span className="font-mono font-semibold tq-text-2">Agregaste {currentAnswer} bolita(s) al platillo.</span>
+                  : <span>Agrega las bolitas necesarias en la balanza de arriba antes de continuar.</span>}
               </div>
             ) : currentQuestion.questionType === 'multiple_choice' ? (
               <div key="mc-options" className="space-y-2">

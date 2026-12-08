@@ -19,16 +19,72 @@ const GENERATORS: Record<string, OAGenFn> = {
   '1_basico::OA 19': (level, oa, qId, v) => {
     const absV = Math.abs(v);
     const items = [
-      { title: 'Frutas preferidas del 1° Básico', opts: ['Manzana', 'Plátano', 'Naranja'] },
-      { title: 'Mascotas de los estudiantes', opts: ['Perro', 'Gato', 'Hámster'] },
-      { title: 'Juegos favoritos del recreo', opts: ['La pinta', 'Escondida', 'Fútbol'] },
-      { title: 'Colores del curso', opts: ['Rojo', 'Azul', 'Verde'] },
-      { title: 'Estaciones del año favoritas', opts: ['Verano', 'Primavera', 'Invierno'] },
-      { title: 'Colaciones preferidas', opts: ['Yogur', 'Sándwich', 'Jugo'] },
-      { title: 'Transporte para venir al colegio', opts: ['Furgón', 'A pie', 'Micro'] },
-      { title: 'Talleres escolares preferidos', opts: ['Música', 'Pintura', 'Deporte'] },
+      { title: 'Frutas preferidas del 1° Básico', opts: ['Manzana', 'Plátano', 'Naranja'], emojis: ['🍎', '🍌', '🍊'] },
+      { title: 'Mascotas de los estudiantes', opts: ['Perro', 'Gato', 'Conejo'], emojis: ['🐶', '🐱', '🐰'] },
+      { title: 'Juegos favoritos del recreo', opts: ['Pinta', 'Escondida', 'Fútbol'], emojis: ['🏃', '🙈', '⚽'] },
+      { title: 'Colores del curso', opts: ['Rojo', 'Azul', 'Verde'], emojis: ['🔴', '🔵', '🟢'] },
+      { title: 'Transporte para venir al colegio', opts: ['Furgón', 'A pie', 'Bici'], emojis: ['🚐', '🚶', '🚲'] },
+      { title: 'Útiles del estuche', opts: ['Lápiz', 'Goma', 'Regla'], emojis: ['✏️', '🧽', '📏'] },
+      { title: 'Clima de esta semana', opts: ['Sol', 'Nube', 'Lluvia'], emojis: ['☀️', '☁️', '🌧️'] },
+      { title: 'Figuras recortadas', opts: ['Estrella', 'Corazón', 'Luna'], emojis: ['⭐', '❤️', '🌙'] },
     ];
     const d = items[absV % items.length];
+
+    const buildInteractiveTally = (editableCount: number) => {
+      const counts = d.opts.map((_, idx) => ((absV + idx * 2) % 4) + 2); // 2..5 items per category
+      const tokens: Array<{ label: string; emoji: string }> = [];
+      d.opts.forEach((opt, i) => {
+        for (let k = 0; k < counts[i]; k++) {
+          tokens.push({ label: opt, emoji: d.emojis[i] });
+        }
+      });
+      // Deterministic shuffle based on absV so tokens are mixed
+      for (let i = tokens.length - 1; i > 0; i--) {
+        const j = (absV * 7 + i * 3) % (i + 1);
+        const tmp = tokens[i];
+        tokens[i] = tokens[j];
+        tokens[j] = tmp;
+      }
+      const startIdx = absV % d.opts.length;
+      const editableIndices =
+        editableCount >= 3
+          ? [0, 1, 2]
+          : editableCount === 2
+          ? [startIdx, (startIdx + 1) % 3].sort((a, b) => a - b)
+          : [startIdx];
+
+      const tableItems = d.opts.map((opt, i) => ({
+        label: opt,
+        emoji: d.emojis[i],
+        count: counts[i],
+      }));
+      const correctAnswer = editableIndices
+        .map(idx => `${tableItems[idx].label}:${tableItems[idx].count}`)
+        .join(' · ');
+      const missingNames = editableIndices.map(idx => `"${tableItems[idx].label}"`).join(' y ');
+
+      return {
+        id: qId,
+        prompt:
+          editableCount >= 3
+            ? `Organiza los datos recolectados sobre "${d.title}". Completa las cantidades de cada elemento en la tabla de conteo:`
+            : `Observa los datos recolectados sobre "${d.title}". Completa en la tabla la cantidad que corresponde a ${missingNames}:`,
+        visualType: 'tally_table_builder' as const,
+        visualData: {
+          title: d.title,
+          items: tableItems,
+          surveyTokens: tokens,
+          editableIndices,
+        },
+        questionType: 'tally_table_builder' as const,
+        correctAnswer,
+        explanation: `Al contar los datos recolectados en la caja: ${correctAnswer.replace(/ · /g, ', ')}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: `Nivel ${level === 'facil' ? 1 : level === 'medio' ? 2 : 3}: Organizar Datos en Tabla`,
+      };
+    };
+
     const c0 = randInt(2, 9);
     const pool1 = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(x => x !== c0);
     const c1 = pool1[absV % pool1.length];
@@ -40,8 +96,10 @@ const GENERATORS: Record<string, OAGenFn> = {
     const minIdx = counts.indexOf(Math.min(...counts));
 
     if (level === 'facil') {
-      const sub = absV % 3;
+      const sub = absV % 4;
       if (sub === 0) {
+        return buildInteractiveTally(1);
+      } else if (sub === 1) {
         const idx = absV % 3;
         return {
           id: qId,
@@ -55,7 +113,7 @@ const GENERATORS: Record<string, OAGenFn> = {
           difficulty: level,
           categoryLabel: 'Nivel 1: Lectura en Tabla de Conteo',
         };
-      } else if (sub === 1) {
+      } else if (sub === 2) {
         const askMax = absV % 2 === 0;
         const ansIdx = askMax ? maxIdx : minIdx;
         return {
@@ -88,12 +146,14 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       }
     } else if (level === 'medio') {
-      const sub = absV % 3;
+      const sub = absV % 4;
       if (sub === 0) {
+        return buildInteractiveTally(2);
+      } else if (sub === 1) {
         const sum = counts[0] + counts[1] + counts[2];
         return {
           id: qId,
-          prompt: `En la tabla de conteo "${d.title}" (${counts[0]}, ${counts[1]} y ${counts[2]} votos), ¿cuántos votos se registraron EN TOTAL?`,
+          prompt: `En la tabla de conteo "${d.title}", ¿cuántos votos se registraron EN TOTAL?`,
           visualType: 'table_data',
           visualData: { title: d.title, headers: ['Opción', 'Marcas de conteo', 'Cantidad'], rows },
           questionType: 'numeric',
@@ -103,7 +163,7 @@ const GENERATORS: Record<string, OAGenFn> = {
           difficulty: level,
           categoryLabel: 'Nivel 2: Total en Tabla de Conteo',
         };
-      } else if (sub === 1) {
+      } else if (sub === 2) {
         const iA = absV % 3;
         const iB = (iA + 1) % 3;
         const subSum = counts[iA] + counts[iB];
@@ -124,7 +184,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const noNumRows = d.opts.map((o, i) => [o, '| '.repeat(counts[i]).trim()]);
         return {
           id: qId,
-          prompt: `Cuenta con cuidado los palitos (|) en la tabla "${d.title}". ¿Cuántos votos tiene "${d.opts[idx]}"?`,
+          prompt: `Cuenta con cuidado las marcas en la tabla "${d.title}". ¿Cuántos votos tiene "${d.opts[idx]}"?`,
           visualType: 'table_data',
           visualData: { title: d.title, headers: ['Opción', 'Marcas de conteo'], rows: noNumRows },
           questionType: 'numeric',
@@ -136,8 +196,10 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       }
     } else {
-      const sub = absV % 3;
+      const sub = absV % 4;
       if (sub === 0) {
+        return buildInteractiveTally(3);
+      } else if (sub === 1) {
         const diff = counts[maxIdx] - counts[minIdx];
         return {
           id: qId,
@@ -151,11 +213,11 @@ const GENERATORS: Record<string, OAGenFn> = {
           difficulty: level,
           categoryLabel: 'Nivel 3: Comparación en Conteo',
         };
-      } else if (sub === 1) {
+      } else if (sub === 2) {
         const meta = counts[minIdx] + randInt(3, 6);
         return {
           id: qId,
-          prompt: `En "${d.title}", "${d.opts[minIdx]}" tiene ${counts[minIdx]} votos. Si necesita llegar a ${meta} votos para ganar el premio, ¿cuántos votos le faltan?`,
+          prompt: `En "${d.title}", "${d.opts[minIdx]}" tiene ${counts[minIdx]} votos. Si necesita llegar a ${meta} votos para empatar la meta del curso, ¿cuántos votos le faltan?`,
           visualType: 'table_data',
           visualData: { title: d.title, headers: ['Opción', 'Marcas de conteo', 'Cantidad'], rows },
           questionType: 'numeric',
@@ -658,7 +720,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const rows = vals.map((cnt, i) => [`Cara ${i + 1}`, String(cnt)]);
         return {
           id: qId,
-          prompt: `En el registro del dado de ${name} (${vals.join(', ')}), ¿cuántas veces en total salió un número PAR (2, 4 o 6)?`,
+          prompt: `En el registro del dado de ${name} (${vals.join(', ')}), ¿cuántas veces en total salió un número PAR?`,
           visualType: 'table_data',
           visualData: { title: 'Lanzamientos de dado', headers: ['Cara', 'Frecuencia'], rows },
           questionType: 'numeric',
@@ -1057,7 +1119,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `En un experimento con ${total} lanzamientos de dado (${counts.join(', ')} para 1 al 6), ¿cuántas veces salió un número PAR (2, 4 o 6)?`,
+          prompt: `En un experimento con ${total} lanzamientos de dado, ¿cuántas veces salió un número PAR?`,
           visualType: 'table_data',
           visualData: { title: gameLabel, headers: ['Número', 'Frecuencia'], rows },
           questionType: 'numeric',
@@ -1070,7 +1132,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 1) {
         return {
           id: qId,
-          prompt: `${name} registró ${total} lanzamientos de dado (${counts.join(', ')}). ¿Cuántas veces salió un número IMPAR (1, 3 o 5)?`,
+          prompt: `${name} registró ${total} lanzamientos de dado. ¿Cuántas veces salió un número IMPAR?`,
           visualType: 'table_data',
           visualData: { title: gameLabel, headers: ['Número', 'Frecuencia'], rows },
           questionType: 'numeric',
@@ -1381,7 +1443,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const topics = ['puntajes obtenidos en 3 juegos', 'goles anotados en 3 partidos', 'páginas leídas en 3 tardes', 'puntos en 3 rondas'];
         return {
           id: qId,
-          prompt: `Calcula el PROMEDIO (media aritmética) de los ${topics[absV % topics.length]}: ${nums.join(', ')}.`,
+          prompt: `Calcula el PROMEDIO de los ${topics[absV % topics.length]}: ${nums.join(', ')}.`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(mean),
@@ -2924,7 +2986,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ctxs = ['puntajes', 'minutos de lectura', 'goles por partido', 'kilómetros recorridos', 'ejercicios diarios'];
         return {
           id: qId,
-          prompt: `Calcula la MEDIA ARITMÉTICA (promedio) del siguiente conjunto de ${ctxs[absV % ctxs.length]}: ${data.join(', ')}.`,
+          prompt: `Calcula la MEDIA ARITMÉTICA del siguiente conjunto de ${ctxs[absV % ctxs.length]}: ${data.join(', ')}.`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(m),
@@ -2939,7 +3001,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const data = [base, moda, base + 6, moda, base - 2, moda];
         return {
           id: qId,
-          prompt: `Determina la MODA (dato con mayor frecuencia) del siguiente conjunto: ${data.join(', ')}.`,
+          prompt: `Determina la MODA del siguiente conjunto: ${data.join(', ')}.`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(moda),
@@ -2953,7 +3015,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const data = [med - 4, med - 1, med, med + 2, med + 6];
         return {
           id: qId,
-          prompt: `En la siguiente lista ya ordenada de menor a mayor: ${data.join(', ')}, ¿cuál es la MEDIANA (dato que queda justo al centro)?`,
+          prompt: `En la siguiente lista ordenada de menor a mayor: ${data.join(', ')}, ¿cuál es la MEDIANA?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(med),
@@ -2968,7 +3030,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const data = [lo, lo + 3, lo + 6, hi];
         return {
           id: qId,
-          prompt: `¿Cuál es el RANGO (diferencia entre el dato mayor y el dato menor) en: ${data.join(', ')}?`,
+          prompt: `¿Cuál es el RANGO en: ${data.join(', ')}?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(hi - lo),
@@ -2985,7 +3047,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const vals = [med + 6, med - 5, med, med + 2, med - 2];
         return {
           id: qId,
-          prompt: `Calcula la MEDIANA de los siguientes puntajes (recuerda ordenarlos primero): ${vals.join(', ')}.`,
+          prompt: `Calcula la MEDIANA de los siguientes puntajes: ${vals.join(', ')}.`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(med),
@@ -3016,7 +3078,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const vals = [a - 3, b + 5, b, a - 1, a, b + 2];
         return {
           id: qId,
-          prompt: `Calcula la MEDIANA de estos 6 datos (al haber cantidad par, promedia los dos centrales tras ordenar): ${vals.join(', ')}.`,
+          prompt: `Calcula la MEDIANA de estos 6 datos: ${vals.join(', ')}.`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(med),
@@ -3126,7 +3188,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const rangeB = randInt(18, 30);
         return {
           id: qId,
-          prompt: `Dos cursos tienen exactamente la misma media de puntaje (${avgA} pts). El 7°A tiene rango ${rangeA} y el 7°B tiene rango ${rangeB}. ¿Qué curso presenta resultados MÁS homogéneos (parejos)?`,
+          prompt: `Dos cursos tienen exactamente la misma media de puntaje (${avgA} pts). El 7°A tiene rango ${rangeA} y el 7°B tiene rango ${rangeB}. ¿Qué curso presenta resultados MÁS homogéneos?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`El 7°A, porque su menor rango (${rangeA}) indica menor dispersión`, [
@@ -3334,7 +3396,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const e = events[Math.floor(absV / 4) % events.length];
         return {
           id: qId,
-          prompt: `Según los registros, la probabilidad de ${e.ev}. ¿Cuál es la probabilidad (en %, sin el símbolo) de que ${e.comp} (evento complementario)?`,
+          prompt: `Según los registros, la probabilidad de ${e.ev}. ¿Cuál es la probabilidad (en %, sin el símbolo) de que ${e.comp}?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(pComp),
@@ -3434,7 +3496,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const pct = Math.round((hits / trials) * 100);
         return {
           id: qId,
-          prompt: `${name} extrajo con reposición una bolita de una bolsa ${trials} veces y anotó que salió verde en ${hits} oportunidades. ¿Cuál fue su frecuencia relativa porcentual (%) (sin escribir el símbolo %)?`,
+          prompt: `${name} extrajo con reposición una bolita de una bolsa ${trials} veces y anotó que salió verde en ${hits} oportunidades. ¿Cuál fue su frecuencia relativa porcentual (sin escribir el símbolo %)?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(pct),
@@ -3738,7 +3800,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ric = q3 - q1;
         return {
           id: qId,
-          prompt: `Observa el diagrama de cajón de ${th} (Q1 = ${q1}, Q3 = ${q3}). ¿Cuánto mide el RANGO INTERCUARTÍLICO (RIC = Q3 − Q1)?`,
+          prompt: `Observa el diagrama de cajón de ${th} (Q1 = ${q1}, Q3 = ${q3}). ¿Cuánto mide el RANGO INTERCUARTÍLICO?`,
           visualType: 'table_data',
           visualData: { title: 'Resumen del Diagrama de Cajón', headers: ['Mínimo', 'Q1', 'Q2', 'Q3', 'Máximo'], rows },
           questionType: 'numeric',
@@ -3767,7 +3829,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const range = max - min;
         return {
           id: qId,
-          prompt: `Con los datos de ${th} (Mín = ${min}, Máx = ${max}), ¿cuál es el RANGO TOTAL (Máximo − Mínimo)?`,
+          prompt: `Con los datos de ${th} (Mín = ${min}, Máx = ${max}), ¿cuál es el RANGO TOTAL?`,
           visualType: 'table_data',
           visualData: { title: 'Resumen de 5 números', headers: ['Mínimo', 'Q1', 'Q2', 'Q3', 'Máximo'], rows },
           questionType: 'numeric',

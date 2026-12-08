@@ -350,8 +350,8 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         return {
           id: qId,
           prompt: isSucesor
-            ? `¿Cuál es el SUCESOR (número inmediatamente siguiente) de ${num}?`
-            : `¿Cuál es el ANTECESOR (número inmediatamente anterior) de ${num}?`,
+            ? `¿Cuál es el SUCESOR de ${num}?`
+            : `¿Cuál es el ANTECESOR de ${num}?`,
           context: isSucesor ? `${num} ➔ [ ? ]` : `[ ? ] ➔ ${num}`,
           visualType: 'none',
           questionType: 'numeric',
@@ -457,7 +457,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const brokenSeq = seq.map((n, i) => (i === intruderIdx ? wrongVal : n));
         return {
           id: qId,
-          prompt: `En esta secuencia se coló un número equivocado que rompe el patrón (+${step}). ¿Cuál es el número intruso?`,
+          prompt: `En esta secuencia se coló un número equivocado que rompe el patrón. ¿Cuál es el número intruso?`,
           context: brokenSeq.join(', '),
           visualType: 'none',
           questionType: 'multiple_choice',
@@ -873,7 +873,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         if (grade === '2_basico' || grade === '3_basico') {
           return {
             id: qId,
-            prompt: `Observa los bloques multibase (base 10). ¿Qué número representan exactamente?`,
+            prompt: `Observa los bloques multibase. ¿Qué número representan exactamente?`,
             visualType: 'base_ten_blocks',
             visualData: { hundreds: grade === '3_basico' ? hundreds : 0, tens, ones, showPlaceLabels: false },
             questionType: 'numeric',
@@ -1881,7 +1881,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const correctExp = `${dA} × 10.000.000 + ${dB} × 1.000.000 + ${dC} × 100.000 + ${dD} × 1.000`;
           return {
             id: qId,
-            prompt: `¿Cuál es la descomposición EXPANDIDA (multiplicativa) correcta de ${val.toLocaleString('es-CL')}?`,
+            prompt: `¿Cuál es la descomposición EXPANDIDA correcta de ${val.toLocaleString('es-CL')}?`,
             context: val.toLocaleString('es-CL'),
             visualType: 'none',
             questionType: 'multiple_choice',
@@ -2094,7 +2094,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const uJoin = randInt(1, 9);
           return {
             id: qId,
-            prompt: `Si juntas 1 decena (10) y ${uJoin} unidad${uJoin === 1 ? '' : 'es'} suelta${uJoin === 1 ? '' : 's'}, ¿qué número formas?`,
+            prompt: `Si juntas 1 decena y ${uJoin} unidad${uJoin === 1 ? '' : 'es'} suelta${uJoin === 1 ? '' : 's'}, ¿qué número formas?`,
             context: `10 + ${uJoin} = ?`,
             visualType: 'none',
             questionType: 'numeric',
@@ -2138,7 +2138,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       } else if (arch === 1) {
         return {
           id: qId,
-          prompt: `¿Cuántas DECENAS sueltas (dígito en la posición de las decenas) tiene el número ${n}?`,
+          prompt: `¿Cuántas DECENAS tiene el número ${n}?`,
           context: `${n}`,
           visualType: 'none',
           questionType: 'numeric',
@@ -2391,7 +2391,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           } else if (arch === 1) {
             return {
               id: qId,
-              prompt: `Aplica la propiedad del elemento neutro (1):`,
+              prompt: `Aplica la propiedad del elemento neutro:`,
               context: `${n} × 1 = ?`,
               visualType: 'none',
               questionType: 'numeric',
@@ -2556,7 +2556,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           if (arch === 0) {
             return {
               id: qId,
-              prompt: `Completa la adición aplicando la propiedad del elemento neutro (0):`,
+              prompt: `Completa la adición aplicando la propiedad del elemento neutro:`,
               context: `${n} + [ ? ] = ${n}`,
               visualType: 'none',
               questionType: 'numeric',
@@ -2715,7 +2715,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const prod = even * 5;
           return {
             id: qId,
-            prompt: `Aplica la estrategia de doblar y dividir por 2 (mitad × 10) para resolver:`,
+            prompt: `Aplica la estrategia de doblar y dividir por 2 para resolver:`,
             context: `${even} × 5 = ?`,
             visualType: 'none',
             questionType: 'numeric',
@@ -2790,7 +2790,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const a = randInt(1, 10);
           return {
             id: qId,
-            prompt: `Calcula mentalmente usando la estrategia de dobles (sumar dos veces el mismo número):`,
+            prompt: `Calcula mentalmente usando la estrategia de dobles:`,
             context: `${a} + ${a} = ?`,
             visualType: 'none',
             questionType: 'numeric',
@@ -2834,7 +2834,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const base = randInt(1, 9);
           return {
             id: qId,
-            prompt: `Usa la estrategia de "casi dobles" (doble más 1):`,
+            prompt: `Usa la estrategia de "casi dobles":`,
             context: `${base} + ${base + 1} = ?`,
             visualType: 'none',
             questionType: 'numeric',
@@ -2853,7 +2853,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const sum = a + b;
           return {
             id: qId,
-            prompt: `Calcula mentalmente completando primero la decena (10):`,
+            prompt: `Calcula mentalmente completando la decena:`,
             context: `${a} + ${b} = ?`,
             visualType: 'none',
             questionType: 'numeric',
@@ -3071,11 +3071,17 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
     let a: number;
     let b: number;
     if (grade === '1_basico') {
-      a = randInt(2, 13);
-      b = randInt(1, Math.min(10, 20 - a));
+      const u1 = randInt(1, 6);
+      const u2 = randInt(1, 9 - u1);
+      a = 10 + u1;
+      b = u2;
     } else if (grade === '2_basico') {
-      a = randInt(12, 65);
-      b = randInt(5, Math.min(35, 100 - a));
+      const t1 = randInt(1, 6);
+      const t2 = randInt(1, 9 - t1);
+      const o1 = randInt(1, 6);
+      const o2 = randInt(1, 9 - o1);
+      a = t1 * 10 + o1;
+      b = t2 * 10 + o2;
     } else {
       a = randInt(25, Math.floor(scope.maxDirect * 0.65));
       b = randInt(15, Math.floor(scope.maxDirect * 0.35));
@@ -3873,7 +3879,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const divConResto = dividendo + resto;
         return {
           id: qId,
-          prompt: `Al dividir ${divConResto} entre ${divisor}, ¿cuál es el RESTO (sobrante)?`,
+          prompt: `Al dividir ${divConResto} entre ${divisor}, ¿cuál es el RESTO?`,
           context: `${divConResto} ÷ ${divisor}`,
           visualType: 'none',
           questionType: 'numeric',
@@ -3995,7 +4001,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       if (fType === 0) {
         return {
           id: qId,
-          prompt: `Resuelve respetando la prioridad de las operaciones (primero la multiplicación):`,
+          prompt: `Resuelve respetando la prioridad de las operaciones:`,
           context: `${a} + ${b} × ${c} = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -4010,7 +4016,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const subAns = startVal - mult;
         return {
           id: qId,
-          prompt: `Resuelve respetando PAPOMUDAS (primero multiplica, luego resta):`,
+          prompt: `Resuelve respetando PAPOMUDAS:`,
           context: `${startVal} - ${b} × ${c} = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -4053,12 +4059,15 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       }
     } else if (level === 'medio') {
       const mType = v % 4;
+      const isSixth = grade === '6_basico';
       if (mType === 0) {
         const bigA = b + randInt(4, 24);
         const parenthesisAns = (bigA - b) * c;
         return {
           id: qId,
-          prompt: `Resuelve la operación combinada con paréntesis:`,
+          prompt: isSixth
+            ? `Resuelve la siguiente operación combinada:`
+            : `Resuelve la operación combinada con paréntesis:`,
           context: `(${bigA} - ${b}) × ${c} = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -4066,7 +4075,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Primero el paréntesis (${bigA} - ${b} = ${bigA - b}). Luego multiplicamos: ${bigA - b} × ${c} = ${parenthesisAns}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Paréntesis y Producto'
+          categoryLabel: isSixth ? 'Nivel 2: Operaciones Combinadas' : 'Nivel 2: Paréntesis y Producto'
         };
       } else if (mType === 1) {
         const coc = randInt(4, 15);
@@ -4074,7 +4083,9 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const subtract = randInt(1, coc - 1);
         return {
           id: qId,
-          prompt: `Resuelve respetando la prioridad entre división y sustracción:`,
+          prompt: isSixth
+            ? `Calcula el resultado de la siguiente operación combinada:`
+            : `Resuelve respetando la prioridad entre división y sustracción:`,
           context: `${total} ÷ ${b} - ${subtract} = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -4082,7 +4093,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Primero ${total} ÷ ${b} = ${coc}. Luego ${coc} - ${subtract} = ${coc - subtract}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: División y Resta'
+          categoryLabel: isSixth ? 'Nivel 2: Operaciones Combinadas' : 'Nivel 2: División y Resta'
         };
       } else if (mType === 2) {
         const q = randInt(4, 14);
@@ -4091,7 +4102,9 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const p2 = total - p1;
         return {
           id: qId,
-          prompt: `Resuelve primero la suma dentro del paréntesis y luego divide:`,
+          prompt: isSixth
+            ? `Resuelve la siguiente expresión matemática:`
+            : `Resuelve primero la suma dentro del paréntesis y luego divide:`,
           context: `(${p1} + ${p2}) ÷ ${b} = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -4099,14 +4112,16 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `${p1} + ${p2} = ${total}. Luego ${total} ÷ ${b} = ${q}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Paréntesis y División'
+          categoryLabel: isSixth ? 'Nivel 2: Operaciones Combinadas' : 'Nivel 2: Paréntesis y División'
         };
       } else {
         const bigC = d + randInt(2, 7);
         const res = a + b * (bigC - d);
         return {
           id: qId,
-          prompt: `Aplica PAPOMUDAS paso a paso (paréntesis, multiplicación y finalmente adición):`,
+          prompt: isSixth
+            ? `Calcula el valor de la siguiente operación combinada:`
+            : `Aplica PAPOMUDAS paso a paso:`,
           context: `${a} + ${b} × (${bigC} - ${d}) = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -4114,10 +4129,11 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           explanation: `Paréntesis: ${bigC} - ${d} = ${bigC - d}. Producto: ${b} × ${bigC - d} = ${b * (bigC - d)}. Suma: ${a} + ${b * (bigC - d)} = ${res}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: PAPOMUDAS Completo'
+          categoryLabel: isSixth ? 'Nivel 2: Operaciones Combinadas' : 'Nivel 2: PAPOMUDAS Completo'
         };
       }
     } else {
+      const isSixth = grade === '6_basico';
       const name = randChoice(CHILEAN_NAMES);
       const scenarios = [
         () => {
@@ -4192,14 +4208,14 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       return {
         id: qId,
         prompt: chosen.prompt,
-        context: chosen.context,
+        context: isSixth ? undefined : chosen.context,
         visualType: 'none',
         questionType: 'numeric',
         correctAnswer: chosen.ans.toString(),
         explanation: chosen.exp,
         oaCode: oa.code,
         difficulty: level,
-        categoryLabel: chosen.cat
+        categoryLabel: isSixth ? 'Nivel 3: Resolución de Problemas' : chosen.cat
       };
     }
   },
@@ -4476,7 +4492,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const correct = `${rest}/${den}`;
         return {
           id: qId,
-          prompt: `Si ya está sombreado ${part}/${den} de un entero, ¿qué fracción falta para completar el entero (1)?`,
+          prompt: `Si ya está sombreado ${part}/${den} de un entero, ¿qué fracción falta para completar el entero?`,
           context: `${part}/${den} + [ ? ] = ${den}/${den}`,
           visualType: 'fraction_bar',
           visualData: { numerator: part, denominator: den },
@@ -4605,7 +4621,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           exp: `${nA}/${den} + ${nB}/${den} = ${sumFrac} de la pizza.`
         },
         {
-          prompt: `Un tanque de agua tiene ${bigS}/${den} de su capacidad ocupada. ¿Qué fracción falta llenar para completar el tanque entero (${den}/${den})?`,
+          prompt: `Un tanque de agua tiene ${bigS}/${den} de su capacidad ocupada. ¿Qué fracción falta llenar para completar el tanque entero?`,
           ans: bigS < den ? remainFrac : `0/${den}`,
           opts: [bigS < den ? remainFrac : `0/${den}`, `${bigS}/${den}`, `1/${den + 1}`, `${bigS}/${den * 2}`, `${Math.max(1, den - nA)}/${den}`],
           exp: `${den}/${den} - ${bigS}/${den} = ${bigS < den ? remainFrac : `0/${den}`}.`
@@ -4915,7 +4931,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const qty = randInt(3, 8);
         return {
           id: qId,
-          prompt: `Si ${qty} cuadernos iguales cuestan en total ${formatCLP(qty * unit)}, ¿cuál es la razón unitaria (precio de 1 cuaderno)?`,
+          prompt: `Si ${qty} cuadernos iguales cuestan en total ${formatCLP(qty * unit)}, ¿cuál es la razón unitaria?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: unit.toString(),
@@ -5239,7 +5255,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const opTarget = randInt(2, 18) * (v % 2 === 0 ? -1 : 1);
           return {
             id: qId,
-            prompt: `¿Cuál es el INVERSO ADITIVO (opuesto) del número entero ${opTarget}?`,
+            prompt: `¿Cuál es el INVERSO ADITIVO del número entero ${opTarget}?`,
             context: `Opuesto de (${opTarget})`,
             visualType: 'none',
             questionType: 'numeric',
@@ -5359,7 +5375,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             cat: 'Nivel 3: Cambio Térmico'
           },
           {
-            prompt: `En la cordillera se registró una temperatura máxima de ${tMax}°C y una mínima de ${tMin}°C. ¿Cuál fue la amplitud térmica (diferencia) en grados entre ambos registros?`,
+            prompt: `En la cordillera se registró una temperatura máxima de ${tMax}°C y una mínima de ${tMin}°C. ¿Cuál fue la amplitud térmica en grados entre ambos registros?`,
             ans: tMax - tMin,
             exp: `La diferencia es ${tMax} - (${tMin}) = ${tMax} + ${Math.abs(tMin)} = ${tMax - tMin}°C.`,
             cat: 'Nivel 3: Amplitud Térmica'
@@ -5371,7 +5387,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             cat: 'Nivel 3: Desplazamiento Vertical'
           },
           {
-            prompt: `Un buzo en la costa se encuentra a ${buzProf} metros bajo el nivel del mar (-${buzProf} m) y asciende ${buzSube} metros. ¿A qué profundidad (número entero negativo) queda?`,
+            prompt: `Un buzo en la costa se encuentra a ${buzProf} metros bajo el nivel del mar y asciende ${buzSube} metros. ¿A qué profundidad queda?`,
             ans: -buzProf + buzSube,
             exp: `(-${buzProf}) + ${buzSube} = ${-buzProf + buzSube} m.`,
             cat: 'Nivel 3: Profundidad Marina'
@@ -5531,13 +5547,13 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       const tempIni = randInt(2, 8);
       const scenarios = [
         {
-          prompt: `Una cámara frigorífica disminuye su temperatura ${bajaHora}°C cada hora (-${bajaHora}°C/h). ¿Cuál es la variación total de temperatura luego de ${horas} horas?`,
+          prompt: `Una cámara frigorífica disminuye su temperatura ${bajaHora}°C cada hora. ¿Cuál es la variación total de temperatura luego de ${horas} horas?`,
           ans: -bajaHora * horas,
           exp: `(-${bajaHora}) × ${horas} = ${-bajaHora * horas}°C.`,
           cat: 'Nivel 3: Variación Térmica Horaria'
         },
         {
-          prompt: `Un robot submarino desciende ${descMin} metros por minuto (-${descMin} m/min) desde la superficie. ¿A qué profundidad (número negativo) estará después de ${mins} minutos?`,
+          prompt: `Un robot submarino desciende ${descMin} metros por minuto desde la superficie. ¿A qué profundidad estará después de ${mins} minutos?`,
           ans: -descMin * mins,
           exp: `(-${descMin}) × ${mins} = ${-descMin * mins} metros.`,
           cat: 'Nivel 3: Descenso Submarino'
@@ -5628,7 +5644,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const sq = randInt(3, 15);
         return {
           id: qId,
-          prompt: `¿Cuál es el valor de ${sq} elevado al cuadrado (${sq}²)?`,
+          prompt: `¿Cuál es el valor de ${sq} elevado al cuadrado?`,
           context: `${sq}² = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -5724,13 +5740,13 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           cat: 'Nivel 3: Lado desde el Área'
         },
         {
-          prompt: `Una célula en laboratorio se duplica cada hora. Si al inicio había 1 célula y transcurren ${dias} horas, ¿cuántas células habrá (2${sup(dias)})?`,
+          prompt: `Una célula en laboratorio se duplica cada hora. Si al inicio había 1 célula y transcurren ${dias} horas, ¿cuántas células habrá?`,
           ans: bacterias,
           exp: `2${sup(dias)} = ${bacterias} células.`,
           cat: 'Nivel 3: Crecimiento Exponencial'
         },
         {
-          prompt: `Una caja cúbica para guardar material didáctico tiene una arista de ${arista} dm. ¿Cuál es su volumen total en dm³ (${arista}³)?`,
+          prompt: `Una caja cúbica para guardar material didáctico tiene una arista de ${arista} dm. ¿Cuál es su volumen total en dm³?`,
           ans: volCubo,
           exp: `${arista}³ = ${arista} × ${arista} × ${arista} = ${volCubo} dm³.`,
           cat: 'Nivel 3: Volumen Cúbico'
@@ -6422,7 +6438,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           if (arch === 0) {
             return {
               id: qId,
-              prompt: `${name} quiere comprar "x" cuadernos a ${formatCLP(precioUnit)} cada uno más un despacho fijo de ${formatCLP(envio)}. Si su presupuesto debe ser menor a ${formatCLP(tope)} (${precioUnit}x + ${envio} < ${tope}), ¿cuál es la MAYOR cantidad entera de cuadernos que puede comprar?`,
+              prompt: `${name} quiere comprar "x" cuadernos a ${formatCLP(precioUnit)} cada uno más un despacho fijo de ${formatCLP(envio)}. Si su presupuesto debe ser menor a ${formatCLP(tope)}, ¿cuál es la MAYOR cantidad entera de cuadernos que puede comprar?`,
               visualType: 'none',
               questionType: 'numeric',
               correctAnswer: maxUnidades.toString(),
@@ -6435,7 +6451,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             const minVal = threshold + 1;
             return {
               id: qId,
-              prompt: `En un ascensor de carga se llevan ${m} cajas iguales de peso "x" más un equipo de ${a} kg. Para activar la alerta debe superar los ${c} kg (${m}x + ${a} > ${c}). ¿Cuál es el MENOR peso entero posible de cada caja?`,
+              prompt: `En un ascensor de carga se llevan ${m} cajas iguales de peso "x" más un equipo de ${a} kg. Para activar la alerta debe superar los ${c} kg. ¿Cuál es el MENOR peso entero posible de cada caja?`,
               visualType: 'none',
               questionType: 'numeric',
               correctAnswer: minVal.toString(),
@@ -7090,7 +7106,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       if (fType === 0) {
         return {
           id: qId,
-          prompt: `En el par ordenado (${x}, ${y}), ¿cuál es el valor de la coordenada del eje X (horizontal)?`,
+          prompt: `En el par ordenado (${x}, ${y}), ¿cuál es el valor de la coordenada del eje X?`,
           context: `(${x}, ${y})`,
           visualType: 'none',
           questionType: 'numeric',
@@ -7103,7 +7119,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       } else if (fType === 1) {
         return {
           id: qId,
-          prompt: `En el par ordenado (${x}, ${y}), ¿cuál es el valor de la coordenada del eje Y (vertical)?`,
+          prompt: `En el par ordenado (${x}, ${y}), ¿cuál es el valor de la coordenada del eje Y?`,
           context: `(${x}, ${y})`,
           visualType: 'none',
           questionType: 'numeric',
@@ -7285,7 +7301,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const rs = regShapes[Math.floor(v / 4) % regShapes.length];
         return {
           id: qId,
-          prompt: `Si cada lado de un ${rs.name} mide ${lado} cm, ¿cuánto mide la suma de todos sus lados (contorno)?`,
+          prompt: `Si cada lado de un ${rs.name} mide ${lado} cm, ¿cuánto mide la suma de todos sus lados?`,
           visualType: rs.sides === 4 ? 'geometry_shape' : rs.sides === 5 ? 'geometry_shape' : 'none',
           visualData: rs.sides === 4 ? { shape: 'cuadrado', width: lado, height: lado, unit: 'cm' } : rs.sides === 5 ? { shape: 'pentagono' } : undefined,
           questionType: 'numeric',
@@ -7313,7 +7329,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const k = randInt(2, 8);
         return {
           id: qId,
-          prompt: `¿Cuántos vértices (esquinas) tienen en total ${k} ${s.plural}?`,
+          prompt: `¿Cuántos vértices tienen en total ${k} ${s.plural}?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: (k * s.vertices).toString(),
@@ -7407,7 +7423,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           exp: `Cada ${chosenShape.name.toLowerCase()} usa ${chosenShape.sides} fósforos. ${countFig} × ${chosenShape.sides} = ${totalPalitos} fósforos.`
         },
         {
-          prompt: `En la clase de Artes, los estudiantes recortaron ${countFig} cartulinas con forma de ${chosenShape.name.toLowerCase()}. ¿Cuántos vértices (esquinas) suman en total todas las figuras?`,
+          prompt: `En la clase de Artes, los estudiantes recortaron ${countFig} cartulinas con forma de ${chosenShape.name.toLowerCase()}. ¿Cuántos vértices suman en total todas las figuras?`,
           ans: countFig * chosenShape.vertices,
           exp: `Cada ${chosenShape.name.toLowerCase()} tiene ${chosenShape.vertices} vértices. ${countFig} × ${chosenShape.vertices} = ${countFig * chosenShape.vertices} vértices.`
         },
@@ -7486,11 +7502,11 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         };
       } else if (fType === 2) {
         const roundBank = [
-          { q: '¿Cuál de los siguientes cuerpos geométricos es un CUERPO REDONDO (tiene superficie curva y puede rodar)?', a: 'Cilindro', wrong: ['Cubo', 'Prisma triangular', 'Pirámide cuadrada'], exp: 'El cilindro, el cono y la esfera tienen superficies curvas.' },
+          { q: '¿Cuál de los siguientes cuerpos geométricos es un CUERPO REDONDO?', a: 'Cilindro', wrong: ['Cubo', 'Prisma triangular', 'Pirámide cuadrada'], exp: 'El cilindro, el cono y la esfera tienen superficies curvas.' },
           { q: '¿Qué figura geométrica forma cada una de las 6 caras de un cubo?', a: 'Cuadrado', wrong: ['Triángulo', 'Rectángulo distinto', 'Círculo'], exp: 'Las 6 caras de un cubo son cuadrados congruentes.' },
           { q: '¿Cuál de estos cuerpos NO tiene caras planas ni vértices?', a: 'Esfera', wrong: ['Cono', 'Cilindro', 'Cubo'], exp: 'La esfera es completamente curva, sin caras planas ni vértices.' },
           { q: '¿Cuántas bases circulares planas tiene un cilindro?', a: '2 bases', wrong: ['1 base', '3 bases', 'Ninguna'], exp: 'Un cilindro posee 2 bases circulares iguales (superior e inferior).' },
-          { q: '¿Qué cuerpo geométrico tiene 1 base circular y 1 cúspide (vértice superior)?', a: 'Cono', wrong: ['Cilindro', 'Esfera', 'Pirámide cuadrada'], exp: 'El cono tiene 1 cara basal circular y termina en una cúspide.' },
+          { q: '¿Qué cuerpo geométrico tiene 1 base circular y 1 cúspide?', a: 'Cono', wrong: ['Cilindro', 'Esfera', 'Pirámide cuadrada'], exp: 'El cono tiene 1 cara basal circular y termina en una cúspide.' },
           { q: '¿Cuántos caras planas tiene un dado común con forma de cubo?', a: '6 caras', wrong: ['4 caras', '8 caras', '12 caras'], exp: 'Un cubo tiene exactamente 6 caras cuadradas.' },
         ];
         const picked = roundBank[Math.floor(v / 4) % roundBank.length];
@@ -7526,7 +7542,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       if (mType === 0) {
         return {
           id: qId,
-          prompt: `¿Cuántos VÉRTICES (esquinas) tiene un ${b.name}?`,
+          prompt: `¿Cuántos VÉRTICES tiene un ${b.name}?`,
           visualType: b.name.includes('Cubo') || b.name.includes('Paralelepípedo') ? 'cube_prism' : 'none',
           visualData: b.name.includes('Cubo') || b.name.includes('Paralelepípedo') ? { kind: 'prism', length: 5, width: 3, height: 4, unit: 'cm' } : undefined,
           questionType: 'numeric',
@@ -7539,7 +7555,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       } else if (mType === 1) {
         return {
           id: qId,
-          prompt: `¿Cuántas ARISTAS (bordes donde se unen las caras) tiene un ${b.name}?`,
+          prompt: `¿Cuántas ARISTAS tiene un ${b.name}?`,
           visualType: b.name.includes('Cubo') || b.name.includes('Paralelepípedo') ? 'cube_prism' : 'none',
           visualData: b.name.includes('Cubo') || b.name.includes('Paralelepípedo') ? { kind: 'prism', length: 5, width: 4, height: 3, unit: 'cm' } : undefined,
           questionType: 'numeric',
@@ -7586,7 +7602,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           exp: `Cada cubo tiene 6 caras cuadradas. ${cajas} × 6 = ${cajas * 6} cuadrados.`
         },
         {
-          prompt: `${name} está construyendo el esqueleto de un ${b.name} usando bolitas de plasticina para cada vértice y bombillas para cada arista. ¿Cuántas bombillas (aristas) necesita?`,
+          prompt: `${name} está construyendo el esqueleto de un ${b.name} usando bolitas de plasticina para cada vértice y bombillas para cada arista. ¿Cuántas bombillas necesita?`,
           ans: b.edges,
           exp: `Un ${b.name} posee exactamente ${b.edges} aristas.`
         },
@@ -7632,7 +7648,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       if (fType === 0) {
         return {
           id: qId,
-          prompt: `¿Cómo se clasifica un ángulo que mide ${a1}° (mayor que 0° y menor que 90°)?`,
+          prompt: `¿Cómo se clasifica un ángulo que mide ${a1}°?`,
           visualType: 'angle_figure',
           visualData: { kind: 'angle_arc', degrees: a1, label: `${a1}°` },
           questionType: 'multiple_choice',
@@ -7703,7 +7719,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       if (mType === 0) {
         return {
           id: qId,
-          prompt: `¿Cuál es el ángulo COMPLEMENTARIO de ${a1}° (la suma de ambos debe ser 90°)?`,
+          prompt: `¿Cuál es el ángulo COMPLEMENTARIO de ${a1}°?`,
           context: `${a1}° + [ ? ] = 90°`,
           visualType: 'none',
           questionType: 'numeric',
@@ -7717,7 +7733,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const ang = randInt(35, 165);
         return {
           id: qId,
-          prompt: `¿Cuál es el ángulo SUPLEMENTARIO de ${ang}° (la suma de ambos debe ser 180°)?`,
+          prompt: `¿Cuál es el ángulo SUPLEMENTARIO de ${ang}°?`,
           context: `${ang}° + [ ? ] = 180°`,
           visualType: 'none',
           questionType: 'numeric',
@@ -7747,7 +7763,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const acute = randInt(34, 78);
         return {
           id: qId,
-          prompt: `Las rectas L1 y L2 son paralelas (L1 // L2) cortadas por la transversal T. Si α = ${acute}°, ¿cuánto mide el ángulo suplementario adyacente (180° - α)?`,
+          prompt: `Las rectas L1 y L2 son paralelas cortadas por la transversal T. Si α = ${acute}°, ¿cuánto mide el ángulo suplementario adyacente?`,
           visualType: 'angle_figure',
           visualData: { kind: 'transversal', acute },
           questionType: 'numeric',
@@ -7908,7 +7924,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const ans = `(${rx}, ${ry})`;
         return {
           id: qId,
-          prompt: `Al reflejar el punto (${x}, ${y}) respecto al eje ${overX ? 'X (horizontal)' : 'Y (vertical)'}, ¿cuáles son sus nuevas coordenadas?`,
+          prompt: `Al reflejar el punto (${x}, ${y}) respecto al eje ${overX ? 'X' : 'Y'}, ¿cuáles son sus nuevas coordenadas?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, [`(${-rx}, ${-ry})`, `(${-x}, ${-y})`, `(${ry}, ${rx})`, `(${y}, ${x})`]),
@@ -8046,7 +8062,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const cSq = tri.c * tri.c;
         return {
           id: qId,
-          prompt: `Los catetos de un triángulo rectángulo miden ${tri.a} cm y ${tri.b} cm. ¿Cuál es el valor de c² (la suma de los cuadrados de los catetos)?`,
+          prompt: `Los catetos de un triángulo rectángulo miden ${tri.a} cm y ${tri.b} cm. ¿Cuál es el valor de c²?`,
           context: `${tri.a}² + ${tri.b}² = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -8060,7 +8076,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const correct = `${tri.a}, ${tri.b} y ${tri.c}`;
         return {
           id: qId,
-          prompt: `¿Cuál de las siguientes ternas de medidas forma exactamente un triángulo RECTÁNGULO (cumple a² + b² = c²)?`,
+          prompt: `¿Cuál de las siguientes ternas de medidas forma exactamente un triángulo RECTÁNGULO?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [
@@ -8680,7 +8696,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const medida = randInt(3, 12);
         return {
           id: qId,
-          prompt: `¿Cuál es el perímetro de un ${nombres[lados]} (${lados} lados iguales) si cada lado mide ${medida} cm?`,
+          prompt: `¿Cuál es el perímetro de un ${nombres[lados]} regular si cada lado mide ${medida} cm?`,
           visualType: lados === 5 ? 'geometry_shape' : 'none',
           visualData: lados === 5 ? { shape: 'pentagono' } : undefined,
           questionType: 'numeric',
@@ -8896,7 +8912,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       } else if (sub === 1) {
         return {
           id: qId,
-          prompt: `Un paralelogramo (romboide) tiene una base de ${base} cm y una altura de ${altura} cm. ¿Cuál es su área en cm²?`,
+          prompt: `Un romboide tiene una base de ${base} cm y una altura de ${altura} cm. ¿Cuál es su área en cm²?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: areaRec.toString(),
@@ -9303,7 +9319,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const targetPeak = askGroupA ? gA.peakVal : gB.peakVal;
           return {
             id: qId,
-            prompt: `Observa el diagrama de puntos "${dCtx.title}". En el grupo "${targetGrp}", ¿qué valor tiene la MAYOR frecuencia (moda)?`,
+            prompt: `Observa el diagrama de puntos "${dCtx.title}". En el grupo "${targetGrp}", ¿qué valor tiene la MAYOR frecuencia?`,
             visualType: 'dot_plot',
             visualData: {
               title: dCtx.title,
@@ -9421,7 +9437,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const range = maxVal - minVal;
           return {
             id: qId,
-            prompt: `Calcula el RANGO (diferencia entre el valor mayor y menor con marcas) del grupo "${grpLabel}" en el diagrama de puntos "${dCtx.title}".`,
+            prompt: `Calcula el RANGO del grupo "${grpLabel}" en el diagrama de puntos "${dCtx.title}".`,
             visualType: 'dot_plot',
             visualData: {
               title: dCtx.title,
@@ -9824,7 +9840,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const ansStr = `${editRow.stem}: ${editRow.leaves.join(' ')}`;
           return {
             id: qId,
-            prompt: `Organiza los datos de "${ctx5.title}" completando en orden (de menor a mayor) las hojas del tallo ${editRow.stem}.`,
+            prompt: `Organiza los datos de "${ctx5.title}" completando en orden las hojas del tallo ${editRow.stem}.`,
             visualType: 'stem_leaf_builder',
             visualData: {
               title: ctx5.title,
@@ -9846,7 +9862,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const range = sampleVals[sampleVals.length - 1] - sampleVals[0];
           return {
             id: qId,
-            prompt: `Calcula el RANGO (diferencia entre el valor mayor y el menor) de la muestra representada en "${ctx5.title}".`,
+            prompt: `Calcula el RANGO de la muestra representada en "${ctx5.title}".`,
             visualType: 'stem_leaf',
             visualData: { mode: 'single', title: ctx5.title, keyLabel: key5, rows: rows5 },
             questionType: 'numeric',
@@ -9889,7 +9905,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           }));
           return {
             id: qId,
-            prompt: `En el diagrama de tallo y hojas "${ctx5.title}", ¿cuál es la MODA (el dato que más veces se repite)?`,
+            prompt: `En el diagrama de tallo y hojas "${ctx5.title}", ¿cuál es la MODA?`,
             visualType: 'stem_leaf',
             visualData: { mode: 'single', title: ctx5.title, keyLabel: `Clave: ${stems5[0]} | 1 = ${stems5[0] * 10 + 1} ${ctx5.unit}`, rows: mRows },
             questionType: 'numeric',
@@ -9911,7 +9927,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const ansStr = builderRows.map(r => `${r.stem}: ${r.targetLeaves.join(' ')}`).join(' · ');
           return {
             id: qId,
-            prompt: `Construye el diagrama de tallo y hojas completo para "${ctx5.title}" identificando decenas (tallos) y unidades (hojas ordenadas de menor a mayor).`,
+            prompt: `Construye el diagrama de tallo y hojas completo para "${ctx5.title}".`,
             visualType: 'stem_leaf_builder',
             visualData: {
               title: ctx5.title,
@@ -9978,7 +9994,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             const ansStr = builderRows.map(r => `${r.stem}: ${r.targetLeaves.join(' ')}`).join(' · ');
             return {
               id: qId,
-              prompt: `Construye el diagrama de tallo y hojas de "${tdCtx.title}" usando los dos primeros dígitos como tallo y la unidad como hoja (ordena las hojas de menor a mayor).`,
+              prompt: `Construye el diagrama de tallo y hojas de "${tdCtx.title}" usando los dos primeros dígitos como tallo y la unidad como hoja.`,
               visualType: 'stem_leaf_builder',
               visualData: {
                 title: tdCtx.title,
@@ -10005,7 +10021,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
             const ansStr = builderRows.map(r => `${r.stem}: ${r.targetLeaves.join(' ')}`).join(' · ');
             return {
               id: qId,
-              prompt: `Construye el diagrama de tallo y hojas completo con estos ${dataset.length} datos de "${ctx5.title}" (ordena las hojas de menor a mayor en cada tallo).`,
+              prompt: `Construye el diagrama de tallo y hojas completo con estos ${dataset.length} datos de "${ctx5.title}".`,
               visualType: 'stem_leaf_builder',
               visualData: {
                 title: ctx5.title,
@@ -10058,7 +10074,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
           const modeVal = ticks3[modeIdx];
           return {
             id: qId,
-            prompt: `Observa el diagrama de puntos "${ctx3.title}". ¿Cuál es el valor que más se repite (moda)?`,
+            prompt: `Observa el diagrama de puntos "${ctx3.title}". ¿Cuál es el valor que más se repite?`,
             visualType: 'dot_plot',
             visualData: { title: ctx3.title, axisLabel: ctx3.axisLabel, keyLabel: key3, marker: ctx3.marker, min: ctx3.min, max: ctx3.max, points: pts3 },
             questionType: 'numeric',
@@ -10773,7 +10789,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const diff = maxDay.value - minDay.value;
         return {
           id: qId,
-          prompt: `Observa el gráfico de línea de temperaturas semanales. ¿Cuál fue la variación (diferencia) entre la temperatura máxima y la mínima registrada?`,
+          prompt: `Observa el gráfico de línea de temperaturas semanales. ¿Cuál fue la variación entre la temperatura máxima y la mínima registrada?`,
           visualType: 'line_chart',
           visualData: { title: 'Registro Semanal', unit: '°C', items: lineDays },
           questionType: 'numeric',
@@ -10836,7 +10852,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `En el siguiente conjunto de datos, ¿cuál es la MODA (el valor que más se repite)?`,
+          prompt: `En el siguiente conjunto de datos, ¿cuál es la MODA?`,
           context: modaData.join(', '),
           visualType: 'none',
           questionType: 'numeric',
@@ -10852,7 +10868,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const list = shuffle([minV, maxV, minV + 3, minV + 6, maxV - 2]);
         return {
           id: qId,
-          prompt: `Calcula el RANGO (diferencia entre el valor máximo y el mínimo) del siguiente conjunto de datos:`,
+          prompt: `Calcula el RANGO del siguiente conjunto de datos:`,
           context: list.join(', '),
           visualType: 'none',
           questionType: 'numeric',
@@ -10911,7 +10927,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const list = shuffle([m - delta1, m + delta1, m - delta2, m + delta2]);
         return {
           id: qId,
-          prompt: `Calcula la media aritmética (promedio) de estos cuatro datos: ${list.join(', ')}`,
+          prompt: `Calcula la media aritmética de estos cuatro datos: ${list.join(', ')}`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: m.toString(),
@@ -11170,7 +11186,7 @@ const TOPIC_GENERATORS: Record<TopicKey, TopicGenerator> = {
         const tot3 = rojas + azules + verdes;
         return {
           id: qId,
-          prompt: `Una bolsa tiene ${rojas} bolitas rojas, ${azules} azules y ${verdes} verdes. ¿Cuántos casos posibles (totales) hay al sacar una bolita?`,
+          prompt: `Una bolsa tiene ${rojas} bolitas rojas, ${azules} azules y ${verdes} verdes. ¿Cuántos casos posibles hay al sacar una bolita?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: tot3.toString(),

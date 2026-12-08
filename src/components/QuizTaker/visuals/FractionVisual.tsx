@@ -1,5 +1,6 @@
 import React from 'react';
 import { ConcreteItemKind, renderItemGlyph } from './ObjectCollectionVisual';
+import { MathText } from '../../MathText';
 
 export type FractionModelVariant =
   | 'circle'
@@ -690,7 +691,7 @@ export const FractionVisual: React.FC<FractionVisualProps> = ({
       <div className="bg-white border-2 border-slate-200 rounded-xl p-2.5 sm:p-3 shadow-xs w-full max-w-md flex flex-col items-center">
         {title && (
           <div className="text-xs font-bold text-slate-700 text-center mb-1.5">
-            {title}
+            <MathText text={title} />
           </div>
         )}
         <svg
@@ -741,7 +742,7 @@ export const FractionVisual: React.FC<FractionVisualProps> = ({
         </svg>
         {caption && (
           <span className="text-[11px] font-medium text-slate-500 mt-1.5 text-center">
-            {caption}
+            <MathText text={caption} />
           </span>
         )}
       </div>

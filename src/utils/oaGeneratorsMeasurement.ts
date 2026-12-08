@@ -248,76 +248,145 @@ const GENERATORS: Record<string, OAGenFn> = {
   '1_basico::OA 18': (level, oa, qId, v) => {
     const absV = Math.abs(v);
     const sub = absV % 3;
-    const u = randChoice(['cuartas de mano', 'clips', 'pasos', 'gomas de borrar', 'palitos']);
-    const a = randInt(3, 10);
-    const b = a + randInt(2, 8);
+
+    const unitSets = [
+      {
+        unit: { singular: 'clip', plural: 'clips', masc: true },
+        pairs: [
+          { a: { text: 'un lápiz', label: 'Lápiz', fem: false }, b: { text: 'un crayón', label: 'Crayón', fem: false } },
+          { a: { text: 'una cuchara', label: 'Cuchara', fem: true }, b: { text: 'un tenedor', label: 'Tenedor', fem: false } },
+          { a: { text: 'un pincel', label: 'Pincel', fem: false }, b: { text: 'una goma', label: 'Goma', fem: true } },
+        ],
+      },
+      {
+        unit: { singular: 'cubo', plural: 'cubos', masc: true },
+        pairs: [
+          { a: { text: 'un estuche', label: 'Estuche', fem: false }, b: { text: 'una regla corta', label: 'Regla', fem: true } },
+          { a: { text: 'una peineta', label: 'Peineta', fem: true }, b: { text: 'un cepillo', label: 'Cepillo', fem: false } },
+          { a: { text: 'un marcador', label: 'Marcador', fem: false }, b: { text: 'un sacapuntas', label: 'Sacapuntas', fem: false } },
+        ],
+      },
+      {
+        unit: { singular: 'cuarta de mano', plural: 'cuartas de mano', masc: false },
+        pairs: [
+          { a: { text: 'una bufanda', label: 'Bufanda', fem: true }, b: { text: 'un cinturón', label: 'Cinturón', fem: false } },
+          { a: { text: 'una cinta roja', label: 'Cinta roja', fem: true }, b: { text: 'una cinta azul', label: 'Cinta azul', fem: true } },
+          { a: { text: 'un cuaderno', label: 'Cuaderno', fem: false }, b: { text: 'una cartulina', label: 'Cartulina', fem: true } },
+        ],
+      },
+      {
+        unit: { singular: 'paso', plural: 'pasos', masc: true },
+        pairs: [
+          { a: { text: 'la alfombra', label: 'Alfombra', fem: true }, b: { text: 'el pasillo', label: 'Pasillo', fem: false } },
+          { a: { text: 'la pizarra', label: 'Pizarra', fem: true }, b: { text: 'la pared del salón', label: 'Pared', fem: true } },
+          { a: { text: 'el patio pequeño', label: 'Patio chico', fem: false }, b: { text: 'la cancha', label: 'Cancha', fem: true } },
+        ],
+      },
+    ];
+
+    const group = unitSets[absV % unitSets.length];
+    const pair = group.pairs[Math.floor(absV / unitSets.length) % group.pairs.length];
+    const u = group.unit;
+    const shortLen = level === 'facil' ? randInt(3, 7) : randInt(4, 8);
+    const longLen = shortLen + randInt(2, 6);
+    const swapOrder = Math.floor(absV / 2) % 2 === 1;
+    const firstObj = swapOrder ? pair.b : pair.a;
+    const secondObj = swapOrder ? pair.a : pair.b;
+    const firstLen = swapOrder ? longLen : shortLen;
+    const secondLen = swapOrder ? shortLen : longLen;
+    const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+    const adjLargo = (fem: boolean) => (fem ? 'LARGA' : 'LARGO');
+    const adjCorto = (fem: boolean) => (fem ? 'CORTA' : 'CORTO');
+
     if (sub === 0) {
-      const itemsA = ['una cuchara', 'un cuaderno', 'una bufanda', 'una cinta roja', 'un cinturón'];
-      const itemsB = ['un tenedor', 'un libro', 'una corbata', 'una cinta azul', 'una cuerda'];
-      const idx = absV % itemsA.length;
       const askLong = absV % 6 < 3;
-      const cleanLabel = (s: string) => {
-        const t = s.replace(/^un[a]?\s+/i, '');
-        return t[0].toUpperCase() + t.slice(1);
-      };
+      const bothFem = pair.a.fem && pair.b.fem;
+      const adj = askLong
+        ? bothFem
+          ? 'LARGA'
+          : 'LARGO'
+        : bothFem
+          ? 'CORTA'
+          : 'CORTO';
+      const target = askLong
+        ? firstLen > secondLen
+          ? firstObj
+          : secondObj
+        : firstLen < secondLen
+          ? firstObj
+          : secondObj;
+      const other = target === firstObj ? secondObj : firstObj;
+      const ansText = cap(target.text);
+      const otherText = cap(other.text);
+
       return {
         id: qId,
-        prompt: `${itemsA[idx][0].toUpperCase() + itemsA[idx].slice(1)} mide ${a} ${u} y ${itemsB[idx]} mide ${b} ${u}. ¿Cuál es MÁS ${askLong ? 'LARGO(A)' : 'CORTO(A)'}?`,
+        prompt: `${cap(firstObj.text)} mide ${firstLen} ${u.plural} y ${secondObj.text} mide ${secondLen} ${u.plural}. ¿Cuál es MÁS ${adj}?`,
         visualType: 'geometry_diagram',
         visualData: {
           kind: 'ruler_compare',
           mode: 'compare_bars',
+          unitTicks: true,
+          unitName: u.singular,
           items: [
-            { label: cleanLabel(itemsA[idx]), len: a, color: '#38bdf8' },
-            { label: cleanLabel(itemsB[idx]), len: b, color: '#f59e0b' },
+            { label: firstObj.label, len: firstLen, color: '#38bdf8' },
+            { label: secondObj.label, len: secondLen, color: '#f59e0b' },
           ],
         },
         questionType: 'multiple_choice',
-        options: uniqueMcOptions(askLong ? itemsB[idx] : itemsA[idx], [askLong ? itemsA[idx] : itemsB[idx], 'Miden lo mismo', 'No se puede comparar']),
-        correctAnswer: askLong ? itemsB[idx] : itemsA[idx],
-        explanation: `${b} ${u} es mayor que ${a} ${u}.`,
+        options: uniqueMcOptions(ansText, [otherText, 'Miden exactamente lo mismo', 'No se puede saber']),
+        correctAnswer: ansText,
+        explanation: `${longLen} ${u.plural} es mayor que ${shortLen} ${u.plural}, por lo que ${target.text} es más ${askLong ? adjLargo(target.fem).toLowerCase() : adjCorto(target.fem).toLowerCase()}.`,
         oaCode: oa.code,
         difficulty: level,
         categoryLabel: 'Comparación de Longitudes',
       };
     } else if (sub === 1) {
-      const diff = b - a;
+      const longer = firstLen > secondLen ? firstObj : secondObj;
+      const shorter = firstLen > secondLen ? secondObj : firstObj;
+      const diff = longLen - shortLen;
+      const qWord = u.masc ? 'Cuántos' : 'Cuántas';
+      const toDef = (s: string) => s.replace(/^un /i, 'el ').replace(/^una /i, 'la ');
       return {
         id: qId,
-        prompt: `Un lápiz mide ${b} ${u} y un crayón mide ${a} ${u}. ¿Cuántos(as) ${u} MÁS largo es el lápiz?`,
+        prompt: `${cap(longer.text)} mide ${longLen} ${u.plural} y ${shorter.text} mide ${shortLen} ${u.plural}. ¿${qWord} ${u.plural} MÁS ${adjLargo(longer.fem).toLowerCase()} es ${toDef(longer.text)}?`,
         visualType: 'geometry_diagram',
         visualData: {
           kind: 'ruler_compare',
           mode: 'compare_bars',
+          unitTicks: true,
+          unitName: u.singular,
           items: [
-            { label: 'Lápiz', len: b, color: '#0284c7' },
-            { label: 'Crayón', len: a, color: '#f43f5e' },
+            { label: longer.label, len: longLen, color: '#0284c7' },
+            { label: shorter.label, len: shortLen, color: '#f43f5e' },
           ],
         },
         questionType: 'numeric',
         correctAnswer: String(diff),
-        explanation: `${b} − ${a} = ${diff} ${u}.`,
+        explanation: `${longLen} − ${shortLen} = ${diff} ${diff === 1 ? u.singular : u.plural}.`,
         oaCode: oa.code,
         difficulty: level,
         categoryLabel: 'Diferencia de Longitudes',
       };
     } else {
       const cases = [
-        { q: 'Si una regla es más larga que un lápiz, y el lápiz es más largo que un sacapuntas, ¿cuál objeto es el MÁS CORTO?', ans: 'El sacapuntas', opts: ['La regla', 'El lápiz', 'Son todos iguales'] },
-        { q: '¿Cuál objeto de una sala suele ser MÁS ALTO?', ans: 'La puerta de la sala', opts: ['Un cuaderno', 'Una silla pequeña', 'Una goma de borrar'] },
-        { q: 'Si una mesa es más baja que el estante, y el estante es más bajo que el techo, ¿cuál es el MÁS ALTO?', ans: 'El techo', opts: ['La mesa', 'El estante', 'Tienen la misma altura'] },
-        { q: '¿Cuál animal es generalmente MÁS LARGO?', ans: 'Una ballena azul', opts: ['Un gato', 'Una hormiga', 'Un ratón'] },
-        { q: 'Si un árbol es más alto que un arbusto y el arbusto es más alto que una flor, ¿cuál es el MÁS BAJO?', ans: 'La flor', opts: ['El árbol', 'El arbusto', 'Todos miden igual'] },
+        { q: 'Si una regla es más larga que un lápiz, y el lápiz es más largo que un sacapuntas, ¿cuál objeto es el MÁS CORTO?', ans: 'El sacapuntas', opts: ['La regla', 'El lápiz', 'Miden todos igual'] },
+        { q: '¿Cuál elemento de la sala de clases es MÁS ALTO?', ans: 'La puerta de la sala', opts: ['Un cuaderno', 'Una silla pequeña', 'Una goma de borrar'] },
+        { q: 'Si una mesa es más baja que el estante, y el estante es más bajo que la puerta, ¿cuál es el MÁS ALTO?', ans: 'La puerta', opts: ['La mesa', 'El estante', 'Tienen la misma altura'] },
+        { q: '¿Cuál de estos animales es el MÁS LARGO?', ans: 'Una ballena azul', opts: ['Un gato', 'Una hormiga', 'Un ratón'] },
+        { q: 'Si un árbol es más alto que un arbusto y el arbusto es más alto que una flor, ¿cuál es la MÁS BAJA?', ans: 'La flor', opts: ['El árbol', 'El arbusto', 'Todos miden igual'] },
+        { q: 'Si una cinta verde es más corta que una cinta azul, y la cinta azul es más corta que una cinta roja, ¿cuál es la MÁS LARGA?', ans: 'La cinta roja', opts: ['La cinta verde', 'La cinta azul', 'Todas miden lo mismo'] },
+        { q: '¿Cuál objeto de tu mochila es MÁS CORTO que un cuaderno grande?', ans: 'Una goma de borrar', opts: ['Una escoba', 'La pizarra', 'Una puerta'] },
       ];
       const it = cases[Math.floor(absV / 3) % cases.length];
       return {
         id: qId,
-        prompt: `${it.q} (Pregunta #${(absV % 5) + 1})`,
+        prompt: it.q,
         visualType: 'none',
         questionType: 'multiple_choice',
         options: uniqueMcOptions(it.ans, it.opts),
         correctAnswer: it.ans,
-        explanation: `Comparando alturas o longitudes directamente: ${it.ans}.`,
+        explanation: `Al comparar alturas o longitudes entre los elementos: ${it.ans}.`,
         oaCode: oa.code,
         difficulty: level,
         categoryLabel: 'Comparación de Alturas y Largos',
@@ -531,7 +600,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const h2 = h1 + randInt(1, 2);
         return {
           id: qId,
-          prompt: `Si ${act} empieza a las ${h1}:30 y la actividad siguiente a las ${h2}:00, ¿cuántos minutos hay en media hora (de :00 a :30)?`,
+          prompt: `Si ${act} empieza a las ${h1}:30 y la actividad siguiente a las ${h2}:00, ¿cuántos minutos hay en media hora?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: '30',
@@ -547,7 +616,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = isHalf ? `En el número 6 (y la horaria entre ${h} y ${h + 1})` : `En el número 12 (y la horaria en el ${h})`;
         return {
           id: qId,
-          prompt: `Observa el reloj análogo que marca las ${h}:${min === 0 ? '00' : '30'}. ¿Dónde apunta el minutero (manecilla larga)?`,
+          prompt: `Observa el reloj análogo que marca las ${h}:${min === 0 ? '00' : '30'}. ¿Dónde apunta el minutero?`,
           visualType: 'clock',
           visualData: { hour: h, minute: min, showDigitalBadge: false },
           questionType: 'multiple_choice',
@@ -566,7 +635,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = `Exactamente entre el ${h} y el ${h + 1}`;
         return {
           id: qId,
-          prompt: `En el reloj de manecillas que marca las ${h}:30 (${h} y media), ¿en qué parte de la esfera está la manecilla corta (horaria)?`,
+          prompt: `En el reloj de manecillas que marca las ${h}:30, ¿en qué parte de la esfera está la manecilla corta?`,
           visualType: 'clock',
           visualData: { hour: h, minute: 30, showDigitalBadge: false },
           questionType: 'multiple_choice',
@@ -1148,7 +1217,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const side = randInt(4, 15);
         return {
           id: qId,
-          prompt: `Observa el cuadrado de lado ${side} cm. ¿Cuánto mide su PERÍMETRO total (suma de los 4 lados)?`,
+          prompt: `Observa el cuadrado de lado ${side} cm. ¿Cuánto mide su PERÍMETRO total?`,
           visualType: 'geometry_shape',
           visualData: { shape: 'cuadrado', width: side, height: side, unit: 'cm' },
           questionType: 'numeric',
@@ -2263,7 +2332,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const cm = randInt(3, 28);
         return {
           id: qId,
-          prompt: `Un tornillo mide ${cm} centímetros (cm). ¿Cuántos milímetros (mm) mide? (1 cm = 10 mm)`,
+          prompt: `Un tornillo mide ${cm} centímetros (cm). ¿Cuántos milímetros (mm) mide?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(cm * 10),
@@ -2924,7 +2993,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else {
         return {
           id: qId,
-          prompt: `Para armar un porta-lápices cúbico SIN TAPA (5 caras cuadradas iguales) de arista ${a} cm, ¿cuántos cm² de madera se usan?`,
+          prompt: `Para armar un porta-lápices cúbico SIN TAPA de arista ${a} cm, ¿cuántos cm² de madera se usan?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(5 * a * a),
@@ -2956,7 +3025,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const lat = 2 * (l * h + w * h);
         return {
           id: qId,
-          prompt: `Un paralelepípedo mide ${l} cm de largo, ${w} cm de ancho y ${h} cm de alto. ¿Cuál es el área de sus 4 CARAS LATERALES solamente (sin base ni tapa) en cm²?`,
+          prompt: `Un paralelepípedo mide ${l} cm de largo, ${w} cm de ancho y ${h} cm de alto. ¿Cuál es el área de sus CARAS LATERALES en cm²?`,
           visualType: 'cube_prism',
           visualData: { kind: 'prism', length: l, width: w, height: h, unit: 'cm' },
           questionType: 'numeric',
@@ -2989,7 +3058,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const openArea = l * w + 2 * (l * h + w * h);
         return {
           id: qId,
-          prompt: `Se quiere forrar una caja SIN TAPA (5 caras) de largo ${l} cm, ancho ${w} cm y alto ${h} cm. ¿Cuántos cm² de papel se necesitan como mínimo?`,
+          prompt: `Se quiere forrar una caja SIN TAPA de largo ${l} cm, ancho ${w} cm y alto ${h} cm. ¿Cuántos cm² de papel se necesitan como mínimo?`,
           visualType: 'cube_prism',
           visualData: { kind: 'prism', length: l, width: w, height: h, unit: 'cm' },
           questionType: 'numeric',
@@ -3307,7 +3376,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const hrs = randInt(2, 6);
         return {
           id: qId,
-          prompt: `En un reloj análogo (360° en 12 horas, es decir 30° por hora), ¿qué ángulo forman las manecillas exactamente a las ${hrs}:00?`,
+          prompt: `En un reloj análogo, ¿qué ángulo forman las manecillas exactamente a las ${hrs}:00?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(hrs * 30),
@@ -3419,7 +3488,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const c = randInt(60, 100);
         return {
           id: qId,
-          prompt: `En un cuadrilátero (cuyos ángulos suman 360°), tres ángulos miden ${a}°, ${b}° y ${c}°. ¿Cuánto mide el cuarto ángulo (en grados)?`,
+          prompt: `En un cuadrilátero, tres ángulos miden ${a}°, ${b}° y ${c}°. ¿Cuánto mide el cuarto ángulo (en grados)?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(360 - a - b - c),
@@ -3488,7 +3557,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const h = randInt(4, 11);
         return {
           id: qId,
-          prompt: `Calcula el ÁREA de un paralelogramo (romboide) de base ${b} cm y altura ${h} cm (en cm²):`,
+          prompt: `Calcula el ÁREA de un romboide de base ${b} cm y altura ${h} cm (en cm²):`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'shape_2d', shape: 'paralelogramo', baseLabel: `${b} cm`, heightLabel: `${h} cm` },
           questionType: 'numeric',
@@ -3527,7 +3596,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const d = randInt(5, D - 2);
         return {
           id: qId,
-          prompt: `Un rombo (paralelogramo de lados iguales) tiene diagonales de ${D} cm y ${d} cm. ¿Cuál es su ÁREA (en cm²)?`,
+          prompt: `Un rombo tiene diagonales de ${D} cm y ${d} cm. ¿Cuál es su ÁREA (en cm²)?`,
           visualType: 'geometry_diagram',
           visualData: {
             kind: 'shape_2d',
@@ -3714,7 +3783,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const areaLat = Math.round(2 * 3.14 * r * h * 100) / 100;
         return {
           id: qId,
-          prompt: `Se quiere pegar una etiqueta alrededor del manto (área lateral) de un tarro cilíndrico de radio ${r} cm y altura ${h} cm. ¿Cuál es el ÁREA LATERAL del cilindro en cm²? (Usa π = 3,14)`,
+          prompt: `Se quiere pegar una etiqueta alrededor del manto de un tarro cilíndrico de radio ${r} cm y altura ${h} cm. ¿Cuál es el ÁREA LATERAL del cilindro en cm²? (Usa π = 3,14)`,
           visualType: 'cube_prism',
           visualData: { kind: 'cylinder', radius: r, height: h, unit: 'cm' },
           questionType: 'numeric',
@@ -3748,7 +3817,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const areaTotal = Math.round(2 * 3.14 * r * (r + h) * 100) / 100;
         return {
           id: qId,
-          prompt: `Calcula el ÁREA TOTAL (dos bases circulares + manto lateral) de un cilindro cerrado de radio ${r} cm y altura ${h} cm (en cm²). Usa π = 3,14:`,
+          prompt: `Calcula el ÁREA TOTAL de un cilindro cerrado de radio ${r} cm y altura ${h} cm (en cm²). Usa π = 3,14:`,
           visualType: 'cube_prism',
           visualData: { kind: 'cylinder', radius: r, height: h, unit: 'cm' },
           questionType: 'numeric',

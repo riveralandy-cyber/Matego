@@ -172,7 +172,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const total = 10 + u;
         return {
           id: qId,
-          prompt: `Observa los dos grupos de ${obj.plural}: 1 decena (10) en el Grupo A y ${u} en el Grupo B. ¿Cuántas ${obj.plural} hay en total?`,
+          prompt: `Observa los dos grupos de ${obj.plural}: 1 decena en el Grupo A y ${u} en el Grupo B. ¿Cuántas ${obj.plural} hay en total?`,
           visualType: 'object_collection',
           visualData: {
             item: obj.item,
@@ -309,7 +309,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const nextNum = count + 1;
         return {
           id: qId,
-          prompt: `Cuenta las ${obj.plural} del dibujo. ¿Cuál es el número que viene justo DESPUÉS (sucesor) de esa cantidad?`,
+          prompt: `Cuenta las ${obj.plural} del dibujo. ¿Cuál es el número que viene justo DESPUÉS de esa cantidad?`,
           visualType: 'object_collection',
           visualData: { item: obj.item, count, layout: 'grid' },
           questionType: 'multiple_choice',
@@ -339,7 +339,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `Observa los bloques multibase (1 barra de 10 y ${u} cubito${u === 1 ? '' : 's'} de 1). ¿Qué número representan en total?`,
+          prompt: `Observa los bloques multibase. ¿Qué número representan en total?`,
           visualType: 'base_ten_blocks',
           visualData: { tens: 1, ones: u, showPlaceLabels: true },
           questionType: 'numeric',
@@ -352,7 +352,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 1) {
         return {
           id: qId,
-          prompt: `${name} agrupó 10 ${obj.plural} en una caja (1 decena) y dejó ${u} suelta${u === 1 ? '' : 's'}. ¿Cuántas ${obj.plural} hay en total?`,
+          prompt: `${name} agrupó 10 ${obj.plural} en una caja y dejó ${u} suelta${u === 1 ? '' : 's'}. ¿Cuántas ${obj.plural} hay en total?`,
           visualType: 'object_collection',
           visualData: {
             item: obj.item,
@@ -891,7 +891,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const neededOnes = n - haveD * 10;
         return {
           id: qId,
-          prompt: `En un taller con material multibase, ${name} solo tiene ${haveD} barra${haveD === 1 ? '' : 's'} de decena (de 10) y bastantes cubitos de unidad (de 1). Para representar el número "${words}", ¿cuántos cubitos de unidad necesitará usar junto a esas barras?`,
+          prompt: `En un taller con material multibase, ${name} solo tiene ${haveD} barra${haveD === 1 ? '' : 's'} de decena y cubitos de unidad. Para representar el número "${words}", ¿cuántos cubitos de unidad necesitará usar junto a esas barras?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(neededOnes),
@@ -1339,7 +1339,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const n = th * 1000 + h * 100 + t * 10 + o;
         return {
           id: qId,
-          prompt: `Observa los bloques base 10 (cubos de 1.000, placas de 100, barras de 10 y cubitos de 1). ¿Qué número representan en total?`,
+          prompt: `Observa los bloques base 10. ¿Qué número representan en total?`,
           visualType: 'base_ten_blocks',
           visualData: { thousands: th, hundreds: h, tens: t, ones: o, showPlaceLabels: true },
           questionType: 'numeric',
@@ -1801,7 +1801,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const badSeq = seq.map((n, i) => (i === 2 ? wrongVal : n));
         return {
           id: qId,
-          prompt: `En la secuencia ${badSeq.join(', ')} hay un número que NO sigue el patrón (+${step}). ¿Cuál es el número equivocado?`,
+          prompt: `En la secuencia ${badSeq.join(', ')} hay un número que NO sigue el patrón. ¿Cuál es el número equivocado?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(String(wrongVal), [String(badSeq[0]), String(badSeq[1]), String(badSeq[3])]),
@@ -1812,6 +1812,614 @@ const GENERATORS: Record<string, OAGenFn> = {
           categoryLabel: 'Nivel 3: Detectar Error en Patrón',
         };
       }
+    }
+  },
+
+  // =========================================================
+  // 1° BÁSICO OA 12: Igualdad y desigualdad en balanzas (0 al 20, sin ecuaciones lineales)
+  // =========================================================
+  '1_basico::OA 12': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+
+    const producePool = [
+      { glyph: 'tomate', label: 'Tomate', article: 'un tomate' },
+      { glyph: 'zanahoria', label: 'Zanahoria', article: 'una zanahoria' },
+      { glyph: 'manzana', label: 'Manzana', article: 'una manzana' },
+      { glyph: 'platano', label: 'Plátano', article: 'un plátano' },
+      { glyph: 'naranja', label: 'Naranja', article: 'una naranja' },
+    ];
+
+    const compareObjectsPool = [
+      { glyph: 'manzana', plural: 'manzanas' },
+      { glyph: 'platano', plural: 'plátanos' },
+      { glyph: 'cubo_morado', plural: 'cubos morados' },
+      { glyph: 'zanahoria', plural: 'zanahorias' },
+      { glyph: 'tomate', plural: 'tomates' },
+      { glyph: 'cubo_unidad', plural: 'cubos amarillos' },
+    ];
+
+    if (level === 'facil') {
+      const sub = absV % 6;
+      if (sub === 0) {
+        // Igualdad o desigualdad observando bolitas en la balanza
+        const isEqual = absV % 12 < 6;
+        const leftDots = randInt(4, 12);
+        const delta = isEqual ? 0 : randChoice([-3, -2, 2, 3]);
+        const rightDots = Math.max(2, Math.min(14, leftDots + delta));
+        const op: '=' | '<' | '>' = leftDots === rightDots ? '=' : leftDots < rightDots ? '<' : '>';
+        const ans = leftDots === rightDots ? 'Igualdad' : 'Desigualdad';
+        return {
+          id: qId,
+          prompt: 'Observa las bolitas en los platillos de la balanza. ¿Hay igualdad o desigualdad?',
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'dots',
+            leftDots,
+            rightDots,
+            operator: op,
+            hideSymbol: true,
+            hideCaption: true,
+          },
+          questionType: 'multiple_choice',
+          options: ['Igualdad', 'Desigualdad'],
+          correctAnswer: ans,
+          explanation:
+            leftDots === rightDots
+              ? `Ambos platillos tienen ${leftDots} bolitas y la balanza está equilibrada: hay igualdad.`
+              : `El platillo izquierdo tiene ${leftDots} bolitas y el derecho ${rightDots}, por lo que la balanza está inclinada: hay desigualdad.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Igualdad o Desigualdad en Balanza',
+        };
+      }
+      if (sub === 1) {
+        // Equivalencia concreta con cubos unidad (1 cubo = 1 unidad)
+        const item = producePool[Math.floor(absV / 6) % producePool.length];
+        const unitCount = randInt(3, 9);
+        return {
+          id: qId,
+          prompt: `Observa la balanza en equilibrio. Si cada cubo vale 1 unidad, ¿a cuántas unidades equivale ${item.article}?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'unit_equivalence',
+            itemGlyph: item.glyph,
+            itemLabel: item.label,
+            unitCount,
+            unitGlyph: 'cubo_unidad',
+            operator: '=',
+          },
+          questionType: 'numeric',
+          correctAnswer: String(unitCount),
+          explanation: `En el platillo derecho hay ${unitCount} cubos unidad que equilibran ${item.article}, por lo tanto equivale a ${unitCount} unidades.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Equivalencia con Cubos Unidad',
+        };
+      }
+      if (sub === 2) {
+        // Contar elementos concretos en cada platillo y elegir <, > o =
+        const obj = compareObjectsPool[Math.floor(absV / 6) % compareObjectsPool.length];
+        const leftCount = randInt(2, 7);
+        const relType = Math.floor(absV / 6) % 3; // 0: =, 1: >, 2: <
+        const rightCount =
+          relType === 0
+            ? leftCount
+            : relType === 1
+            ? Math.max(1, leftCount - randInt(1, Math.min(3, leftCount - 1)))
+            : Math.min(9, leftCount + randInt(1, 3));
+        const op: '=' | '<' | '>' = leftCount === rightCount ? '=' : leftCount < rightCount ? '<' : '>';
+        return {
+          id: qId,
+          prompt: `Cuenta los ${obj.plural} en cada platillo de la balanza. ¿Qué símbolo debe ir en el recuadro del centro?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'concrete_compare',
+            leftItem: obj.glyph,
+            rightItem: obj.glyph,
+            leftCount,
+            rightCount,
+            operator: op,
+            showBoxes: true,
+            leftBoxLabel: '',
+            centerBoxLabel: '?',
+            rightBoxLabel: '',
+            hideCaption: true,
+          },
+          questionType: 'multiple_choice',
+          options: ['<', '>', '='],
+          correctAnswer: op,
+          explanation: `A la izquierda hay ${leftCount} y a la derecha ${rightCount}, por lo tanto ${leftCount} ${op} ${rightCount}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Comparar con <, > o =',
+        };
+      }
+      if (sub === 3) {
+        // Interactivo balance_dots_builder (ámbito 4 al 10)
+        const fixedCount = randInt(5, 10);
+        const initialOtherCount = absV % 8 === 3 ? 0 : randInt(1, fixedCount - 2);
+        const fixedSide = absV % 2 === 0 ? 'left' : 'right';
+        return {
+          id: qId,
+          prompt: 'Agrega las bolitas que faltan en el platillo para que la balanza quede EQUILIBRADA.',
+          visualType: 'balance_dots_builder',
+          visualData: {
+            fixedSide,
+            fixedCount,
+            initialOtherCount,
+          },
+          questionType: 'balance_dots_builder',
+          correctAnswer: String(fixedCount - initialOtherCount),
+          explanation: `Había ${fixedCount} bolitas en un platillo y ${initialOtherCount} en el otro, por lo que faltaban ${fixedCount - initialOtherCount} bolitas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Equilibrar Balanza Interactiva',
+        };
+      }
+      if (sub === 4) {
+        // ¿Qué platillo tiene más / menos bolitas?
+        const askMore = absV % 12 < 6;
+        const small = randInt(3, 8);
+        const big = small + randInt(2, 5);
+        const leftHeavy = (absV * 3) % 2 === 0;
+        const leftDots = leftHeavy ? big : small;
+        const rightDots = leftHeavy ? small : big;
+        const op: '<' | '>' = leftHeavy ? '>' : '<';
+        const targetPan = askMore
+          ? leftHeavy
+            ? 'El platillo izquierdo'
+            : 'El platillo derecho'
+          : leftHeavy
+          ? 'El platillo derecho'
+          : 'El platillo izquierdo';
+        return {
+          id: qId,
+          prompt: `Observa la balanza inclinada. ¿Qué platillo tiene ${askMore ? 'MÁS' : 'MENOS'} bolitas?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'dots',
+            leftDots,
+            rightDots,
+            operator: op,
+            hideSymbol: true,
+            hideCaption: true,
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(targetPan, ['El platillo izquierdo', 'El platillo derecho', 'Tienen la misma cantidad']),
+          correctAnswer: targetPan,
+          explanation: `El platillo izquierdo tiene ${leftDots} bolitas y el derecho ${rightDots}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Desequilibrio en la Balanza',
+        };
+      }
+      // sub === 5: ¿Cuántas bolitas faltan para equilibrar?
+      const fixed = randInt(5, 11);
+      const initial = randInt(1, fixed - 2);
+      const leftFixed = absV % 2 === 0;
+      const leftDots = leftFixed ? fixed : initial;
+      const rightDots = leftFixed ? initial : fixed;
+      const missing = fixed - initial;
+      return {
+        id: qId,
+        prompt: 'Observa las bolitas de ambos platillos. ¿Cuántas bolitas faltan en el platillo más liviano para que la balanza quede EQUILIBRADA?',
+        visualType: 'balance_equation',
+        visualData: {
+          mode: 'dots',
+          leftDots,
+          rightDots,
+          operator: leftFixed ? '>' : '<',
+          hideSymbol: true,
+          hideCaption: true,
+        },
+        questionType: 'numeric',
+        correctAnswer: String(missing),
+        explanation: `El platillo pesado tiene ${fixed} bolitas y el otro tiene ${initial}. Faltan ${fixed} − ${initial} = ${missing} bolitas.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 1: Completar Balanza',
+      };
+    } else if (level === 'medio') {
+      const sub = absV % 6;
+      if (sub === 0) {
+        // Interactivo balance_dots_builder (ámbito 8 al 16)
+        const fixedCount = randInt(9, 16);
+        const initialOtherCount = randInt(2, fixedCount - 3);
+        const fixedSide = absV % 2 === 0 ? 'left' : 'right';
+        return {
+          id: qId,
+          prompt: `Completa las bolitas que faltan para equilibrar la balanza con ${fixedCount} bolitas en cada platillo.`,
+          visualType: 'balance_dots_builder',
+          visualData: {
+            fixedSide,
+            fixedCount,
+            initialOtherCount,
+          },
+          questionType: 'balance_dots_builder',
+          correctAnswer: String(fixedCount - initialOtherCount),
+          explanation: `Para igualar ${fixedCount} bolitas partiendo desde ${initialOtherCount}, se deben agregar ${fixedCount - initialOtherCount}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Equilibrar Balanza Interactiva',
+        };
+      }
+      if (sub === 1) {
+        // Expresión simbólica completa (<, >, =) contando objetos concretos
+        const obj = compareObjectsPool[Math.floor(absV / 6) % compareObjectsPool.length];
+        const leftCount = randInt(2, 9);
+        const modeRel = Math.floor(absV / 6) % 3;
+        const rightCount =
+          modeRel === 0
+            ? leftCount
+            : modeRel === 1
+            ? Math.max(1, leftCount - randInt(1, Math.min(4, leftCount - 1)))
+            : Math.min(10, leftCount + randInt(1, 4));
+        const op: '=' | '<' | '>' = leftCount === rightCount ? '=' : leftCount < rightCount ? '<' : '>';
+        const correctExpr = `${leftCount} ${op} ${rightCount}`;
+        const candidates = [
+          `${leftCount} ${op === '<' ? '>' : '<'} ${rightCount}`,
+          `${leftCount} ${op === '=' ? '>' : '='} ${rightCount}`,
+          `${rightCount} ${op === '=' ? '<' : op} ${leftCount}`,
+          `${leftCount + 1} ${op} ${rightCount}`,
+        ].filter(c => c !== correctExpr);
+        return {
+          id: qId,
+          prompt: `Cuenta los ${obj.plural} en cada lado de la balanza. ¿Cuál comparación representa correctamente lo que muestra?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'concrete_compare',
+            leftItem: obj.glyph,
+            rightItem: obj.glyph,
+            leftCount,
+            rightCount,
+            operator: op,
+            showBoxes: true,
+            leftBoxLabel: '',
+            centerBoxLabel: '?',
+            rightBoxLabel: '',
+            hideCaption: true,
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(correctExpr, candidates),
+          correctAnswer: correctExpr,
+          explanation: `El platillo izquierdo tiene ${leftCount} ${obj.plural} y el derecho tiene ${rightCount}, por eso se escribe ${correctExpr}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Escritura Simbólica en Balanza',
+        };
+      }
+      if (sub === 2) {
+        // Representación simbólica de igualdad con "=" usando grupos de bolitas en la balanza
+        const a = randInt(3, 8);
+        const b = randInt(2, 7);
+        const total = a + b;
+        const eqStr = `${a} + ${b} = ${total}`;
+        const w1 = `${a} + ${b} = ${total + 2}`;
+        const w2 = `${a} + ${Math.max(1, b - 1)} = ${total}`;
+        const w3 = `${total} + ${b} = ${a}`;
+        return {
+          id: qId,
+          prompt: 'Observa la balanza en equilibrio con bolitas azules y verdes a la izquierda. ¿Qué igualdad numérica representa lo que muestra la balanza?',
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'dots',
+            leftGroups: [a, b],
+            rightDots: total,
+            operator: '=',
+            hideCaption: true,
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(eqStr, [w1, w2, w3]),
+          correctAnswer: eqStr,
+          explanation: `En el platillo izquierdo hay ${a} bolitas azules y ${b} verdes, que equivalen a ${total} bolitas en el platillo derecho: ${eqStr}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Registro Simbólico en Balanza',
+        };
+      }
+      if (sub === 3) {
+        // Alternar entre cubos unidad (7..12) y equivalencia directa desde balanzas múltiples
+        if (Math.floor(absV / 6) % 2 === 0) {
+          const item = producePool[Math.floor(absV / 6) % producePool.length];
+          const unitCount = randInt(7, 12);
+          return {
+            id: qId,
+            prompt: `Observa la balanza en equilibrio. Si cada cubo equivale a 1 unidad, ¿cuántas unidades pesa ${item.article}?`,
+            visualType: 'balance_equation',
+            visualData: {
+              mode: 'unit_equivalence',
+              itemGlyph: item.glyph,
+              itemLabel: item.label,
+              unitCount,
+              unitGlyph: 'cubo_unidad',
+              operator: '=',
+            },
+            questionType: 'numeric',
+            correctAnswer: String(unitCount),
+            explanation: `Hay ${unitCount} cubos unidad equilibrando ${item.article}, así que pesa ${unitCount} unidades.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Equivalencia con Cubos Unidad',
+          };
+        }
+        const sets = [
+          [producePool[2], producePool[3], producePool[4]], // manzana, platano, naranja
+          [producePool[0], producePool[1], producePool[2]], // tomate, zanahoria, manzana
+        ];
+        const chosenSet = sets[Math.floor(absV / 12) % sets.length];
+        const counts = shuffle([randInt(2, 4), randInt(5, 7), randInt(8, 10)]);
+        const scales = chosenSet.map((it, idx) => ({
+          itemGlyph: it.glyph,
+          itemLabel: it.label,
+          ballCount: counts[idx],
+          ballColor: idx === 0 ? '#ec4899' : idx === 1 ? '#0ea5e9' : '#8b5cf6',
+        }));
+        const targetIdx = absV % 3;
+        const targetItem = chosenSet[targetIdx];
+        const targetBalls = counts[targetIdx];
+        return {
+          id: qId,
+          prompt: `Observa las tres balanzas en equilibrio. ¿A cuántas bolitas equivale ${targetItem.article}?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'multi_equivalence',
+            scales,
+            hideCaption: true,
+          },
+          questionType: 'numeric',
+          correctAnswer: String(targetBalls),
+          explanation: `En la balanza de ${targetItem.label.toLowerCase()} hay ${targetBalls} bolitas en equilibrio.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Equivalencias en Balanzas',
+        };
+      }
+      if (sub === 4) {
+        // Igualdad o Desigualdad con grupos combinados (0 al 20)
+        const a = randInt(3, 9);
+        const b = randInt(2, 8);
+        const sumL = a + b;
+        const isEqual = absV % 12 < 6;
+        const c = randInt(2, Math.min(9, sumL - 1));
+        const dBase = sumL - c;
+        const d = isEqual ? dBase : Math.max(1, dBase + (absV % 2 === 0 ? 2 : -2));
+        const sumR = c + d;
+        const op: '=' | '<' | '>' = sumL === sumR ? '=' : sumL < sumR ? '<' : '>';
+        const ans = sumL === sumR ? 'Igualdad' : 'Desigualdad';
+        return {
+          id: qId,
+          prompt: 'Cuenta las bolitas de ambos grupos en cada platillo. ¿Esta balanza representa una igualdad o una desigualdad?',
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'dots',
+            leftGroups: [a, b],
+            rightGroups: [c, d],
+            operator: op,
+            hideSymbol: true,
+            hideCaption: true,
+          },
+          questionType: 'multiple_choice',
+          options: ['Igualdad', 'Desigualdad'],
+          correctAnswer: ans,
+          explanation: `Izquierda: ${a} + ${b} = ${sumL} bolitas. Derecha: ${c} + ${d} = ${sumR} bolitas. Por lo tanto hay ${ans.toLowerCase()}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Comparar Grupos en Balanza',
+        };
+      }
+      // sub === 5: ¿Cuántas bolitas quitar del platillo más pesado para equilibrar?
+      const small = randInt(4, 9);
+      const diff = randInt(3, 7);
+      const big = small + diff;
+      const leftHeavy = absV % 2 === 0;
+      return {
+        id: qId,
+        prompt: `La balanza tiene ${leftHeavy ? big : small} bolitas a la izquierda y ${leftHeavy ? small : big} a la derecha. ¿Cuántas bolitas habría que QUITAR del platillo más pesado para equilibrarla?`,
+        visualType: 'balance_equation',
+        visualData: {
+          mode: 'dots',
+          leftDots: leftHeavy ? big : small,
+          rightDots: leftHeavy ? small : big,
+          operator: leftHeavy ? '>' : '<',
+          hideSymbol: true,
+          hideCaption: true,
+        },
+        questionType: 'numeric',
+        correctAnswer: String(diff),
+        explanation: `Si quitamos ${big} − ${small} = ${diff} bolitas del lado pesado, ambos platillos quedan con ${small}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 2: Equilibrar Quitando Bolitas',
+      };
+    } else {
+      const sub = absV % 6;
+      if (sub === 0) {
+        // Comparación aditiva entre balanzas ("bolitas MÁS que" / "bolitas MENOS que")
+        const chosenSet =
+          Math.floor(absV / 6) % 2 === 0
+            ? [producePool[2], producePool[3], producePool[4]] // Manzana, Plátano, Naranja
+            : [producePool[0], producePool[1], producePool[2]]; // Tomate, Zanahoria, Manzana
+        const vals = shuffle([randInt(2, 4), randInt(5, 7), randInt(8, 10)]);
+        const scales = chosenSet.map((it, idx) => ({
+          itemGlyph: it.glyph,
+          itemLabel: it.label,
+          ballCount: vals[idx],
+          ballColor: idx === 0 ? '#ec4899' : idx === 1 ? '#0ea5e9' : '#8b5cf6',
+        }));
+        const idxA = absV % 3;
+        const idxB = (idxA + 1) % 3;
+        const valA = vals[idxA];
+        const valB = vals[idxB];
+        const heavyItem = valA > valB ? chosenSet[idxA] : chosenSet[idxB];
+        const lightItem = valA > valB ? chosenSet[idxB] : chosenSet[idxA];
+        const heavyVal = Math.max(valA, valB);
+        const lightVal = Math.min(valA, valB);
+        const diff = heavyVal - lightVal;
+        const askMore = Math.floor(absV / 6) % 2 === 0;
+        return {
+          id: qId,
+          prompt: askMore
+            ? `Observa las equivalencias de las balanzas. ¿Cuántas bolitas MÁS pesa ${heavyItem.article} que ${lightItem.article}?`
+            : `Observa las equivalencias de las balanzas. ¿Cuántas bolitas MENOS pesa ${lightItem.article} que ${heavyItem.article}?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'multi_equivalence',
+            scales,
+            hideCaption: true,
+          },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `${heavyItem.label} equivale a ${heavyVal} bolitas y ${lightItem.label} a ${lightVal} bolitas. La diferencia es ${heavyVal} − ${lightVal} = ${diff} bolitas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparar Equivalencias en Balanzas',
+        };
+      }
+      if (sub === 1) {
+        // Combinar dos objetos de las balanzas (suma hasta 19)
+        const chosenSet = [producePool[2], producePool[3], producePool[4]];
+        const vals = shuffle([randInt(3, 5), randInt(6, 7), randInt(8, 10)]);
+        const scales = chosenSet.map((it, idx) => ({
+          itemGlyph: it.glyph,
+          itemLabel: it.label,
+          ballCount: vals[idx],
+          ballColor: idx === 0 ? '#ec4899' : idx === 1 ? '#0ea5e9' : '#8b5cf6',
+        }));
+        const idxA = absV % 3;
+        const idxB = (idxA + 2) % 3;
+        const total = vals[idxA] + vals[idxB];
+        return {
+          id: qId,
+          prompt: `Observa las balanzas en equilibrio. Si pones ${chosenSet[idxA].article} y ${chosenSet[idxB].article} juntos en un platillo, ¿cuántas bolitas se necesitan para equilibrar la balanza?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'multi_equivalence',
+            scales,
+            hideCaption: true,
+          },
+          questionType: 'numeric',
+          correctAnswer: String(total),
+          explanation: `${chosenSet[idxA].label} equivale a ${vals[idxA]} bolitas y ${chosenSet[idxB].label} a ${vals[idxB]} bolitas: ${vals[idxA]} + ${vals[idxB]} = ${total} bolitas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Sumar Equivalencias',
+        };
+      }
+      if (sub === 2) {
+        // Cumplir desigualdad simbólica en balanza (tipo 3 < 10, 7 > 4, 9 < 12)
+        const leftVal = randInt(4, 10);
+        const wantGt = absV % 2 === 0;
+        const op: '>' | '<' = wantGt ? '>' : '<';
+        const validAns = wantGt
+          ? Math.max(1, leftVal - randInt(2, Math.min(4, leftVal - 1)))
+          : Math.min(18, leftVal + randInt(2, 5));
+        const bad1 = leftVal;
+        const bad2 = wantGt ? Math.min(18, leftVal + randInt(1, 3)) : Math.max(1, leftVal - randInt(1, 2));
+        const bad3 = wantGt ? Math.min(19, leftVal + randInt(4, 6)) : Math.max(0, leftVal - 3);
+        return {
+          id: qId,
+          prompt: `Para que se cumpla la desigualdad mostrada en los recuadros sobre la balanza, ¿qué número puede ir en el lugar de "?"?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'concrete_compare',
+            leftItem: 'cubo_unidad',
+            rightItem: 'cubo_unidad',
+            leftCount: leftVal,
+            rightCount: 0,
+            operator: op,
+            showBoxes: true,
+            leftBoxLabel: String(leftVal),
+            centerBoxLabel: op,
+            rightBoxLabel: '?',
+            hideCaption: true,
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(validAns), [String(bad1), String(bad2), String(bad3)]),
+          correctAnswer: String(validAns),
+          explanation: wantGt
+            ? `El símbolo ">" indica que ${leftVal} debe ser mayor que el número elegido: ${leftVal} > ${validAns}.`
+            : `El símbolo "<" indica que ${leftVal} debe ser menor que el número elegido: ${leftVal} < ${validAns}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Completar Desigualdades',
+        };
+      }
+      if (sub === 3) {
+        // Restaurar el equilibrio
+        const base = randInt(5, 11);
+        const extra = randInt(2, 7);
+        return {
+          id: qId,
+          prompt: `${name} tenía una balanza equilibrada con ${base} bolitas en cada platillo. Luego agregó ${extra} bolitas más en el platillo izquierdo. ¿Cuántas bolitas debe agregar ahora en el platillo derecho para volver a equilibrarla?`,
+          visualType: 'balance_equation',
+          visualData: {
+            mode: 'dots',
+            leftGroups: [base, extra],
+            rightDots: base,
+            operator: '>',
+            hideSymbol: true,
+            hideCaption: true,
+          },
+          questionType: 'numeric',
+          correctAnswer: String(extra),
+          explanation: `Como antes estaban equilibradas, basta agregar la misma cantidad (${extra} bolitas) en el platillo derecho.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Restaurar el Equilibrio',
+        };
+      }
+      if (sub === 4) {
+        // Interactivo balance_dots_builder (11 al 19)
+        const fixedCount = randInt(11, 19);
+        const initialOtherCount = randInt(4, fixedCount - 3);
+        const fixedSide = absV % 2 === 0 ? 'left' : 'right';
+        return {
+          id: qId,
+          prompt: `${name} debe igualar ambos platillos de la balanza hasta llegar a ${fixedCount} bolitas en cada lado. Agrega en la balanza las bolitas que faltan.`,
+          visualType: 'balance_dots_builder',
+          visualData: {
+            fixedSide,
+            fixedCount,
+            initialOtherCount,
+          },
+          questionType: 'balance_dots_builder',
+          correctAnswer: String(fixedCount - initialOtherCount),
+          explanation: `Para pasar de ${initialOtherCount} a ${fixedCount} bolitas se agregan ${fixedCount - initialOtherCount}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Igualar Platillos en Balanza',
+        };
+      }
+      // sub === 5: Análisis de equilibrio (qué acción NO logra equilibrar)
+      const leftC = randInt(9, 15);
+      const rightC = randInt(4, leftC - 2);
+      const diff = leftC - rightC;
+      const ans = `Agregar ${diff + 2} bolitas al platillo derecho`;
+      return {
+        id: qId,
+        prompt: `Una balanza tiene ${leftC} bolitas a la izquierda y ${rightC} a la derecha. ¿Cuál de estas acciones NO logra equilibrar la balanza?`,
+        visualType: 'balance_equation',
+        visualData: {
+          mode: 'dots',
+          leftDots: leftC,
+          rightDots: rightC,
+          operator: '>',
+          hideSymbol: true,
+          hideCaption: true,
+        },
+        questionType: 'multiple_choice',
+        options: uniqueMcOptions(ans, [
+          `Agregar ${diff} bolitas al platillo derecho`,
+          `Quitar ${diff} bolitas del platillo izquierdo`,
+          `Dejar ${leftC} bolitas en cada platillo`,
+        ]),
+        correctAnswer: ans,
+        explanation: `Solo faltan ${diff} bolitas; si agregamos ${diff + 2} se pasará y seguirá desequilibrada.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: 'Nivel 3: Análisis de Equilibrio',
+      };
     }
   },
 
@@ -1985,6 +2593,1899 @@ const GENERATORS: Record<string, OAGenFn> = {
   },
 
   // =========================================================
+  // 1° BÁSICO OA 09: Adición y sustracción de números del 0 al 20
+  // - SIN reserva ni canje (la reserva/canje aparece en 3° Básico)
+  // - Nivel 1: 100% vertical, sin mezclar sumas y restas juntas
+  // - Nivel 2 y 3: mezcla equilibrada entre formato horizontal y vertical
+  // =========================================================
+  '1_basico::OA 09': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+
+    const make1BAddUnder10 = () => {
+      const a = randInt(1, 7);
+      const b = randInt(1, 9 - a);
+      return { a, b, sum: a + b };
+    };
+
+    const make1BSubUnder10 = () => {
+      const a = randInt(3, 9);
+      const b = randInt(1, a - 1);
+      return { a, b, diff: a - b };
+    };
+
+    const make1BAddUpTo19 = () => {
+      const u1 = randInt(0, 7);
+      const u2 = randInt(1, 9 - u1);
+      const a = 10 + u1;
+      const b = u2;
+      return { a, b, sum: a + b };
+    };
+
+    const make1BSubUpTo19 = () => {
+      const u1 = randInt(2, 9);
+      const u2 = randInt(1, u1 - 1);
+      const a = 10 + u1;
+      const b = absV % 2 === 0 ? u2 : 10 + u2;
+      return { a, b, diff: a - b };
+    };
+
+    const build1BDistractors = (correct: number): string[] => {
+      const candidates = [correct + 1, correct - 1, correct + 2, correct - 2, correct + 10, correct - 10]
+        .filter(x => x >= 0 && x <= 20 && x !== correct);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 3) {
+        const extra = randInt(1, 19);
+        if (extra !== correct && !unique.includes(extra)) unique.push(extra);
+      }
+      return unique.slice(0, 3).map(String);
+    };
+
+    if (level === 'facil') {
+      const arch = absV % 6;
+      if (arch === 0) {
+        const { a, b, sum } = make1BAddUnder10();
+        return {
+          id: qId,
+          prompt: `Calcula la siguiente adición vertical (hasta 9):`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else if (arch === 1) {
+        const { a, b, diff } = make1BSubUnder10();
+        return {
+          id: qId,
+          prompt: `Resuelve esta sustracción vertical (hasta 9):`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      } else if (arch === 2) {
+        const { a, b, sum } = make1BAddUpTo19();
+        return {
+          id: qId,
+          prompt: `Resuelve la adición vertical (del 10 al 19):`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `Sumamos unidades y mantenemos la decena: ${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical hasta 20',
+        };
+      } else if (arch === 3) {
+        const { a, b, diff } = make1BSubUpTo19();
+        return {
+          id: qId,
+          prompt: `Calcula la sustracción vertical (hasta 20):`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Restamos en cada columna: ${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical hasta 20',
+        };
+      } else if (arch === 4) {
+        const { a, b, sum } = make1BAddUpTo19();
+        return {
+          id: qId,
+          prompt: `Observa la adición vertical y elige la respuesta correcta:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(sum), build1BDistractors(sum)),
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else {
+        const { a, b, diff } = make1BSubUpTo19();
+        return {
+          id: qId,
+          prompt: `Observa la sustracción vertical y selecciona el resultado:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(diff), build1BDistractors(diff)),
+          correctAnswer: String(diff),
+          explanation: `${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      }
+    } else if (level === 'medio') {
+      const arch = absV % 6;
+      if (arch === 0) {
+        // VERTICAL: suma sin reserva (10..19)
+        const { a, b, sum } = make1BAddUpTo19();
+        return {
+          id: qId,
+          prompt: `Calcula la siguiente adición vertical sumando unidades y decenas:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Adición Vertical',
+        };
+      } else if (arch === 1) {
+        // HORIZONTAL: sumando faltante sin reserva
+        const { a, b, sum } = make1BAddUpTo19();
+        const hideFirst = Math.floor(absV / 6) % 2 === 0;
+        return {
+          id: qId,
+          prompt: hideFirst
+            ? `¿Qué número falta al inicio de la suma horizontal?`
+            : `¿Qué número falta en la casilla para completar la suma horizontal?`,
+          context: hideFirst ? `[ ? ] + ${b} = ${sum}` : `${a} + [ ? ] = ${sum}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(hideFirst ? a : b),
+          explanation: hideFirst ? `${sum} − ${b} = ${a}.` : `${sum} − ${a} = ${b}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Sumando Faltante (Horizontal)',
+        };
+      } else if (arch === 2) {
+        // VERTICAL: resta sin canje (12..19)
+        const { a, b, diff } = make1BSubUpTo19();
+        return {
+          id: qId,
+          prompt: `Resuelve la sustracción vertical restando unidades y decenas:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Sustracción Vertical',
+        };
+      } else if (arch === 3) {
+        // HORIZONTAL: cálculo directo o término faltante en resta (sin canje)
+        const { a, b, diff } = make1BSubUpTo19();
+        const mode = Math.floor(absV / 6) % 3;
+        if (mode === 0) {
+          return {
+            id: qId,
+            prompt: `Calcula de manera horizontal la siguiente sustracción:`,
+            context: `${a} − ${b} = ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(diff),
+            explanation: `${a} − ${b} = ${diff}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustracción (Horizontal)',
+          };
+        } else if (mode === 1) {
+          return {
+            id: qId,
+            prompt: `¿Qué número falta en el recuadro de la resta horizontal?`,
+            context: `${a} − [ ? ] = ${diff}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(b),
+            explanation: `${a} − ${diff} = ${b}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustraendo Faltante (Horizontal)',
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `Encuentra el número inicial en la resta horizontal:`,
+            context: `[ ? ] − ${b} = ${diff}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(a),
+            explanation: `${diff} + ${b} = ${a}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Minuendo Faltante (Horizontal)',
+          };
+        }
+      } else if (arch === 4) {
+        // VERTICAL: dígito oculto en las unidades (sin reserva ni canje)
+        const isAdd = Math.floor(absV / 6) % 2 === 0;
+        if (isAdd) {
+          const { a, b, sum } = make1BAddUpTo19();
+          return {
+            id: qId,
+            prompt: `Observa la suma vertical. ¿Qué dígito (0 al 9) va en la casilla [?]?`,
+            visualType: 'vertical_operation',
+            visualData: { operator: '+', top: '1?', bottom: b, result: sum, showPlaceHeaders: true, minCols: 2 },
+            questionType: 'numeric',
+            correctAnswer: String(a % 10),
+            explanation: `Como ${sum} − ${b} = ${a}, el dígito de las unidades es ${a % 10}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Dígito Oculto (Vertical)',
+          };
+        } else {
+          const u1 = randInt(3, 9);
+          const a = 10 + u1;
+          const b = randInt(1, u1 - 1);
+          const diff = a - b;
+          return {
+            id: qId,
+            prompt: `Observa la resta vertical. ¿Qué dígito (0 al 9) va en la casilla [?]?`,
+            visualType: 'vertical_operation',
+            visualData: { operator: '−', top: '1?', bottom: b, result: diff, showPlaceHeaders: true, minCols: 2 },
+            questionType: 'numeric',
+            correctAnswer: String(u1),
+            explanation: `Como ${diff} + ${b} = ${a}, el dígito de las unidades es ${u1}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Dígito Oculto (Vertical)',
+          };
+        }
+      } else {
+        // HORIZONTAL: cálculo con alternativas (sin reserva)
+        const { a, b, sum } = make1BAddUpTo19();
+        return {
+          id: qId,
+          prompt: `Resuelve horizontalmente la siguiente adición:`,
+          context: `${a} + ${b} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(sum), build1BDistractors(sum)),
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Adición (Horizontal)',
+        };
+      }
+    } else {
+      // NIVEL 3: Problemas cotidianos (0..20, sin reserva ni canje), mezcla vertical y horizontal
+      const arch = absV % 6;
+      if (arch === 0) {
+        const { a, b, sum } = make1BAddUpTo19();
+        return {
+          id: qId,
+          prompt: `En un árbol del patio había ${a} pajaritos y llegaron ${b} más. Resuelve la suma vertical para saber cuántos pajaritos hay en total:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum} pajaritos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Adición (Vertical)',
+        };
+      } else if (arch === 1) {
+        const { a: total, b: given, diff: left } = make1BSubUpTo19();
+        return {
+          id: qId,
+          prompt: `${name} tenía ${total} láminas y le regaló ${given} a su amigo. ¿Cuántas láminas le quedaron?`,
+          context: `${total} − ${given} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(left),
+          explanation: `${total} − ${given} = ${left} láminas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Sustracción (Horizontal)',
+        };
+      } else if (arch === 2) {
+        const { a: total, b: used, diff: left } = make1BSubUpTo19();
+        return {
+          id: qId,
+          prompt: `En una caja había ${total} lápices y el curso ocupó ${used} en un dibujo. Calcula en forma vertical cuántos lápices quedaron:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: total, bottom: used, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(left),
+          explanation: `${total} − ${used} = ${left} lápices.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema en Contexto (Vertical)',
+        };
+      } else if (arch === 3) {
+        const { a: mayor, b: menor, diff } = make1BSubUpTo19();
+        return {
+          id: qId,
+          prompt: `En una bandeja hay ${mayor} manzanas verdes y ${menor} manzanas rojas. ¿Cuántas manzanas verdes MÁS que rojas hay?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(diff), build1BDistractors(diff)),
+          correctAnswer: String(diff),
+          explanation: `Comparamos restando: ${mayor} − ${menor} = ${diff} más.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación (Horizontal)',
+        };
+      } else if (arch === 4) {
+        const { a, b, sum } = make1BAddUpTo19();
+        return {
+          id: qId,
+          prompt: `${name} juntó ${a} bolitas azules y ${b} bolitas verdes en su bolsa. Resuelve la adición vertical para saber cuántas bolitas tiene:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum} bolitas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Conteo en Contexto (Vertical)',
+        };
+      } else {
+        const uStart = randInt(1, 5);
+        const start = 10 + uStart;
+        const add = randInt(2, 8 - uStart);
+        const mid = start + add; // 13..18
+        const give = randInt(1, (mid % 10));
+        const ans = mid - give;
+        return {
+          id: qId,
+          prompt: `${name} tenía ${start} stickers, ganó ${add} en un juego y luego regaló ${give}. ¿Cuántos stickers tiene ahora?`,
+          context: `${start} + ${add} − ${give} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(ans),
+          explanation: `${start} + ${add} = ${mid}, y luego ${mid} − ${give} = ${ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Dos Pasos (Horizontal)',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 2° BÁSICO OA 09: Adición y sustracción en el ámbito del 0 al 100
+  // - SIN reserva ni canje (la reserva/canje aparece en 3° Básico)
+  // - Nivel 1: 100% vertical, sin mezclar sumas y restas juntas
+  // - Nivel 2 y 3: mezcla equilibrada entre formato horizontal y vertical
+  // =========================================================
+  '2_basico::OA 09': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+
+    const make2BAddNoCarry = (allowTensOnly = false) => {
+      if (allowTensOnly) {
+        const t1 = randInt(2, 6);
+        const t2 = randInt(1, 9 - t1);
+        const a = t1 * 10;
+        const b = t2 * 10 + randInt(1, 9);
+        return { a, b, sum: a + b };
+      }
+      const t1 = randInt(1, 7);
+      const t2 = randInt(1, 9 - t1);
+      const o1 = randInt(0, 7);
+      const o2 = randInt(1, 9 - o1);
+      const a = t1 * 10 + o1;
+      const b = t2 * 10 + o2;
+      return { a, b, sum: a + b };
+    };
+
+    const make2BSubNoBorrow = (exactTens = false) => {
+      if (exactTens) {
+        const t1 = randInt(5, 9);
+        const t2 = randInt(1, t1 - 1);
+        const a = t1 * 10;
+        const b = t2 * 10;
+        return { a, b, diff: a - b };
+      }
+      const t1 = randInt(3, 9);
+      const t2 = randInt(1, t1 - 1);
+      const o1 = randInt(2, 9);
+      const o2 = randInt(0, o1);
+      const a = t1 * 10 + o1;
+      const b = t2 * 10 + o2;
+      return { a, b, diff: a - b };
+    };
+
+    const build2BDistractors = (correct: number, a: number, b: number): string[] => {
+      const candidates = [
+        correct + 10,
+        correct - 10,
+        correct + 20,
+        correct - 20,
+        correct + 1,
+        correct - 1,
+        correct + 2,
+      ].filter(x => x >= 10 && x <= 99 && x !== correct);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 3) {
+        const extra = randInt(12, 95);
+        if (extra !== correct && !unique.includes(extra)) unique.push(extra);
+      }
+      return unique.slice(0, 3).map(String);
+    };
+
+    if (level === 'facil') {
+      const arch = absV % 6;
+      if (arch === 0) {
+        const { a, b, sum } = make2BAddNoCarry(false);
+        return {
+          id: qId,
+          prompt: `Calcula la siguiente adición vertical:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `Sumamos unidades y decenas: ${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else if (arch === 1) {
+        const { a, b, diff } = make2BSubNoBorrow(false);
+        return {
+          id: qId,
+          prompt: `Resuelve esta sustracción vertical:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Restamos unidades y decenas: ${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      } else if (arch === 2) {
+        const { a, b, sum } = make2BAddNoCarry(true);
+        return {
+          id: qId,
+          prompt: `Ordena unidades con unidades y decenas con decenas para calcular la suma vertical:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `Sumando cada columna: ${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else if (arch === 3) {
+        const t1 = randInt(4, 9);
+        const o1 = randInt(5, 9);
+        const a = t1 * 10 + o1;
+        const b = randInt(1, o1 - 1);
+        const diff = a - b;
+        return {
+          id: qId,
+          prompt: `Resuelve la sustracción vertical alineando las unidades:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Restamos las unidades (${o1} − ${b}) y mantenemos las decenas: ${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      } else if (arch === 4) {
+        const { a, b, sum } = make2BAddNoCarry(false);
+        return {
+          id: qId,
+          prompt: `Observa la adición ordenada en columnas y elige el resultado correcto:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(sum), build2BDistractors(sum, a, b)),
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else {
+        const { a, b, diff } = make2BSubNoBorrow(false);
+        return {
+          id: qId,
+          prompt: `Calcula la sustracción vertical y selecciona la diferencia correcta:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(diff), build2BDistractors(diff, a, b)),
+          correctAnswer: String(diff),
+          explanation: `${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      }
+    } else if (level === 'medio') {
+      const arch = absV % 6;
+      if (arch === 0) {
+        // VERTICAL: dígito oculto en adición (sin reserva)
+        const { a, b, sum } = make2BAddNoCarry(false);
+        const aStr = String(a);
+        const hideIdx = absV % 2;
+        const missingDigit = aStr[hideIdx];
+        const maskedTop = aStr.slice(0, hideIdx) + '?' + aStr.slice(hideIdx + 1);
+        return {
+          id: qId,
+          prompt: `Observa la adición vertical completa. ¿Qué dígito (0 al 9) debe ir en el recuadro [?]?`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: maskedTop, bottom: b, result: sum, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: missingDigit,
+          explanation: `Como ${sum} − ${b} = ${a}, el dígito faltante es ${missingDigit}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Dígito Oculto (Vertical)',
+        };
+      } else if (arch === 1) {
+        // HORIZONTAL: sumando faltante (sin reserva)
+        const { a, b, sum } = make2BAddNoCarry(false);
+        const hideFirst = Math.floor(absV / 6) % 2 === 0;
+        return {
+          id: qId,
+          prompt: hideFirst
+            ? `Encuentra el sumando inicial que falta en la suma horizontal:`
+            : `¿Qué número falta en la casilla para completar la suma horizontal?`,
+          context: hideFirst ? `[ ? ] + ${b} = ${sum}` : `${a} + [ ? ] = ${sum}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(hideFirst ? a : b),
+          explanation: hideFirst ? `${sum} − ${b} = ${a}.` : `${sum} − ${a} = ${b}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Sumando Faltante (Horizontal)',
+        };
+      } else if (arch === 2) {
+        // VERTICAL: resta con decenas exactas (sin canje)
+        const { a, b, diff } = make2BSubNoBorrow(true);
+        return {
+          id: qId,
+          prompt: `Resuelve la siguiente sustracción vertical de decenas exactas:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Decenas Exactas (Vertical)',
+        };
+      } else if (arch === 3) {
+        // HORIZONTAL: resta o término desconocido (sin canje)
+        const { a, b, diff } = make2BSubNoBorrow(false);
+        const mode = Math.floor(absV / 6) % 3;
+        if (mode === 0) {
+          return {
+            id: qId,
+            prompt: `Calcula de manera horizontal la siguiente sustracción:`,
+            context: `${a} − ${b} = ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(diff),
+            explanation: `${a} − ${b} = ${diff}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustracción (Horizontal)',
+          };
+        } else if (mode === 1) {
+          return {
+            id: qId,
+            prompt: `¿Qué número falta en el sustraendo de la resta horizontal?`,
+            context: `${a} − [ ? ] = ${diff}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(b),
+            explanation: `${a} − ${diff} = ${b}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustraendo Faltante (Horizontal)',
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `Calcula el minuendo desconocido en la expresión horizontal:`,
+            context: `[ ? ] − ${b} = ${diff}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(a),
+            explanation: `${diff} + ${b} = ${a}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Minuendo Faltante (Horizontal)',
+          };
+        }
+      } else if (arch === 4) {
+        // VERTICAL: dígito oculto en sustracción (sin canje)
+        const { a, b, diff } = make2BSubNoBorrow(false);
+        const bStr = String(b);
+        const hideIdx = absV % 2;
+        const missingDigit = bStr[hideIdx];
+        const maskedBottom = bStr.slice(0, hideIdx) + '?' + bStr.slice(hideIdx + 1);
+        return {
+          id: qId,
+          prompt: `Observa la sustracción vertical resuelta. ¿Qué dígito (0 al 9) corresponde al recuadro [?]?`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: maskedBottom, result: diff, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: missingDigit,
+          explanation: `Como ${a} − ${diff} = ${b}, el dígito oculto es ${missingDigit}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Dígito Oculto en Resta (Vertical)',
+        };
+      } else {
+        // HORIZONTAL: adición (sin reserva, selección)
+        const { a, b, sum } = make2BAddNoCarry(false);
+        return {
+          id: qId,
+          prompt: `Resuelve horizontalmente la siguiente adición:`,
+          context: `${a} + ${b} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(sum), build2BDistractors(sum, a, b)),
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Adición (Horizontal)',
+        };
+      }
+    } else {
+      // NIVEL 3: Problemas cotidianos (0..100, sin reserva ni canje), mezcla vertical y horizontal
+      const arch = absV % 6;
+      if (arch === 0) {
+        const { a, b, diff } = make2BSubNoBorrow(false);
+        return {
+          id: qId,
+          prompt: `${name} tenía ${a} láminas repetidas en su álbum y regaló ${b} a sus compañeros. Resuelve la sustracción vertical para saber cuántas le quedaron:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `${a} − ${b} = ${diff} láminas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema en Contexto (Vertical)',
+        };
+      } else if (arch === 1) {
+        const cash = randChoice([89, 98, 99]);
+        const t1 = randInt(2, 4);
+        const o1 = randInt(1, 4);
+        const t2 = randInt(1, 3);
+        const o2 = randInt(1, 4);
+        const p1 = t1 * 10 + o1;
+        const p2 = t2 * 10 + o2;
+        const change = cash - p1 - p2;
+        return {
+          id: qId,
+          prompt: `${name} llevó $${cash} al kiosco y compró dos dulces de $${p1} y $${p2}. ¿Cuánto dinero le quedó de vuelto?`,
+          context: `${cash} − ${p1} − ${p2} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(change),
+          explanation: `$${p1} + $${p2} = $${p1 + p2}. Luego $${cash} − $${p1 + p2} = $${change}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Dinero y Vuelto (Horizontal)',
+        };
+      } else if (arch === 2) {
+        const { a, b, sum } = make2BAddNoCarry(false);
+        return {
+          id: qId,
+          prompt: `El 2°A juntó ${a} latas para reciclar y el 2°B reunió ${b}. Calcula en formato vertical cuántas latas juntaron en total:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum} latas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Adición (Vertical)',
+        };
+      } else if (arch === 3) {
+        const { a, b, diff } = make2BSubNoBorrow(false);
+        return {
+          id: qId,
+          prompt: `En una canasta hay ${a} manzanas verdes y ${b} manzanas rojas. ¿Cuántas manzanas verdes MÁS que rojas hay?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(diff), build2BDistractors(diff, a, b)),
+          correctAnswer: String(diff),
+          explanation: `${a} − ${b} = ${diff} manzanas más.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación (Horizontal)',
+        };
+      } else if (arch === 4) {
+        const { a, b, diff } = make2BSubNoBorrow(true);
+        return {
+          id: qId,
+          prompt: `Un libro de cuentos tiene ${a} páginas. Si ${name} ya leyó ${b} páginas, resuelve la operación vertical para saber cuántas le faltan:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 2 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `${a} − ${b} = ${diff} páginas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Lectura Restante (Vertical)',
+        };
+      } else {
+        const tStart = randInt(5, 8);
+        const oStart = randInt(5, 9);
+        const start = tStart * 10 + oStart;
+        const sold = randInt(1, tStart - 2) * 10 + randInt(1, oStart - 1);
+        const rem = start - sold;
+        const added = randInt(1, Math.max(1, 9 - Math.floor(rem / 10))) * 10 + randInt(1, Math.max(1, 9 - (rem % 10)));
+        const finalQty = rem + added;
+        return {
+          id: qId,
+          prompt: `En una caja de la sala había ${start} lápices. Se repartieron ${sold} y luego la profesora guardó ${added} nuevos. ¿Cuántos lápices hay ahora?`,
+          context: `${start} − ${sold} + ${added} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(finalQty),
+          explanation: `${start} − ${sold} = ${rem}, y ${rem} + ${added} = ${finalQty} lápices.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Dos Pasos (Horizontal)',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 3° BÁSICO OA 06: Adición y sustracción hasta 1.000
+  // - Nivel 1: 100% vertical, sin mezclar sumas y restas juntas
+  // - Nivel 2 y 3: mezcla equilibrada entre formato horizontal y vertical
+  // =========================================================
+  '3_basico::OA 06': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+    const place = CHILEAN_PLACES[absV % CHILEAN_PLACES.length];
+
+    const makeAddNoCarry = () => {
+      const h1 = randInt(1, 7);
+      const h2 = randInt(1, 9 - h1);
+      const t1 = randInt(0, 7);
+      const t2 = randInt(1, 9 - t1);
+      const o1 = randInt(0, 7);
+      const o2 = randInt(1, 9 - o1);
+      const a = h1 * 100 + t1 * 10 + o1;
+      const b = h2 * 100 + t2 * 10 + o2;
+      return { a, b, sum: a + b };
+    };
+
+    const makeAddWithCarry = (mode: number) => {
+      const h1 = randInt(1, 5);
+      const h2 = randInt(1, Math.max(1, 8 - h1));
+      let t1: number;
+      let t2: number;
+      let o1: number;
+      let o2: number;
+      if (mode % 3 === 0) {
+        // Reserva en unidades
+        o1 = randInt(4, 9);
+        o2 = randInt(10 - o1, 9);
+        t1 = randInt(1, 6);
+        t2 = randInt(1, 8 - t1);
+      } else if (mode % 3 === 1) {
+        // Reserva en decenas
+        o1 = randInt(1, 6);
+        o2 = randInt(1, 9 - o1);
+        t1 = randInt(4, 9);
+        t2 = randInt(10 - t1, 9);
+      } else {
+        // Doble reserva (unidades y decenas)
+        o1 = randInt(5, 9);
+        o2 = randInt(10 - o1, 9);
+        t1 = randInt(4, 8);
+        t2 = randInt(9 - t1, 9);
+      }
+      const a = h1 * 100 + t1 * 10 + o1;
+      const b = h2 * 100 + t2 * 10 + o2;
+      return { a, b, sum: a + b };
+    };
+
+    const makeSubNoBorrow = () => {
+      const h1 = randInt(3, 9);
+      const h2 = randInt(1, h1 - 1);
+      const t1 = randInt(2, 9);
+      const t2 = randInt(0, t1);
+      const o1 = randInt(2, 9);
+      const o2 = randInt(0, o1);
+      const a = h1 * 100 + t1 * 10 + o1;
+      const b = h2 * 100 + t2 * 10 + o2;
+      return { a, b, diff: a - b };
+    };
+
+    const makeSubWithBorrow = (mode: number, forceZeroTen = false) => {
+      if (forceZeroTen) {
+        const h1 = randInt(5, 9);
+        const o1 = randInt(1, 6);
+        const h2 = randInt(1, h1 - 2);
+        const t2 = randInt(2, 9);
+        const o2 = randInt(o1 + 1, 9);
+        const a = h1 * 100 + o1;
+        const b = h2 * 100 + t2 * 10 + o2;
+        return { a, b, diff: a - b };
+      }
+      const h1 = randInt(4, 9);
+      const h2 = randInt(1, h1 - 2);
+      let t1: number;
+      let t2: number;
+      let o1: number;
+      let o2: number;
+      if (mode % 3 === 0) {
+        // Canje en decenas -> unidades
+        o1 = randInt(0, 6);
+        o2 = randInt(o1 + 1, 9);
+        t1 = randInt(2, 8);
+        t2 = randInt(0, t1 - 1);
+      } else if (mode % 3 === 1) {
+        // Canje en centenas -> decenas
+        o1 = randInt(3, 9);
+        o2 = randInt(0, o1);
+        t1 = randInt(0, 6);
+        t2 = randInt(t1 + 1, 9);
+      } else {
+        // Doble canje
+        o1 = randInt(0, 6);
+        o2 = randInt(o1 + 1, 9);
+        t1 = randInt(0, 7);
+        t2 = randInt(t1 + 1, 9);
+      }
+      const a = h1 * 100 + t1 * 10 + o1;
+      const b = h2 * 100 + t2 * 10 + o2;
+      return { a, b, diff: a - b };
+    };
+
+    const buildDistractors = (correct: number, a: number, b: number, isAdd: boolean): string[] => {
+      const aH = Math.floor(a / 100);
+      const aD = Math.floor((a % 100) / 10);
+      const aU = a % 10;
+      const bH = Math.floor(b / 100);
+      const bD = Math.floor((b % 100) / 10);
+      const bU = b % 10;
+      const noCarryOrInvert = isAdd
+        ? ((aH + bH) % 10) * 100 + ((aD + bD) % 10) * 10 + ((aU + bU) % 10)
+        : Math.abs(aH - bH) * 100 + Math.abs(aD - bD) * 10 + Math.abs(aU - bU);
+
+      const candidates = [
+        noCarryOrInvert,
+        correct + 10,
+        correct - 10,
+        correct + 100,
+        correct - 100,
+        correct + 2,
+        correct - 2,
+      ].filter(x => x >= 10 && x <= 999 && x !== correct);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 3) {
+        const extra = randInt(100, 950);
+        if (extra !== correct && !unique.includes(extra)) unique.push(extra);
+      }
+      return unique.slice(0, 3).map(String);
+    };
+
+    if (level === 'facil') {
+      const arch = absV % 6;
+      if (arch === 0) {
+        const { a, b, sum } = makeAddNoCarry();
+        return {
+          id: qId,
+          prompt: `Calcula la siguiente adición vertical:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `Sumando unidades, decenas y centenas en orden: ${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical sin Reserva',
+        };
+      } else if (arch === 1) {
+        const { a, b, diff } = makeSubNoBorrow();
+        return {
+          id: qId,
+          prompt: `Resuelve esta sustracción vertical:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Restando unidades, decenas y centenas en orden: ${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical sin Canje',
+        };
+      } else if (arch === 2) {
+        const { a, b, sum } = makeAddWithCarry(absV);
+        return {
+          id: qId,
+          prompt: `Aplica el algoritmo vertical con reserva para calcular la suma:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `Al sumar en columnas con reserva obtenemos ${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical con Reserva',
+        };
+      } else if (arch === 3) {
+        const { a, b, diff } = makeSubWithBorrow(absV, false);
+        return {
+          id: qId,
+          prompt: `Resuelve la sustracción vertical realizando el canje necesario:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Realizando el canje entre posiciones: ${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical con Canje',
+        };
+      } else if (arch === 4) {
+        const { a, b, sum } = makeAddWithCarry(absV + 1);
+        return {
+          id: qId,
+          prompt: `Observa la adición ordenada en columnas y elige el resultado correcto:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(sum), buildDistractors(sum, a, b, true)),
+          correctAnswer: String(sum),
+          explanation: `Con la reserva correspondiente: ${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else {
+        const { a, b, diff } = makeSubWithBorrow(absV + 1, false);
+        return {
+          id: qId,
+          prompt: `Calcula la sustracción vertical y selecciona la diferencia correcta:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(diff), buildDistractors(diff, a, b, false)),
+          correctAnswer: String(diff),
+          explanation: `Con el canje correspondiente: ${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      }
+    } else if (level === 'medio') {
+      const arch = absV % 6;
+      if (arch === 0) {
+        // VERTICAL: dígito faltante en adición
+        const { a, b, sum } = makeAddWithCarry(absV);
+        const aStr = String(a);
+        const hideIdx = absV % 3; // 0: centena, 1: decena, 2: unidad
+        const missingDigit = aStr[hideIdx];
+        const maskedTop = aStr.slice(0, hideIdx) + '?' + aStr.slice(hideIdx + 1);
+        return {
+          id: qId,
+          prompt: `Observa la adición vertical completa. ¿Qué dígito (0 al 9) debe ir en el recuadro [?] para que la suma sea correcta?`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: maskedTop, bottom: b, result: sum, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: missingDigit,
+          explanation: `Como ${sum} − ${b} = ${a}, el dígito que falta en la casilla es ${missingDigit}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Dígito Oculto (Vertical)',
+        };
+      } else if (arch === 1) {
+        // HORIZONTAL: sumando faltante
+        const { a, b, sum } = makeAddWithCarry(absV + 1);
+        const hideFirst = Math.floor(absV / 6) % 2 === 0;
+        return {
+          id: qId,
+          prompt: hideFirst
+            ? `Encuentra el sumando inicial que falta en la expresión horizontal:`
+            : `¿Qué número falta en la igualdad horizontal para completar la suma?`,
+          context: hideFirst ? `[ ? ] + ${b} = ${sum}` : `${a} + [ ? ] = ${sum}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(hideFirst ? a : b),
+          explanation: hideFirst
+            ? `Restamos ${sum} − ${b} = ${a}.`
+            : `Restamos ${sum} − ${a} = ${b}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Sumando Faltante (Horizontal)',
+        };
+      } else if (arch === 2) {
+        // VERTICAL: sustracción con canje pasando por cero en la decena
+        const { a, b, diff } = makeSubWithBorrow(absV, true);
+        return {
+          id: qId,
+          prompt: `Resuelve la siguiente sustracción vertical con doble canje:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Canjeando desde la centena a la decena y luego a la unidad: ${a} − ${b} = ${diff}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Doble Canje (Vertical)',
+        };
+      } else if (arch === 3) {
+        // HORIZONTAL: cálculo directo o término faltante en sustracción
+        const { a, b, diff } = makeSubWithBorrow(absV + 2, false);
+        const variantMode = Math.floor(absV / 6) % 3;
+        if (variantMode === 0) {
+          return {
+            id: qId,
+            prompt: `Calcula de manera horizontal la siguiente sustracción con canje:`,
+            context: `${a} − ${b} = ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(diff),
+            explanation: `${a} − ${b} = ${diff}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustracción (Horizontal)',
+          };
+        } else if (variantMode === 1) {
+          return {
+            id: qId,
+            prompt: `¿Qué número falta en el sustraendo para que la resta horizontal sea correcta?`,
+            context: `${a} − [ ? ] = ${diff}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(b),
+            explanation: `Restamos ${a} − ${diff} = ${b}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustraendo Faltante (Horizontal)',
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `Calcula el minuendo desconocido en la expresión horizontal:`,
+            context: `[ ? ] − ${b} = ${diff}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(a),
+            explanation: `Sumamos el sustraendo y la diferencia: ${diff} + ${b} = ${a}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Minuendo Faltante (Horizontal)',
+          };
+        }
+      } else if (arch === 4) {
+        // VERTICAL: dígito oculto en sustracción
+        const { a, b, diff } = makeSubWithBorrow(absV, false);
+        const bStr = String(b);
+        const hideIdx = absV % 3;
+        const missingDigit = bStr[hideIdx];
+        const maskedBottom = bStr.slice(0, hideIdx) + '?' + bStr.slice(hideIdx + 1);
+        return {
+          id: qId,
+          prompt: `Observa la sustracción vertical resuelta. ¿Qué dígito (0 al 9) corresponde al recuadro [?]?`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: maskedBottom, result: diff, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: missingDigit,
+          explanation: `Como ${a} − ${diff} = ${b}, el dígito faltante es ${missingDigit}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Dígito Oculto en Resta (Vertical)',
+        };
+      } else {
+        // HORIZONTAL: adición horizontal con reserva o doble cálculo
+        const { a, b, sum } = makeAddWithCarry(2);
+        return {
+          id: qId,
+          prompt: `Resuelve horizontalmente la adición con reserva y selecciona el resultado:`,
+          context: `${a} + ${b} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(sum), buildDistractors(sum, a, b, true)),
+          correctAnswer: String(sum),
+          explanation: `${a} + ${b} = ${sum}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Adición (Horizontal)',
+        };
+      }
+    } else {
+      // NIVEL 3: Problemas cotidianos contextualizados, mezclando formato vertical y horizontal
+      const arch = absV % 6;
+      if (arch === 0) {
+        // VERTICAL en contexto: biblioteca escolar (sustracción con canje)
+        const { a, b, diff } = makeSubWithBorrow(absV, false);
+        return {
+          id: qId,
+          prompt: `En la biblioteca de la escuela había ${a} libros de cuentos y se prestaron ${b} a los cursos de 3° básico. Resuelve la operación vertical para saber cuántos libros quedaron:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Restamos con canje: ${a} − ${b} = ${diff} libros quedaron en la biblioteca.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema en Contexto (Vertical)',
+        };
+      } else if (arch === 1) {
+        // HORIZONTAL en contexto: compras y vuelto en dinero ($) hasta 990
+        const totalCash = randChoice([850, 900, 950, 980, 990]);
+        const item1 = randInt(240, 420);
+        const item2 = randInt(160, 320);
+        const change = totalCash - (item1 + item2);
+        return {
+          id: qId,
+          prompt: `${name} fue a ${place} con $${totalCash}. Compró un cuaderno en $${item1} y un lápiz en $${item2}. ¿Cuánto dinero le quedó de vuelto?`,
+          context: `${totalCash} − ${item1} − ${item2} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(change),
+          explanation: `Primero sumamos el gasto: $${item1} + $${item2} = $${item1 + item2}. Luego restamos: $${totalCash} − $${item1 + item2} = $${change}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Dinero y Vuelto (Horizontal)',
+        };
+      } else if (arch === 2) {
+        // VERTICAL en contexto: campaña de reciclaje (adición con reserva)
+        const { a, b, sum } = makeAddWithCarry(absV);
+        return {
+          id: qId,
+          prompt: `Para la campaña de reciclaje del colegio, el 3°A reunió ${a} tapitas plásticas y el 3°B reunió ${b}. Calcula en formato vertical cuántas tapitas juntaron entre los dos cursos:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `Sumamos con reserva: ${a} + ${b} = ${sum} tapitas en total.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Adición (Vertical)',
+        };
+      } else if (arch === 3) {
+        // HORIZONTAL en contexto: meta de lectura / diferencia
+        const { a, b, diff } = makeSubWithBorrow(absV + 1, false);
+        return {
+          id: qId,
+          prompt: `La meta del taller de lectura es leer ${a} páginas este semestre. Si ${name} ya leyó ${b} páginas, ¿cuántas páginas le faltan para cumplir la meta?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(String(diff), buildDistractors(diff, a, b, false)),
+          correctAnswer: String(diff),
+          explanation: `Calculamos la diferencia: ${a} − ${b} = ${diff} páginas restantes.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación en Contexto (Horizontal)',
+        };
+      } else if (arch === 4) {
+        // VERTICAL en contexto: recorrido o entradas con canje en el cero
+        const { a, b, diff } = makeSubWithBorrow(absV, true);
+        return {
+          id: qId,
+          prompt: `Un bus interurbano debe recorrer ${a} km en su ruta del día. Si antes de almuerzo ya avanzó ${b} km, usa la sustracción vertical para calcular cuántos kilómetros le faltan:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Resolviendo verticalmente con doble canje: ${a} − ${b} = ${diff} km.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Distancia Restante (Vertical)',
+        };
+      } else {
+        // HORIZONTAL en contexto: problema de dos pasos en el kiosco / feria
+        const startQty = randInt(320, 580);
+        const soldQty = randInt(125, 260);
+        const addedQty = randInt(115, 290);
+        const finalQty = startQty - soldQty + addedQty;
+        return {
+          id: qId,
+          prompt: `En el kiosco saludable de la escuela había ${startQty} botellas de agua en la mañana. Durante los recreos se vendieron ${soldQty} y en la tarde llegaron ${addedQty} botellas más. ¿Cuántas botellas hay ahora?`,
+          context: `${startQty} − ${soldQty} + ${addedQty} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(finalQty),
+          explanation: `Primero restamos las vendidas: ${startQty} − ${soldQty} = ${startQty - soldQty}. Luego sumamos las que llegaron: ${startQty - soldQty} + ${addedQty} = ${finalQty} botellas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Dos Pasos (Horizontal)',
+        };
+      }
+    }
+  },
+
+  // =========================================================
+  // 4° BÁSICO OA 03: Adición y sustracción hasta 10.000
+  // - Nivel 1: 100% vertical, sin mezclar sumas y restas juntas
+  // - Nivel 2 y 3: mezcla equilibrada entre formato horizontal y vertical
+  // =========================================================
+  '4_basico::OA 03': (level, oa, qId, v) => {
+    const absV = Math.abs(v);
+    const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+    const place = CHILEAN_PLACES[absV % CHILEAN_PLACES.length];
+    const fmt = (n: number) => n.toLocaleString('es-CL');
+
+    const make4BAddNoCarry = () => {
+      const um1 = randInt(1, 7);
+      const um2 = randInt(1, 9 - um1);
+      const h1 = randInt(0, 7);
+      const h2 = randInt(1, 9 - h1);
+      const t1 = randInt(0, 7);
+      const t2 = randInt(1, 9 - t1);
+      const o1 = randInt(0, 7);
+      const o2 = randInt(1, 9 - o1);
+      const a = um1 * 1000 + h1 * 100 + t1 * 10 + o1;
+      const b = um2 * 1000 + h2 * 100 + t2 * 10 + o2;
+      return { a, b, sum: a + b };
+    };
+
+    const make4BAddWithCarry = (mode: number) => {
+      const um1 = randInt(1, 5);
+      const um2 = randInt(1, Math.max(1, 8 - um1));
+      let h1: number;
+      let h2: number;
+      let t1: number;
+      let t2: number;
+      let o1: number;
+      let o2: number;
+      if (mode % 3 === 0) {
+        o1 = randInt(5, 9);
+        o2 = randInt(10 - o1, 9);
+        t1 = randInt(4, 8);
+        t2 = randInt(9 - t1, 9);
+        h1 = randInt(1, 6);
+        h2 = randInt(1, 8 - h1);
+      } else if (mode % 3 === 1) {
+        o1 = randInt(1, 6);
+        o2 = randInt(1, 9 - o1);
+        t1 = randInt(5, 9);
+        t2 = randInt(10 - t1, 9);
+        h1 = randInt(4, 8);
+        h2 = randInt(9 - h1, 9);
+      } else {
+        o1 = randInt(5, 9);
+        o2 = randInt(10 - o1, 9);
+        t1 = randInt(4, 8);
+        t2 = randInt(9 - t1, 9);
+        h1 = randInt(4, 8);
+        h2 = randInt(9 - h1, 9);
+      }
+      const a = um1 * 1000 + h1 * 100 + t1 * 10 + o1;
+      const b = um2 * 1000 + h2 * 100 + t2 * 10 + o2;
+      return { a, b, sum: a + b };
+    };
+
+    const make4BSubNoBorrow = () => {
+      const um1 = randInt(3, 9);
+      const um2 = randInt(1, um1 - 1);
+      const h1 = randInt(2, 9);
+      const h2 = randInt(0, h1);
+      const t1 = randInt(2, 9);
+      const t2 = randInt(0, t1);
+      const o1 = randInt(2, 9);
+      const o2 = randInt(0, o1);
+      const a = um1 * 1000 + h1 * 100 + t1 * 10 + o1;
+      const b = um2 * 1000 + h2 * 100 + t2 * 10 + o2;
+      return { a, b, diff: a - b };
+    };
+
+    const make4BSubWithBorrow = (mode: number, forceInternalZeros = false) => {
+      if (forceInternalZeros) {
+        const um1 = randInt(5, 9);
+        const o1 = randInt(1, 6);
+        const um2 = randInt(1, um1 - 2);
+        const h2 = randInt(2, 9);
+        const t2 = randInt(2, 9);
+        const o2 = randInt(o1 + 1, 9);
+        const a = um1 * 1000 + o1;
+        const b = um2 * 1000 + h2 * 100 + t2 * 10 + o2;
+        return { a, b, diff: a - b };
+      }
+      const um1 = randInt(4, 9);
+      const um2 = randInt(1, um1 - 2);
+      let h1: number;
+      let h2: number;
+      let t1: number;
+      let t2: number;
+      let o1: number;
+      let o2: number;
+      if (mode % 3 === 0) {
+        o1 = randInt(0, 6);
+        o2 = randInt(o1 + 1, 9);
+        t1 = randInt(0, 7);
+        t2 = randInt(t1 + 1, 9);
+        h1 = randInt(3, 9);
+        h2 = randInt(0, h1 - 1);
+      } else if (mode % 3 === 1) {
+        o1 = randInt(3, 9);
+        o2 = randInt(0, o1);
+        t1 = randInt(0, 6);
+        t2 = randInt(t1 + 1, 9);
+        h1 = randInt(0, 6);
+        h2 = randInt(h1 + 1, 9);
+      } else {
+        o1 = randInt(0, 6);
+        o2 = randInt(o1 + 1, 9);
+        t1 = randInt(0, 6);
+        t2 = randInt(t1 + 1, 9);
+        h1 = randInt(0, 6);
+        h2 = randInt(h1 + 1, 9);
+      }
+      const a = um1 * 1000 + h1 * 100 + t1 * 10 + o1;
+      const b = um2 * 1000 + h2 * 100 + t2 * 10 + o2;
+      return { a, b, diff: a - b };
+    };
+
+    const build4BDistractors = (correct: number, a: number, b: number, isAdd: boolean): string[] => {
+      const d = (n: number, p: number) => Math.floor(n / p) % 10;
+      const errVal = isAdd
+        ? ((d(a, 1000) + d(b, 1000)) % 10) * 1000 +
+          ((d(a, 100) + d(b, 100)) % 10) * 100 +
+          ((d(a, 10) + d(b, 10)) % 10) * 10 +
+          ((d(a, 1) + d(b, 1)) % 10)
+        : Math.abs(d(a, 1000) - d(b, 1000)) * 1000 +
+          Math.abs(d(a, 100) - d(b, 100)) * 100 +
+          Math.abs(d(a, 10) - d(b, 10)) * 10 +
+          Math.abs(d(a, 1) - d(b, 1));
+      const candidates = [errVal, correct + 100, correct - 100, correct + 1000, correct - 1000, correct + 10, correct - 10]
+        .filter(x => x >= 100 && x <= 9999 && x !== correct);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 3) {
+        const extra = randInt(1100, 9800);
+        if (extra !== correct && !unique.includes(extra)) unique.push(extra);
+      }
+      return unique.slice(0, 3).map(fmt);
+    };
+
+    const make4BEstimationPair = (targetPlace: 'centena' | 'um', isAdd: boolean, seed: number) => {
+      const unit: 100 | 1000 = targetPlace === 'um' ? 1000 : 100;
+      const pickSignedOffset = (up: boolean) => {
+        if (targetPlace === 'um') {
+          const mag = randInt(12, 43) * 10 + randInt(1, 9);
+          return up ? -mag : mag;
+        }
+        const mag = randInt(12, 44);
+        return up ? -mag : mag;
+      };
+
+      const roundUpA = seed % 2 === 0;
+      const roundUpB = (seed + 1) % 3 !== 0;
+
+      let ra: number;
+      let rb: number;
+      if (isAdd) {
+        if (targetPlace === 'um') {
+          ra = randInt(2, 6) * 1000;
+          rb = randInt(1, Math.max(1, 8 - ra / 1000)) * 1000;
+        } else {
+          ra = randInt(15, 62) * 100;
+          rb = randInt(12, Math.min(45, 92 - ra / 100)) * 100;
+        }
+      } else {
+        if (targetPlace === 'um') {
+          ra = randInt(5, 9) * 1000;
+          rb = randInt(1, ra / 1000 - 2) * 1000;
+        } else {
+          ra = randInt(48, 92) * 100;
+          rb = randInt(12, ra / 100 - 12) * 100;
+        }
+      }
+
+      const a = ra + pickSignedOffset(roundUpA);
+      const b = rb + pickSignedOffset(roundUpB);
+      const est = isAdd ? ra + rb : ra - rb;
+      const exact = isAdd ? a + b : a - b;
+      const truncA = Math.floor(a / unit) * unit;
+      const truncB = Math.floor(b / unit) * unit;
+      const truncEst = isAdd ? truncA + truncB : truncA - truncB;
+      return { a, b, ra, rb, est, exact, truncEst, unit };
+    };
+
+    const build4BEstDistractors = (
+      est: number,
+      unit: 100 | 1000,
+      truncEst: number,
+      exact: number,
+      formatter: (n: number) => string = fmt
+    ): string[] => {
+      const candidates = [
+        truncEst,
+        est + unit,
+        est - unit,
+        est + unit * 2,
+        exact,
+        est - unit * 2,
+      ].filter(x => x >= 200 && x <= 9999 && x !== est);
+      const unique = Array.from(new Set(candidates));
+      while (unique.length < 3) {
+        const step = unit * randInt(1, 3);
+        const extra = est + (unique.length % 2 === 0 ? step : -step);
+        if (extra >= 200 && extra <= 9999 && extra !== est && !unique.includes(extra)) {
+          unique.push(extra);
+        }
+      }
+      return unique.slice(0, 3).map(formatter);
+    };
+
+    if (level === 'facil') {
+      const arch = absV % 8;
+      if (arch === 0) {
+        const { a, b, sum } = make4BAddNoCarry();
+        return {
+          id: qId,
+          prompt: `Calcula la siguiente adición vertical hasta 10.000:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `Sumamos cada posición de derecha a izquierda: ${fmt(a)} + ${fmt(b)} = ${fmt(sum)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else if (arch === 1) {
+        const { a, b, diff } = make4BSubNoBorrow();
+        return {
+          id: qId,
+          prompt: `Resuelve esta sustracción vertical hasta 10.000:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Restamos cada posición en orden: ${fmt(a)} − ${fmt(b)} = ${fmt(diff)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      } else if (arch === 2) {
+        const { a, b, sum } = make4BAddWithCarry(absV);
+        return {
+          id: qId,
+          prompt: `Aplica el algoritmo vertical para calcular la suma:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `Sumando posición por posición de derecha a izquierda: ${fmt(a)} + ${fmt(b)} = ${fmt(sum)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else if (arch === 3) {
+        const { a, b, diff } = make4BSubWithBorrow(absV, false);
+        return {
+          id: qId,
+          prompt: `Aplica el algoritmo vertical para calcular la diferencia:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Restando posición por posición de derecha a izquierda: ${fmt(a)} − ${fmt(b)} = ${fmt(diff)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      } else if (arch === 4) {
+        const { a, b, sum } = make4BAddWithCarry(absV + 1);
+        return {
+          id: qId,
+          prompt: `Observa la adición ordenada en columnas y elige el resultado correcto:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(fmt(sum), build4BDistractors(sum, a, b, true)),
+          correctAnswer: fmt(sum),
+          explanation: `${fmt(a)} + ${fmt(b)} = ${fmt(sum)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Adición Vertical',
+        };
+      } else if (arch === 5) {
+        const { a, b, diff } = make4BSubWithBorrow(absV + 1, false);
+        return {
+          id: qId,
+          prompt: `Calcula la sustracción vertical y selecciona la diferencia correcta:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(fmt(diff), build4BDistractors(diff, a, b, false)),
+          correctAnswer: fmt(diff),
+          explanation: `${fmt(a)} − ${fmt(b)} = ${fmt(diff)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Sustracción Vertical',
+        };
+      } else if (arch === 6) {
+        // VERTICAL: Estimación de suma redondeando
+        const targetPlace = Math.floor(absV / 8) % 2 === 0 ? 'um' : 'centena';
+        const placeLabel = targetPlace === 'um' ? 'unidad de mil más cercana' : 'centena más cercana';
+        const { a, b, ra, rb, est, exact, truncEst, unit } = make4BEstimationPair(targetPlace, true, absV);
+        return {
+          id: qId,
+          prompt: `Redondea cada sumando a la ${placeLabel} y estima el resultado de esta adición vertical:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(fmt(est), build4BEstDistractors(est, unit, truncEst, exact)),
+          correctAnswer: fmt(est),
+          explanation: `Al redondear a la ${placeLabel}: ${fmt(a)} → ${fmt(ra)} y ${fmt(b)} → ${fmt(rb)}. Suma estimada: ${fmt(ra)} + ${fmt(rb)} = ${fmt(est)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Estimar Sumas Redondeando (Vertical)',
+        };
+      } else {
+        // VERTICAL: Estimación de diferencia redondeando
+        const targetPlace = Math.floor(absV / 8) % 2 === 0 ? 'um' : 'centena';
+        const placeLabel = targetPlace === 'um' ? 'unidad de mil más cercana' : 'centena más cercana';
+        const { a, b, ra, rb, est } = make4BEstimationPair(targetPlace, false, absV + 1);
+        return {
+          id: qId,
+          prompt: `Redondea cada número a la ${placeLabel} y escribe la diferencia estimada de esta sustracción vertical:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(est),
+          explanation: `Al redondear a la ${placeLabel}: ${fmt(a)} → ${fmt(ra)} y ${fmt(b)} → ${fmt(rb)}. Diferencia estimada: ${fmt(ra)} − ${fmt(rb)} = ${fmt(est)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Estimar Diferencias Redondeando (Vertical)',
+        };
+      }
+    } else if (level === 'medio') {
+      const arch = absV % 8;
+      if (arch === 0) {
+        // VERTICAL: dígito oculto en adición de 4 dígitos
+        const { a, b, sum } = make4BAddWithCarry(absV);
+        const aStr = String(a);
+        const hideIdx = absV % 4;
+        const missingDigit = aStr[hideIdx];
+        const maskedTop = aStr.slice(0, hideIdx) + '?' + aStr.slice(hideIdx + 1);
+        return {
+          id: qId,
+          prompt: `Observa la adición vertical completa. ¿Qué dígito (0 al 9) debe ir en el recuadro [?]?`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: maskedTop, bottom: b, result: sum, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: missingDigit,
+          explanation: `Como ${fmt(sum)} − ${fmt(b)} = ${fmt(a)}, el dígito oculto es ${missingDigit}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Dígito Oculto (Vertical)',
+        };
+      } else if (arch === 1) {
+        // HORIZONTAL: sumando faltante hasta 10.000
+        const { a, b, sum } = make4BAddWithCarry(absV + 1);
+        const hideFirst = Math.floor(absV / 8) % 2 === 0;
+        return {
+          id: qId,
+          prompt: hideFirst
+            ? `Encuentra el sumando inicial que falta en la suma horizontal:`
+            : `¿Qué número falta en la igualdad horizontal para completar la suma?`,
+          context: hideFirst ? `[ ? ] + ${fmt(b)} = ${fmt(sum)}` : `${fmt(a)} + [ ? ] = ${fmt(sum)}`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(hideFirst ? a : b),
+          explanation: hideFirst ? `${fmt(sum)} − ${fmt(b)} = ${fmt(a)}.` : `${fmt(sum)} − ${fmt(a)} = ${fmt(b)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Sumando Faltante (Horizontal)',
+        };
+      } else if (arch === 2) {
+        // VERTICAL: sustracción con ceros intermedios en el minuendo
+        const { a, b, diff } = make4BSubWithBorrow(absV, true);
+        return {
+          id: qId,
+          prompt: `Resuelve la siguiente sustracción vertical:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `Restando de derecha a izquierda hasta las unidades de mil: ${fmt(a)} − ${fmt(b)} = ${fmt(diff)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Sustracción (Vertical)',
+        };
+      } else if (arch === 3) {
+        // HORIZONTAL: sustracción o término desconocido
+        const { a, b, diff } = make4BSubWithBorrow(absV + 2, false);
+        const mode = Math.floor(absV / 8) % 3;
+        if (mode === 0) {
+          return {
+            id: qId,
+            prompt: `Calcula de manera horizontal la siguiente sustracción:`,
+            context: `${fmt(a)} − ${fmt(b)} = ?`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(diff),
+            explanation: `${fmt(a)} − ${fmt(b)} = ${fmt(diff)}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustracción (Horizontal)',
+          };
+        } else if (mode === 1) {
+          return {
+            id: qId,
+            prompt: `¿Qué número falta en el sustraendo de la resta horizontal?`,
+            context: `${fmt(a)} − [ ? ] = ${fmt(diff)}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(b),
+            explanation: `${fmt(a)} − ${fmt(diff)} = ${fmt(b)}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Sustraendo Faltante (Horizontal)',
+          };
+        } else {
+          return {
+            id: qId,
+            prompt: `Calcula el minuendo desconocido en la expresión horizontal:`,
+            context: `[ ? ] − ${fmt(b)} = ${fmt(diff)}`,
+            visualType: 'none',
+            questionType: 'numeric',
+            correctAnswer: String(a),
+            explanation: `${fmt(diff)} + ${fmt(b)} = ${fmt(a)}.`,
+            oaCode: oa.code,
+            difficulty: level,
+            categoryLabel: 'Nivel 2: Minuendo Faltante (Horizontal)',
+          };
+        }
+      } else if (arch === 4) {
+        // VERTICAL: dígito oculto en sustracción
+        const { a, b, diff } = make4BSubWithBorrow(absV, false);
+        const bStr = String(b);
+        const hideIdx = absV % 4;
+        const missingDigit = bStr[hideIdx];
+        const maskedBottom = bStr.slice(0, hideIdx) + '?' + bStr.slice(hideIdx + 1);
+        return {
+          id: qId,
+          prompt: `Observa la sustracción vertical resuelta. ¿Qué dígito (0 al 9) corresponde al recuadro [?]?`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: maskedBottom, result: diff, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: missingDigit,
+          explanation: `Como ${fmt(a)} − ${fmt(diff)} = ${fmt(b)}, el dígito faltante es ${missingDigit}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Dígito Oculto en Resta (Vertical)',
+        };
+      } else if (arch === 5) {
+        // HORIZONTAL: adición
+        const { a, b, sum } = make4BAddWithCarry(2);
+        return {
+          id: qId,
+          prompt: `Resuelve horizontalmente la adición y selecciona el resultado:`,
+          context: `${fmt(a)} + ${fmt(b)} = ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(fmt(sum), build4BDistractors(sum, a, b, true)),
+          correctAnswer: fmt(sum),
+          explanation: `${fmt(a)} + ${fmt(b)} = ${fmt(sum)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Adición (Horizontal)',
+        };
+      } else if (arch === 6) {
+        // VERTICAL: Estimación redondeando a la centena o unidad de mil (suma o diferencia)
+        const isAdd = Math.floor(absV / 8) % 2 === 0;
+        const targetPlace = Math.floor(absV / 16) % 2 === 0 ? 'centena' : 'um';
+        const placeLabel = targetPlace === 'um' ? 'unidad de mil más cercana' : 'centena más cercana';
+        const { a, b, ra, rb, est } = make4BEstimationPair(targetPlace, isAdd, absV);
+        return {
+          id: qId,
+          prompt: isAdd
+            ? `Estima la suma vertical redondeando ambos sumandos a la ${placeLabel}:`
+            : `Estima la diferencia vertical redondeando ambos términos a la ${placeLabel}:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: isAdd ? '+' : '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(est),
+          explanation: `${fmt(a)} ≈ ${fmt(ra)} y ${fmt(b)} ≈ ${fmt(rb)}. Entonces ${fmt(ra)} ${isAdd ? '+' : '−'} ${fmt(rb)} = ${fmt(est)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: isAdd
+            ? 'Nivel 2: Estimar Sumas Redondeando (Vertical)'
+            : 'Nivel 2: Estimar Diferencias Redondeando (Vertical)',
+        };
+      } else {
+        // HORIZONTAL: Estimación redondeando a la centena o unidad de mil (alternando suma/resta)
+        const isAdd = Math.floor(absV / 8) % 2 === 1;
+        const targetPlace = Math.floor(absV / 16) % 2 === 0 ? 'um' : 'centena';
+        const placeLabel = targetPlace === 'um' ? 'unidad de mil más cercana' : 'centena más cercana';
+        const { a, b, ra, rb, est, exact, truncEst, unit } = make4BEstimationPair(targetPlace, isAdd, absV + 3);
+        return {
+          id: qId,
+          prompt: isAdd
+            ? `Redondea cada número a la ${placeLabel} y estima horizontalmente la suma:`
+            : `Redondea cada número a la ${placeLabel} y estima horizontalmente la diferencia:`,
+          context: `${fmt(a)} ${isAdd ? '+' : '−'} ${fmt(b)} ≈ ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(fmt(est), build4BEstDistractors(est, unit, truncEst, exact)),
+          correctAnswer: fmt(est),
+          explanation: `${fmt(a)} → ${fmt(ra)} y ${fmt(b)} → ${fmt(rb)}. Resultado estimado: ${fmt(ra)} ${isAdd ? '+' : '−'} ${fmt(rb)} = ${fmt(est)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: isAdd
+            ? 'Nivel 2: Estimar Sumas Redondeando (Horizontal)'
+            : 'Nivel 2: Estimar Diferencias Redondeando (Horizontal)',
+        };
+      }
+    } else {
+      // NIVEL 3: Problemas cotidianos hasta 10.000, mezcla vertical y horizontal (incluye estimación redondeando)
+      const arch = absV % 8;
+      if (arch === 0) {
+        const { a, b, diff } = make4BSubWithBorrow(absV, false);
+        return {
+          id: qId,
+          prompt: `A un partido en el estadio asistieron ${fmt(a)} personas en total. Si ${fmt(b)} ingresaron con entrada general y el resto a galería, resuelve la sustracción vertical para saber cuántas fueron a galería:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `${fmt(a)} − ${fmt(b)} = ${fmt(diff)} personas.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema en Contexto (Vertical)',
+        };
+      } else if (arch === 1) {
+        const budget = randChoice([8500, 9000, 9500, 9800]);
+        const p1 = randInt(2450, 4200);
+        const p2 = randInt(1650, 3200);
+        const change = budget - p1 - p2;
+        return {
+          id: qId,
+          prompt: `${name} fue a ${place} con ${formatCLP(budget)}. Compró un estuche en ${formatCLP(p1)} y una mochila pequeña en ${formatCLP(p2)}. ¿Cuánto dinero le quedó de vuelto?`,
+          context: `${fmt(budget)} − ${fmt(p1)} − ${fmt(p2)} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(change),
+          explanation: `${formatCLP(p1)} + ${formatCLP(p2)} = ${formatCLP(p1 + p2)}. Luego ${formatCLP(budget)} − ${formatCLP(p1 + p2)} = ${formatCLP(change)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Dinero y Vuelto (Horizontal)',
+        };
+      } else if (arch === 2) {
+        const { a, b, sum } = make4BAddWithCarry(absV);
+        return {
+          id: qId,
+          prompt: `En una campaña solidaria escolar, el primer ciclo reunió ${fmt(a)} gramos de tapitas y el segundo ciclo reunió ${fmt(b)} gramos. Calcula en formato vertical el total reunido:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '+', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(sum),
+          explanation: `${fmt(a)} + ${fmt(b)} = ${fmt(sum)} gramos en total.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Adición (Vertical)',
+        };
+      } else if (arch === 3) {
+        const { a, b, diff } = make4BSubWithBorrow(absV + 1, false);
+        return {
+          id: qId,
+          prompt: `Un cerro en el norte de Chile tiene ${fmt(a)} m de altitud y otro cerro vecino tiene ${fmt(b)} m. ¿Cuántos metros MÁS alto es el primer cerro que el segundo?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(fmt(diff), build4BDistractors(diff, a, b, false)),
+          correctAnswer: fmt(diff),
+          explanation: `${fmt(a)} − ${fmt(b)} = ${fmt(diff)} m de diferencia.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Comparación en Contexto (Horizontal)',
+        };
+      } else if (arch === 4) {
+        const { a, b, diff } = make4BSubWithBorrow(absV, true);
+        return {
+          id: qId,
+          prompt: `Una bodega tenía ${fmt(a)} cajas de cuadernos y distribuyó ${fmt(b)} a distintos colegios. Resuelve la sustracción vertical para saber cuántas cajas quedaron:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(diff),
+          explanation: `${fmt(a)} − ${fmt(b)} = ${fmt(diff)} cajas restantes.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Inventario Restante (Vertical)',
+        };
+      } else if (arch === 5) {
+        const start = randInt(3200, 5800);
+        const sold = randInt(1250, 2600);
+        const added = randInt(1150, 2900);
+        const finalQty = start - sold + added;
+        return {
+          id: qId,
+          prompt: `En un vivero forestal había ${fmt(start)} arbolitos nativos. Esta semana se plantaron ${fmt(sold)} en parques y luego llegaron ${fmt(added)} arbolitos nuevos. ¿Cuántos hay ahora en el vivero?`,
+          context: `${fmt(start)} − ${fmt(sold)} + ${fmt(added)} = ?`,
+          visualType: 'none',
+          questionType: 'numeric',
+          correctAnswer: String(finalQty),
+          explanation: `${fmt(start)} − ${fmt(sold)} = ${fmt(start - sold)}, y ${fmt(start - sold)} + ${fmt(added)} = ${fmt(finalQty)} arbolitos.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 3: Problema de Dos Pasos (Horizontal)',
+        };
+      } else if (arch === 6) {
+        // VERTICAL CONTEXTUAL: Estimación de suma o diferencia redondeando
+        const isAdd = Math.floor(absV / 8) % 2 === 0;
+        const targetPlace = Math.floor(absV / 16) % 2 === 0 ? 'centena' : 'um';
+        const placeLabel = targetPlace === 'um' ? 'unidad de mil más cercana' : 'centena más cercana';
+        const { a, b, ra, rb, est } = make4BEstimationPair(targetPlace, isAdd, absV + 2);
+        return {
+          id: qId,
+          prompt: isAdd
+            ? `En una biblioteca escolar hay ${fmt(a)} libros de lectura y ${fmt(b)} libros de consulta. Redondea cada cantidad a la ${placeLabel} para estimar el total de libros:`
+            : `Un camión puede transportar ${fmt(a)} kg y actualmente lleva ${fmt(b)} kg de carga. Redondea cada valor a la ${placeLabel} para estimar cuántos kilogramos más caben:`,
+          visualType: 'vertical_operation',
+          visualData: { operator: isAdd ? '+' : '−', top: a, bottom: b, showPlaceHeaders: true, minCols: 4 },
+          questionType: 'numeric',
+          correctAnswer: String(est),
+          explanation: `${fmt(a)} → ${fmt(ra)} y ${fmt(b)} → ${fmt(rb)}. Estimación: ${fmt(ra)} ${isAdd ? '+' : '−'} ${fmt(rb)} = ${fmt(est)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: isAdd
+            ? 'Nivel 3: Estimación en Contexto (Vertical)'
+            : 'Nivel 3: Estimación de Diferencia (Vertical)',
+        };
+      } else {
+        // HORIZONTAL CONTEXTUAL: Estimación de presupuesto/diferencia CLP redondeando
+        const isAdd = Math.floor(absV / 8) % 2 === 1;
+        const targetPlace = Math.floor(absV / 16) % 2 === 0 ? 'um' : 'centena';
+        const placeLabel = targetPlace === 'um' ? 'unidad de mil más cercana' : 'centena más cercana';
+        const { a, b, ra, rb, est, exact, truncEst, unit } = make4BEstimationPair(targetPlace, isAdd, absV + 5);
+        return {
+          id: qId,
+          prompt: isAdd
+            ? `${name} quiere comprar un libro de ${formatCLP(a)} y un set de lápices de ${formatCLP(b)}. Redondeando cada precio a la ${placeLabel}, ¿cuál es el gasto total estimado?`
+            : `${name} tiene ${formatCLP(a)} ahorrados y quiere comprar un balón que cuesta ${formatCLP(b)}. Redondeando cada monto a la ${placeLabel}, ¿cuánto dinero le quedará aproximadamente?`,
+          context: `${formatCLP(a)} ${isAdd ? '+' : '−'} ${formatCLP(b)} ≈ ?`,
+          visualType: 'none',
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(formatCLP(est), build4BEstDistractors(est, unit, truncEst, exact, formatCLP)),
+          correctAnswer: formatCLP(est),
+          explanation: `Redondeando a la ${placeLabel}: ${formatCLP(a)} → ${formatCLP(ra)} y ${formatCLP(b)} → ${formatCLP(rb)}. Estimación: ${formatCLP(ra)} ${isAdd ? '+' : '−'} ${formatCLP(rb)} = ${formatCLP(est)}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: isAdd
+            ? 'Nivel 3: Estimación de Gasto (Horizontal)'
+            : 'Nivel 3: Estimación de Vuelto (Horizontal)',
+        };
+      }
+    }
+  },
+
+  // =========================================================
   // 3° BÁSICO OA 10 & 4° BÁSICO OA 07: Problemas con dinero ($)
   // =========================================================
   '3_basico::OA 10': (level, oa, qId, v) => makeMoneyQuestion(level, oa, qId, v, false),
@@ -2034,7 +4535,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else {
         return {
           id: qId,
-          prompt: `En la fracción ${num}/${den}, ¿qué número corresponde al DENOMINADOR (indica en cuántas partes iguales se divide el entero)?`,
+          prompt: `En la fracción ${num}/${den}, ¿qué número corresponde al DENOMINADOR?`,
           visualType: 'fraction_bar',
           visualData: { numerator: num, denominator: den },
           questionType: 'numeric',
@@ -2378,7 +4879,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `${cents}/100`;
         return {
           id: qId,
-          prompt: `Observa la cuadrícula de 100 cuadritos iguales (10 filas de 10). ¿Qué fracción representa la parte sombreada?`,
+          prompt: `Observa la cuadrícula de 100 cuadritos iguales. ¿Qué fracción representa la parte sombreada?`,
           visualType: 'fraction_model',
           visualData: { numerator: cents, denominator: 100, variant: 'hundred_grid' },
           questionType: 'multiple_choice',
@@ -2404,7 +4905,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `${pair.n2}/${pair.d2}`;
         return {
           id: qId,
-          prompt: `La Figura A y la Figura B muestran la misma parte del entero (son equivalentes). Si la Figura A es ${pair.n1}/${pair.d1}, ¿qué fracción representa la Figura B?`,
+          prompt: `La Figura A y la Figura B muestran la misma parte del entero. Si la Figura A es ${pair.n1}/${pair.d1}, ¿qué fracción representa la Figura B?`,
           visualType: 'fraction_model',
           visualData: {
             numerator: pair.n1,
@@ -2548,7 +5049,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `${b.n}/${b.d} y ${eqN}/${eqD}`;
         return {
           id: qId,
-          prompt: `¿Cuál de las siguientes parejas de fracciones son EQUIVALENTES (representan exactamente la misma parte del entero)?`,
+          prompt: `¿Cuál de las siguientes parejas de fracciones son EQUIVALENTES?`,
           visualType: vis.visualType,
           visualData: { numerator: b.n, denominator: b.d, variant: vis.variant },
           questionType: 'multiple_choice',
@@ -2726,7 +5227,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `${den - a}/${den}`;
         return {
           id: qId,
-          prompt: `¿Cuánto falta a ${a}/${den} para completar exactamente 1 entero (${den}/${den})?`,
+          prompt: `¿Cuánto falta a ${a}/${den} para completar exactamente 1 entero?`,
           visualType: 'fraction_bar',
           visualData: { numerator: a, denominator: den },
           questionType: 'multiple_choice',
@@ -2834,7 +5335,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `${rem}/${dBig}`;
         return {
           id: qId,
-          prompt: `De una torta completa (${dBig}/${dBig}), ${name} comió ${p1}/${dBig} y su hermana comió ${p2}/${dBig}. ¿Qué fracción de la torta quedó sin comer?`,
+          prompt: `De una torta completa, ${name} comió ${p1}/${dBig} y su hermana comió ${p2}/${dBig}. ¿Qué fracción de la torta quedó sin comer?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [`${p1 + p2}/${dBig}`, `${rem}/${dBig * 2}`, `${Math.max(1, rem - 1)}/${dBig}`], ['3/4', '5/8', '2/7']),
@@ -3356,7 +5857,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const realCm = modelCm * scaleDen;
         return {
           id: qId,
-          prompt: `Una maqueta escolar está construida a escala 1:${scaleDen} (1 cm en la maqueta equivale a ${scaleDen} cm reales). Si un muro mide ${realCm} cm en la realidad, ¿cuántos centímetros medirá en la maqueta?`,
+          prompt: `Una maqueta escolar está construida a escala 1:${scaleDen}. Si un muro mide ${realCm} cm en la realidad, ¿cuántos centímetros medirá en la maqueta?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(modelCm),
@@ -3448,7 +5949,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `${b.n * k}/${b.d * k}`;
         return {
           id: qId,
-          prompt: `Si amplificas la fracción ${b.n}/${b.d} por ${k} (multiplicas numerador y denominador por ${k}), ¿qué fracción obtienes?`,
+          prompt: `Si amplificas la fracción ${b.n}/${b.d} por ${k}, ¿qué fracción obtienes?`,
           visualType: 'fraction_bar',
           visualData: { numerator: b.n, denominator: b.d },
           questionType: 'multiple_choice',
@@ -3507,7 +6008,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       } else if (sub === 1) {
         return {
           id: qId,
-          prompt: `¿Por qué número se simplificó (dividió arriba y abajo) la fracción ${b.n * k}/${b.d * k} para obtener ${b.n}/${b.d}?`,
+          prompt: `¿Por qué número se simplificó la fracción ${b.n * k}/${b.d * k} para obtener ${b.n}/${b.d}?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(k),
@@ -3568,7 +6069,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const k2 = k === 6 ? 5 : k + 1;
         return {
           id: qId,
-          prompt: `En un curso, ${b.n * k2}/${b.d * k2} de los estudiantes eligió fútbol. Expresa esa fracción en su forma más simple (irreductible):`,
+          prompt: `En un curso, ${b.n * k2}/${b.d * k2} de los estudiantes eligió fútbol. Expresa esa fracción como fracción irreductible:`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(`${b.n}/${b.d}`, [`${b.n + 1}/${b.d}`, `${b.n}/${b.d + 1}`, `${b.d}/${b.n}`]),
@@ -3721,7 +6222,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const fullDec = formatDec(Math.round((whole + valNum) * 100) / 100);
         return {
           id: qId,
-          prompt: `En una receta, ${name} necesita ${whole} ${p.f} kg de fruta. Si pesa en una balanza digital (que muestra decimales), ¿cuántos kilogramos debe marcar?`,
+          prompt: `En una receta, ${name} necesita ${whole} ${p.f} kg de fruta. Si pesa en una balanza digital, ¿cuántos kilogramos debe marcar?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: fullDec,
@@ -4180,7 +6681,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `${formatDec(mant)} × 10${sup(exp)}`;
         return {
           id: qId,
-          prompt: `Expresa el número ${big.toLocaleString('es-CL')} en NOTACIÓN CIENTÍFICA (a × 10ⁿ con 1 ≤ a < 10):`,
+          prompt: `Expresa el número ${big.toLocaleString('es-CL')} en NOTACIÓN CIENTÍFICA:`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(correct, [
@@ -4219,7 +6720,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = c3 * 1000 + c2 * 100 + c0;
         return {
           id: qId,
-          prompt: `¿Qué número natural representa esta descomposición con potencias de 10 (recuerda que 10⁰ = 1)?`,
+          prompt: `¿Qué número natural representa esta descomposición con potencias de 10?`,
           context: `(${c3} × 10³) + (${c2} × 10²) + (${c0} × 10⁰)`,
           visualType: 'none',
           questionType: 'numeric',
@@ -4361,7 +6862,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const likeTerm = `${b}xy`;
         return {
           id: qId,
-          prompt: `¿Cuál de los siguientes términos algebraicos es SEMEJANTE a ${term} (misma parte literal)?`,
+          prompt: `¿Cuál de los siguientes términos algebraicos es SEMEJANTE a ${term}?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(likeTerm, [`${a}x²y`, `${b}x`, `${a}y²`]),
@@ -4385,7 +6886,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `${sumX}x ${yPart}`;
         return {
           id: qId,
-          prompt: `Agrupa y reduce los términos semejantes (ax + by):`,
+          prompt: `Agrupa y reduce los términos semejantes:`,
           context: `${a1}x + ${b1}y + ${a2}x - ${b2}y`,
           visualType: 'none',
           questionType: 'multiple_choice',
@@ -4544,7 +7045,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const x = randInt(4, 12);
         return {
           id: qId,
-          prompt: `Si "x" e "y" son DIRECTAMENTE proporcionales (y / x = k) con constante k = ${k}, ¿cuál es el valor de y cuando x = ${x}?`,
+          prompt: `Si "x" e "y" son DIRECTAMENTE proporcionales con constante k = ${k}, ¿cuál es el valor de y cuando x = ${x}?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: (k * x).toString(),
@@ -4595,7 +7096,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const xList = k === 60 ? [2, 3, 4, 5] : k === 72 ? [2, 3, 4, 8] : [2, 3, 4, 6];
         return {
           id: qId,
-          prompt: `Observa la tabla de PROPORCIONALIDAD INVERSA (constante ${k}): si ${xList[0]} personas tardan ${k / xList[0]} días, ¿qué valor corresponde en "?" para ${xList[3]} trabajadores?`,
+          prompt: `Observa la tabla de PROPORCIONALIDAD INVERSA: si ${xList[0]} personas tardan ${k / xList[0]} días, ¿qué valor corresponde en "?" para ${xList[3]} trabajadores?`,
           visualType: 'table_data',
           visualData: {
             title: 'Proporcionalidad Inversa (x · y = k)',
@@ -4776,7 +7277,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const res = simplifyFrac(n1 * d2, d1 * n2);
         return {
           id: qId,
-          prompt: `Calcula la división de números racionales (multiplica por el inverso multiplicativo):`,
+          prompt: `Calcula la división de números racionales:`,
           context: `(${n1}/${d1}) ÷ (${n2}/${d2}) = ?`,
           visualType: 'none',
           questionType: 'multiple_choice',
@@ -5011,7 +7512,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = Math.pow(base, initPow + hours);
         return {
           id: qId,
-          prompt: `Una población de bacterias comienza con ${base}${sup(initPow)} ejemplares y se ${base === 2 ? 'duplica (× 2)' : 'triplica (× 3)'} cada hora. ¿Cuántas bacterias habrá tras ${hours} horas (${base}${sup(initPow)} × ${base}${sup(hours)})?`,
+          prompt: `Una población de bacterias comienza con ${base}${sup(initPow)} ejemplares y se ${base === 2 ? 'duplica' : 'triplica'} cada hora. ¿Cuántas bacterias habrá tras ${hours} horas?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ans.toString(),
@@ -5025,7 +7526,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = Math.pow(2, folds);
         return {
           id: qId,
-          prompt: `Si doblas una hoja de papel por la mitad ${folds} veces seguidas (duplicando el número de capas en cada doblez), ¿cuántas capas de grosor tendrá al final (2${sup(folds)})?`,
+          prompt: `Si doblas una hoja de papel por la mitad ${folds} veces seguidas, ¿cuántas capas de grosor tendrá al final?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(ans),
@@ -5076,7 +7577,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = 1 + Math.pow(b, 0) + (exp > 4 ? 1 : 0);
         return {
           id: qId,
-          prompt: `Calcula el valor numérico aplicando la propiedad del exponente cero (a⁰ = 1 para a ≠ 0):`,
+          prompt: `Calcula el valor numérico de la expresión con potencias:`,
           context: `${b}⁰ + (${b + exp})⁰${exp > 4 ? ` + 1${sup(exp)}` : ''} = ?`,
           visualType: 'none',
           questionType: 'numeric',
@@ -5226,7 +7727,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const l2 = randInt(3, lado - 2);
         return {
           id: qId,
-          prompt: `Se juntan dos patios cuadrados de áreas ${area} m² y ${l2 * l2} m² uno al lado del otro. ¿Cuántos metros suman sus dos lados en línea recta (√${area} + √${l2 * l2})?`,
+          prompt: `Se juntan dos patios cuadrados de áreas ${area} m² y ${l2 * l2} m² uno al lado del otro. ¿Cuántos metros suman sus dos lados en línea recta?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(lado + l2),
@@ -5360,7 +7861,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `x² - ${a * a}`;
         return {
           id: qId,
-          prompt: `Desarrolla el producto notable (suma por su diferencia):`,
+          prompt: `Desarrolla el producto notable:`,
           context: `(x + ${a})(x - ${a}) = ?`,
           visualType: 'none',
           questionType: 'multiple_choice',
@@ -5528,7 +8029,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = `f(x) = ${m}x`;
         return {
           id: qId,
-          prompt: `¿Cuál de las siguientes expresiones representa una FUNCIÓN LINEAL proporcional de pendiente ${m} (sin término libre)?`,
+          prompt: `¿Cuál de las siguientes expresiones representa una FUNCIÓN LINEAL de pendiente ${m}?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, [`f(x) = ${m}x + 4`, `f(x) = x + ${m}`, `f(x) = ${m}`]),
@@ -5561,7 +8062,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const yOut = m * xVal;
         return {
           id: qId,
-          prompt: `Si en la función lineal f(x) = ${m}x se obtiene f(x) = ${yOut}, ¿cuál fue el valor de entrada (preimagen) x?`,
+          prompt: `Si en la función lineal f(x) = ${m}x se obtiene f(x) = ${yOut}, ¿cuál fue el valor de entrada x?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: xVal.toString(),
@@ -5741,7 +8242,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       if (sub === 0) {
         return {
           id: qId,
-          prompt: `Un servicio de reparto cobra una tarifa fija de ${formatCLP(fijo)} más ${formatCLP(varKm)} por kilómetro recorrido (f(x) = ${varKm}x + ${fijo}). ¿Cuánto cuesta un envío de ${km} km?`,
+          prompt: `Un servicio de reparto cobra una tarifa fija de ${formatCLP(fijo)} más ${formatCLP(varKm)} por kilómetro recorrido. ¿Cuánto cuesta un envío de ${km} km?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: (varKm * km + fijo).toString(),
@@ -5754,7 +8255,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const total = varKm * km + fijo;
         return {
           id: qId,
-          prompt: `Con la tarifa f(x) = ${varKm}x + ${fijo} (donde x son los kilómetros), un cliente pagó ${formatCLP(total)}. ¿Cuántos kilómetros recorrió el envío?`,
+          prompt: `Con la tarifa f(x) = ${varKm}x + ${fijo}, un cliente pagó ${formatCLP(total)}. ¿Cuántos kilómetros recorrió el envío?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(km),
@@ -5844,7 +8345,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const d = (a - c) * x + b;
         return {
           id: qId,
-          prompt: `Resuelve la ecuación con incógnita en ambos lados (ax + b = cx + d):`,
+          prompt: `Resuelve la ecuación con incógnita en ambos lados:`,
           context: `${a}x + ${b} = ${c}x + ${d}`,
           visualType: 'none',
           questionType: 'numeric',
@@ -5898,7 +8399,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const total = xMult / den + extra;
         return {
           id: qId,
-          prompt: `La ${den === 2 ? 'mitad' : den === 3 ? 'tercera parte' : den === 4 ? 'cuarta parte' : 'quinta parte'} de un número racional "x" aumentada en ${extra} equivale a ${total} (x/${den} + ${extra} = ${total}). ¿Cuál es el valor de x?`,
+          prompt: `La ${den === 2 ? 'mitad' : den === 3 ? 'tercera parte' : den === 4 ? 'cuarta parte' : 'quinta parte'} de un número racional "x" aumentada en ${extra} equivale a ${total}. ¿Cuál es el valor de x?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: xMult.toString(),
@@ -5913,7 +8414,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const perim = 2 * (ancho + (ancho + extraLargo));
         return {
           id: qId,
-          prompt: `El largo de un rectángulo mide ${extraLargo} cm más que su ancho x. Si el perímetro total es ${perim} cm (2x + 2(x + ${extraLargo}) = ${perim}), ¿cuántos centímetros mide el ancho x?`,
+          prompt: `El largo de un rectángulo mide ${extraLargo} cm más que su ancho x. Si el perímetro total es ${perim} cm, ¿cuántos centímetros mide el ancho x?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: ancho.toString(),
@@ -6007,7 +8508,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const correct = `x ${otherOp} ${threshold}`;
         return {
           id: qId,
-          prompt: `Resuelve la inecuación (recuerda invertir el sentido de la desigualdad al dividir por un número negativo):`,
+          prompt: `Resuelve la inecuación:`,
           context: `${negA}x ${op} ${rhs}`,
           visualType: 'none',
           questionType: 'multiple_choice',
@@ -6060,7 +8561,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const tope = precio * maxK + base + 300;
         return {
           id: qId,
-          prompt: `${name} tiene menos de ${formatCLP(tope)} para comprar "x" entradas de ${formatCLP(precio)} cada una, más ${formatCLP(base)} de colación (${precio}x + ${base} < ${tope}). ¿Cuál es el MAYOR número entero de entradas que puede comprar?`,
+          prompt: `${name} tiene menos de ${formatCLP(tope)} para comprar "x" entradas de ${formatCLP(precio)} cada una, más ${formatCLP(base)} de colación. ¿Cuál es el MAYOR número entero de entradas que puede comprar?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: maxK.toString(),
@@ -6076,7 +8577,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const meta = fijo + bono * (minK - 1) + 200;
         return {
           id: qId,
-          prompt: `Un repartidor recibe ${formatCLP(fijo)} base más ${formatCLP(bono)} por cada paquete entregado "x". Si quiere ganar MÁS de ${formatCLP(meta)} (${bono}x + ${fijo} > ${meta}), ¿cuántos paquetes como MÍNIMO debe entregar?`,
+          prompt: `Un repartidor recibe ${formatCLP(fijo)} base más ${formatCLP(bono)} por cada paquete entregado "x". Si quiere ganar MÁS de ${formatCLP(meta)}, ¿cuántos paquetes como MÍNIMO debe entregar?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(minK),
@@ -6325,7 +8826,7 @@ function makeMixedImproperQuestion(
       const correct = `${imp}/${den}`;
       return {
         id: qId,
-        prompt: `¿Cuál de las siguientes fracciones es IMPROPIA (numerador mayor que denominador, mayor a 1 entero)?`,
+        prompt: `¿Cuál de las siguientes fracciones es IMPROPIA?`,
         visualType: 'none',
         questionType: 'multiple_choice',
         options: uniqueMcOptions(correct, [`1/${den}`, `${den - 1}/${den}`, `${Math.max(1, rem)}/${den + 3}`]),
@@ -6396,7 +8897,7 @@ function makeMixedImproperQuestion(
       const correct = `${whole} ${rem}/${den}`;
       return {
         id: qId,
-        prompt: `${name} compró ${imp}/${den} kg de queso en el almacén. ¿Cómo se expresa esa cantidad como número mixto (enteros y fracción propia)?`,
+        prompt: `${name} compró ${imp}/${den} kg de queso en el almacén. ¿Cómo se expresa esa cantidad como número mixto?`,
         visualType: 'none',
         questionType: 'multiple_choice',
         options: uniqueMcOptions(
@@ -6836,7 +9337,7 @@ function makeUnlikeFractionAddSub(
       const res = simplifyFrac(numSum, den);
       return {
         id: qId,
-        prompt: `Calcula la suma de fracciones con distinto denominador igualando denominadores (simplifica el resultado si es posible):`,
+        prompt: `Calcula la suma de fracciones con distinto denominador y simplifica si es posible:`,
         context: `${p.n1}/${p.d1} + ${p.n2}/${p.d2} = ?`,
         visualType: 'none',
         questionType: 'multiple_choice',
@@ -6854,7 +9355,7 @@ function makeUnlikeFractionAddSub(
     } else if (sub === 1) {
       return {
         id: qId,
-        prompt: `Para sumar ${p.n1}/${p.d1} y ${p.n2}/${p.d2}, ¿cuál es el mínimo común denominador (m.c.m. entre ${p.d1} y ${p.d2})?`,
+        prompt: `Para sumar ${p.n1}/${p.d1} y ${p.n2}/${p.d2}, ¿cuál es el mínimo común denominador?`,
         visualType: 'none',
         questionType: 'numeric',
         correctAnswer: String(lcm),
@@ -7383,7 +9884,7 @@ function make7thFracDecMultDiv(
       const res = simplifyFrac(n1 * d2, d1 * n2);
       return {
         id: qId,
-        prompt: `Calcula la división de fracciones usando el inverso multiplicativo (da vuelta la segunda fracción):`,
+        prompt: `Calcula la división de fracciones:`,
         context: `${n1}/${d1} ÷ ${n2}/${d2} = ?`,
         visualType: 'none',
         questionType: 'multiple_choice',
@@ -7453,7 +9954,7 @@ function make7thFracDecMultDiv(
         const vasos = (litros * 4) / 3;
         return {
           id: qId,
-          prompt: `${name} tiene ${litros} litros de jugo natural y los reparte en botellas de 3/4 de litro cada una. ¿Cuántas botellas completas llena (${litros} ÷ 3/4)?`,
+          prompt: `${name} tiene ${litros} litros de jugo natural y los reparte en botellas de 3/4 de litro cada una. ¿Cuántas botellas completas llena?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: vasos.toString(),

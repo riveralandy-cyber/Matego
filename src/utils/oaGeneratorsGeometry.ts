@@ -312,50 +312,200 @@ const GENERATORS: Record<string, OAGenFn> = {
   '1_basico::OA 14': (level, oa, qId, v) => {
     const absV = Math.abs(v);
     const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+
+    const pool3DObjects = [
+      { glyph: 'pelota_futbol', objLabel: 'Pelota de fútbol', ans: 'Esfera', body: 'esfera', opts: ['Cubo', 'Cilindro', 'Cono'] },
+      { glyph: 'pelota_playa', objLabel: 'Pelota de playa', ans: 'Esfera', body: 'esfera', opts: ['Cubo', 'Cono', 'Cilindro'] },
+      { glyph: 'naranja', objLabel: 'Naranja', ans: 'Esfera', body: 'esfera', opts: ['Cilindro', 'Cono', 'Cubo'] },
+      { glyph: 'esfera_navidad', objLabel: 'Adorno redondo', ans: 'Esfera', body: 'esfera', opts: ['Cubo', 'Cono', 'Cilindro'] },
+      { glyph: 'dado', objLabel: 'Dado', ans: 'Cubo', body: 'cubo', opts: ['Esfera', 'Cono', 'Cilindro'] },
+      { glyph: 'cubo_rubik', objLabel: 'Cubo Rubik', ans: 'Cubo', body: 'cubo', opts: ['Cilindro', 'Cono', 'Esfera'] },
+      { glyph: 'caja_regalo', objLabel: 'Caja de regalo cuadrada', ans: 'Cubo', body: 'cubo', opts: ['Esfera', 'Cilindro', 'Cono'] },
+      { glyph: 'tarro_leche', objLabel: 'Tarro de leche', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
+      { glyph: 'pila_aa', objLabel: 'Pila AA', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Cono', 'Esfera'] },
+      { glyph: 'rollo_papel', objLabel: 'Rollo de papel', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
+      { glyph: 'lata_bebida', objLabel: 'Lata de bebida', ans: 'Cilindro', body: 'cilindro', opts: ['Esfera', 'Cono', 'Cubo'] },
+      { glyph: 'cono_helado', objLabel: 'Cono de helado', ans: 'Cono', body: 'cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
+      { glyph: 'gorro_fiesta', objLabel: 'Gorro de cumpleaños', ans: 'Cono', body: 'cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
+      { glyph: 'cono_transito', objLabel: 'Cono de tránsito', ans: 'Cono', body: 'cono', opts: ['Esfera', 'Cilindro', 'Cubo'] },
+      { glyph: 'caja_zapatos', objLabel: 'Caja de zapatos', ans: 'Paralelepípedo', body: 'paralelepipedo', opts: ['Esfera', 'Cono', 'Cilindro'] },
+      { glyph: 'caja_leche', objLabel: 'Caja de leche', ans: 'Paralelepípedo', body: 'paralelepipedo', opts: ['Cilindro', 'Cono', 'Esfera'] },
+    ];
+
+    const build3DClassifyQuestion = (countPerBatch: 4 | 6, catLabel: string) => {
+      const sets4 = [
+        [
+          { id: 'c1', label: 'Dado', glyph: 'dado', targetCategory: 'CUBOS' },
+          { id: 'c2', label: 'Pelota de playa', glyph: 'pelota_playa', targetCategory: 'ESFERAS' },
+          { id: 'c3', label: 'Cono de helado', glyph: 'cono_helado', targetCategory: 'CONOS' },
+          { id: 'c4', label: 'Pila', glyph: 'pila_aa', targetCategory: 'CILINDROS' },
+        ],
+        [
+          { id: 'c1', label: 'Adorno navideño', glyph: 'esfera_navidad', targetCategory: 'ESFERAS' },
+          { id: 'c2', label: 'Gorro de fiesta', glyph: 'gorro_fiesta', targetCategory: 'CONOS' },
+          { id: 'c3', label: 'Cubo Rubik', glyph: 'cubo_rubik', targetCategory: 'CUBOS' },
+          { id: 'c4', label: 'Tarro', glyph: 'tarro_leche', targetCategory: 'CILINDROS' },
+        ],
+        [
+          { id: 'c1', label: 'Rollo de papel', glyph: 'rollo_papel', targetCategory: 'CILINDROS' },
+          { id: 'c2', label: 'Naranja', glyph: 'naranja', targetCategory: 'ESFERAS' },
+          { id: 'c3', label: 'Caja de regalo', glyph: 'caja_regalo', targetCategory: 'CUBOS' },
+          { id: 'c4', label: 'Cono de tránsito', glyph: 'cono_transito', targetCategory: 'CONOS' },
+        ],
+      ];
+      const sets6 = [
+        [
+          { id: 'c1', label: 'Dado', glyph: 'dado', targetCategory: 'CUBOS' },
+          { id: 'c2', label: 'Pila', glyph: 'pila_aa', targetCategory: 'CILINDROS' },
+          { id: 'c3', label: 'Cono de helado', glyph: 'cono_helado', targetCategory: 'CONOS' },
+          { id: 'c4', label: 'Pelota de playa', glyph: 'pelota_playa', targetCategory: 'ESFERAS' },
+          { id: 'c5', label: 'Tarro de leche', glyph: 'tarro_leche', targetCategory: 'CILINDROS' },
+          { id: 'c6', label: 'Gorro de fiesta', glyph: 'gorro_fiesta', targetCategory: 'CONOS' },
+        ],
+        [
+          { id: 'c1', label: 'Adorno esférico', glyph: 'esfera_navidad', targetCategory: 'ESFERAS' },
+          { id: 'c2', label: 'Rollo de papel', glyph: 'rollo_papel', targetCategory: 'CILINDROS' },
+          { id: 'c3', label: 'Cubo Rubik', glyph: 'cubo_rubik', targetCategory: 'CUBOS' },
+          { id: 'c4', label: 'Cono de tránsito', glyph: 'cono_transito', targetCategory: 'CONOS' },
+          { id: 'c5', label: 'Pelota de fútbol', glyph: 'pelota_futbol', targetCategory: 'ESFERAS' },
+          { id: 'c6', label: 'Caja cuadrada', glyph: 'caja_regalo', targetCategory: 'CUBOS' },
+        ],
+      ];
+      const chosen = countPerBatch === 6 ? sets6[absV % sets6.length] : sets4[absV % sets4.length];
+      const items = chosen.map(it => ({ ...it, visualKind: 'everyday_3d' as const }));
+      const categories = [
+        { id: 'ESFERAS', label: 'ESFERAS' },
+        { id: 'CONOS', label: 'CONOS' },
+        { id: 'CUBOS', label: 'CUBOS' },
+        { id: 'CILINDROS', label: 'CILINDROS' },
+      ];
+      const correctAnswer = items.map(it => `${it.label}→${it.targetCategory}`).join(' | ');
+      return {
+        id: qId,
+        prompt: 'Clasifica cada objeto del entorno según la figura 3D a la que se parece:',
+        visualType: 'classify_builder' as const,
+        visualData: {
+          title: 'Clasifica los objetos cotidianos según su cuerpo 3D',
+          categories,
+          items,
+        },
+        questionType: 'classify_builder' as const,
+        correctAnswer,
+        explanation: items.map(it => `${it.label} se clasifica en ${it.targetCategory}`).join('. ') + '.',
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: catLabel,
+      };
+    };
+
     if (level === 'facil') {
-      const items3D = [
-        { q: '¿Qué figura 3D tiene la misma forma que una pelota de fútbol o una naranja?', ans: 'Esfera', body: 'esfera', opts: ['Cubo', 'Cilindro', 'Cono'] },
-        { q: '¿Qué figura 3D se parece a un dado de juego o una caja cuadrada?', ans: 'Cubo', body: 'cubo', opts: ['Esfera', 'Cono', 'Cilindro'] },
-        { q: '¿Qué figura 3D tiene la forma de un tarro de leche o una pila AA?', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
-        { q: '¿Qué figura 3D se parece a un gorro de cumpleaños o un cono de helado?', ans: 'Cono', body: 'cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
-      ];
-      const items2D = [
-        { q: '¿Qué figura 2D plana tiene 3 lados rectos y 3 puntas (vértices)?', ans: 'Triángulo', shape: 'triangulo', opts: ['Círculo', 'Cuadrado', 'Rectángulo'] },
-        { q: '¿Qué figura 2D tiene su borde completamente redondo sin puntas?', ans: 'Círculo', shape: 'circulo', opts: ['Triángulo', 'Cuadrado', 'Rectángulo'] },
-        { q: '¿Qué figura 2D tiene 4 lados rectos todos de igual longitud?', ans: 'Cuadrado', shape: 'cuadrado', opts: ['Triángulo', 'Círculo', 'Óvalo'] },
-        { q: '¿Qué figura 2D se parece a la forma de una puerta o la pizarra (4 lados, dos largos y dos más cortos)?', ans: 'Rectángulo', shape: 'rectangulo', opts: ['Triángulo', 'Círculo', 'Pentágono'] },
-      ];
-      const sub = absV % 3;
+      const sub = absV % 5;
       if (sub === 0) {
-        const it = items3D[Math.floor(absV / 3) % items3D.length];
+        const it = pool3DObjects[Math.floor(absV / 5) % pool3DObjects.length];
         return {
           id: qId,
-          prompt: `${name} observa objetos de su sala: ${it.q}`,
+          prompt: `${name} observa el objeto "${it.objLabel}" en la imagen. ¿A qué figura 3D se parece?`,
           visualType: 'geometry_diagram',
-          visualData: { kind: 'solid_3d', body: it.body },
+          visualData: { kind: 'everyday_object', glyph: it.glyph, label: it.objLabel },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
-          explanation: `La forma tridimensional descrita corresponde a ${it.ans}.`,
+          explanation: `Por su forma tridimensional, "${it.objLabel}" se parece a un(a) ${it.ans}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Cuerpos 3D del Entorno',
+          categoryLabel: 'Nivel 1: Figuras 3D en el Entorno',
         };
       }
       if (sub === 1) {
-        const it = items2D[Math.floor(absV / 3) % items2D.length];
+        return build3DClassifyQuestion(4, 'Nivel 1: Clasificar Objetos 3D');
+      }
+      if (sub === 2) {
+        const env2D = [
+          { glyph: 'reloj_pared', label: 'Reloj de pared', ans: 'Círculo', opts: ['Cuadrado', 'Triángulo', 'Rectángulo'] },
+          { glyph: 'ventana_cuadrada', label: 'Ventana cuadrada', ans: 'Cuadrado', opts: ['Círculo', 'Triángulo', 'Cubo'] },
+          { glyph: 'pizarra', label: 'Pizarra de la sala', ans: 'Rectángulo', opts: ['Círculo', 'Triángulo', 'Cuadrado'] },
+          { glyph: 'senal_triangulo', label: 'Señal de tránsito', ans: 'Triángulo', opts: ['Círculo', 'Cuadrado', 'Rectángulo'] },
+          { glyph: 'puerta', label: 'Puerta del salón', ans: 'Rectángulo', opts: ['Triángulo', 'Círculo', 'Esfera'] },
+          { glyph: 'moneda', label: 'Moneda', ans: 'Círculo', opts: ['Triángulo', 'Cuadrado', 'Rectángulo'] },
+        ];
+        const it = env2D[Math.floor(absV / 5) % env2D.length];
         return {
           id: qId,
-          prompt: `Observando la lámina geométrica plana, ${it.q.charAt(0).toLowerCase() + it.q.slice(1)}`,
+          prompt: `Observa "${it.label}" en la imagen. ¿A qué figura 2D plana se parece su forma principal?`,
           visualType: 'geometry_diagram',
-          visualData: { kind: 'shape_2d', shape: it.shape, showVertices: true },
+          visualData: { kind: 'everyday_object', glyph: it.glyph, label: it.label },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(it.ans, it.opts),
           correctAnswer: it.ans,
-          explanation: `La figura plana descrita corresponde a ${it.ans}.`,
+          explanation: `El contorno plano de "${it.label}" tiene forma de ${it.ans}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 1: Figuras 2D Planas',
+          categoryLabel: 'Nivel 1: Figuras 2D en el Entorno',
+        };
+      }
+      if (sub === 3) {
+        const diffPairs = [
+          {
+            a: 'cuadrado', b: 'rectangulo', lA: 'Cuadrado', lB: 'Rectángulo',
+            q: '¿En qué se diferencian un cuadrado y un rectángulo?',
+            ans: 'El cuadrado tiene sus 4 lados iguales y el rectángulo tiene lados largos y cortos',
+            opts: [
+              'El cuadrado tiene 3 lados y el rectángulo tiene 4',
+              'El rectángulo no tiene vértices ni lados rectos',
+              'El cuadrado tiene bordes curvos',
+            ],
+          },
+          {
+            a: 'triangulo', b: 'cuadrado', lA: 'Triángulo', lB: 'Cuadrado',
+            q: 'Observa ambas figuras 2D. ¿Cuál es una diferencia entre el triángulo y el cuadrado?',
+            ans: 'El triángulo tiene 3 lados y 3 vértices, mientras el cuadrado tiene 4 de cada uno',
+            opts: [
+              'El triángulo tiene borde redondo y el cuadrado no',
+              'El cuadrado tiene menos puntas que el triángulo',
+              'Ambos tienen la misma cantidad de lados',
+            ],
+          },
+          {
+            a: 'circulo', b: 'triangulo', lA: 'Círculo', lB: 'Triángulo',
+            q: 'Compara el círculo y el triángulo de la imagen. ¿En qué se diferencian?',
+            ans: 'El círculo tiene borde curvo sin vértices y el triángulo tiene 3 lados rectos',
+            opts: [
+              'El círculo tiene 4 esquinas y el triángulo 3',
+              'El triángulo tiene borde curvo sin puntas',
+              'El círculo tiene más lados rectos que el triángulo',
+            ],
+          },
+          {
+            a: 'circulo', b: 'cuadrado', lA: 'Círculo', lB: 'Cuadrado',
+            q: '¿Cuál es la principal diferencia entre un círculo y un cuadrado?',
+            ans: 'El círculo no tiene lados rectos ni puntas, y el cuadrado tiene 4 lados rectos',
+            opts: [
+              'El círculo tiene 2 lados rectos y el cuadrado 4',
+              'El cuadrado es un cuerpo 3D con volumen',
+              'Ninguno tiene borde cerrado',
+            ],
+          },
+        ];
+        const dp = diffPairs[Math.floor(absV / 5) % diffPairs.length];
+        return {
+          id: qId,
+          prompt: dp.q,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'pair_compare',
+            compareShapeA: dp.a,
+            compareShapeB: dp.b,
+            compareLabelA: dp.lA,
+            compareLabelB: dp.lB,
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(dp.ans, dp.opts),
+          correctAnswer: dp.ans,
+          explanation: dp.ans + '.',
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 1: Diferencias entre Figuras 2D',
         };
       }
       const shapeData = randChoice([
@@ -364,12 +514,11 @@ const GENERATORS: Record<string, OAGenFn> = {
         { q: 'un rectángulo', sides: 4, shape: 'rectangulo' },
         { q: 'un círculo', sides: 0, shape: 'circulo' },
       ]);
-      const mult = randInt(2, 5);
       return {
         id: qId,
-        prompt: `${name} dibujó ${mult} figuras iguales: cada una es ${shapeData.q} como el de la imagen. ¿Cuántos lados rectos tiene UNA de esas figuras?`,
+        prompt: `${name} observa ${shapeData.q} en su lámina. ¿Cuántos lados rectos tiene esta figura?`,
         visualType: 'geometry_diagram',
-        visualData: { kind: 'shape_2d', shape: shapeData.shape },
+        visualData: { kind: 'shape_2d', shape: shapeData.shape, showVertices: true },
         questionType: 'numeric',
         correctAnswer: String(shapeData.sides),
         explanation: `Un ${shapeData.q.replace('un ', '')} tiene ${shapeData.sides} lados rectos.`,
@@ -378,149 +527,286 @@ const GENERATORS: Record<string, OAGenFn> = {
         categoryLabel: 'Nivel 1: Lados de Figuras 2D',
       };
     } else if (level === 'medio') {
-      const sub = absV % 4;
+      const sub = absV % 5;
       if (sub === 0) {
-        const stamps = [
-          { body: 'un cubo', visualBody: 'cubo', trace: 'Un cuadrado', opts: ['Un círculo', 'Un triángulo', 'Una esfera'] },
-          { body: 'un cilindro parado sobre su base', visualBody: 'cilindro', trace: 'Un círculo', opts: ['Un cuadrado', 'Un triángulo', 'Un rectángulo'] },
-          { body: 'una caja rectangular (paralelepípedo) por su cara larga', visualBody: 'paralelepipedo', trace: 'Un rectángulo', opts: ['Un círculo', 'Un triángulo', 'Un cono'] },
-          { body: 'una pirámide de base cuadrada apoyada en un lado lateral', visualBody: 'piramide_cuadrada', trace: 'Un triángulo', opts: ['Un círculo', 'Un cilindro', 'Un óvalo'] },
-          { body: 'un cono apoyado por su base plana', visualBody: 'cono', trace: 'Un círculo', opts: ['Un cuadrado', 'Un rectángulo', 'Un triángulo'] },
+        // Relacionar partes de una figura 3D (objeto de referencia) con figuras 2D
+        const relations = [
+          { glyph: 'dado', label: 'Dado', shape2D: 'cuadrado', ans: 'Un cuadrado', opts: ['Un círculo', 'Un triángulo', 'Un rectángulo alargado'] },
+          { glyph: 'tarro_leche', label: 'Tarro de leche', shape2D: 'circulo', ans: 'Un círculo', opts: ['Un cuadrado', 'Un triángulo', 'Un rectángulo'] },
+          { glyph: 'cono_helado', label: 'Cono apoyado en su base', shape2D: 'circulo', ans: 'Un círculo', opts: ['Un cuadrado', 'Un triángulo', 'Una estrella'] },
+          { glyph: 'caja_zapatos', label: 'Caja de zapatos por su cara lateral', shape2D: 'rectangulo', ans: 'Un rectángulo', opts: ['Un círculo', 'Un triángulo', 'Un óvalo'] },
+          { glyph: 'pila_aa', label: 'Pila AA por su extremo plano', shape2D: 'circulo', ans: 'Un círculo', opts: ['Un cuadrado', 'Un triángulo', 'Un rectángulo'] },
+          { glyph: 'caja_regalo', label: 'Caja cuadrada', shape2D: 'cuadrado', ans: 'Un cuadrado', opts: ['Un círculo', 'Un triángulo', 'Un óvalo'] },
         ];
-        const st = stamps[Math.floor(absV / 4) % stamps.length];
+        const rel = relations[Math.floor(absV / 5) % relations.length];
         return {
           id: qId,
-          prompt: `Si ${name} usa ${st.body} como timbre con témpera y lo marca en una hoja, ¿qué figura 2D queda impresa?`,
+          prompt: `Si ${name} apoya la cara plana de "${rel.label}" sobre una hoja y marca su contorno con un lápiz, ¿qué figura 2D dibuja?`,
           visualType: 'geometry_diagram',
-          visualData: { kind: 'solid_3d', body: st.visualBody },
+          visualData: {
+            kind: 'everyday_object',
+            glyph: rel.glyph,
+            label: rel.label,
+            compare2DShape: rel.shape2D,
+            compare2DLabel: 'Huella 2D',
+          },
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(st.trace, st.opts),
-          correctAnswer: st.trace,
-          explanation: `La huella plana de ${st.body} corresponde a: ${st.trace}.`,
+          options: uniqueMcOptions(rel.ans, rel.opts),
+          correctAnswer: rel.ans,
+          explanation: `La cara plana marcada de ${rel.label.toLowerCase()} forma ${rel.ans.toLowerCase()}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Huellas de 3D a 2D',
+          categoryLabel: 'Nivel 2: Relación entre 3D y 2D',
         };
       } else if (sub === 1) {
-        const pairs = [
-          { obj: 'una lata de bebida', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
-          { obj: 'una bolita de vidrio (canica)', ans: 'Esfera', body: 'esfera', opts: ['Cilindro', 'Cubo', 'Cono'] },
-          { obj: 'un cubo Rubik', ans: 'Cubo', body: 'cubo', opts: ['Cilindro', 'Cono', 'Esfera'] },
-          { obj: 'un embudo o gorro de fiesta', ans: 'Cono', body: 'cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
-          { obj: 'una caja de leche', ans: 'Paralelepípedo', body: 'paralelepipedo', opts: ['Esfera', 'Cono', 'Cilindro'] },
-        ];
-        const p = pairs[Math.floor(absV / 4) % pairs.length];
+        // Clasificación interactiva de figuras 2D según cantidad de lados o tipo de borde
+        const bySides = absV % 10 < 5;
+        const categories = bySides
+          ? [
+              { id: '3_lados', label: '3 LADOS' },
+              { id: '4_lados', label: '4 LADOS' },
+              { id: 'curvo', label: 'BORDE CURVO' },
+            ]
+          : [
+              { id: 'rectos', label: 'LADOS RECTOS' },
+              { id: 'curvo', label: 'BORDE CURVO' },
+            ];
+        const items = bySides
+          ? [
+              { id: 'f1', label: 'Triángulo', visualKind: 'shape_2d' as const, glyph: 'triangulo', targetCategory: '3 LADOS' },
+              { id: 'f2', label: 'Cuadrado', visualKind: 'shape_2d' as const, glyph: 'cuadrado', targetCategory: '4 LADOS' },
+              { id: 'f3', label: 'Círculo', visualKind: 'shape_2d' as const, glyph: 'circulo', targetCategory: 'BORDE CURVO' },
+              { id: 'f4', label: 'Rectángulo', visualKind: 'shape_2d' as const, glyph: 'rectangulo', targetCategory: '4 LADOS' },
+            ]
+          : [
+              { id: 'f1', label: 'Cuadrado', visualKind: 'shape_2d' as const, glyph: 'cuadrado', targetCategory: 'LADOS RECTOS' },
+              { id: 'f2', label: 'Círculo', visualKind: 'shape_2d' as const, glyph: 'circulo', targetCategory: 'BORDE CURVO' },
+              { id: 'f3', label: 'Triángulo', visualKind: 'shape_2d' as const, glyph: 'triangulo', targetCategory: 'LADOS RECTOS' },
+              { id: 'f4', label: 'Rectángulo', visualKind: 'shape_2d' as const, glyph: 'rectangulo', targetCategory: 'LADOS RECTOS' },
+            ];
+        const correctAnswer = items.map(it => `${it.label}→${it.targetCategory}`).join(' | ');
         return {
           id: qId,
-          prompt: `Observa la forma de "${p.obj}". ¿A qué figura 3D se asemeja?`,
+          prompt: bySides
+            ? 'Clasifica estas figuras 2D según la cantidad de lados o su tipo de borde:'
+            : 'Clasifica estas figuras 2D separando las de lados rectos de las de borde curvo:',
+          visualType: 'classify_builder',
+          visualData: {
+            title: 'Clasificación de Figuras 2D',
+            categories,
+            items,
+          },
+          questionType: 'classify_builder',
+          correctAnswer,
+          explanation: items.map(it => `${it.label} va en ${it.targetCategory}`).join('. ') + '.',
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Clasificar Figuras 2D',
+        };
+      } else if (sub === 2) {
+        // Explicar el criterio de clasificación usado en figuras 2D
+        const criteria = [
+          {
+            shapeA: 'cuadrado', shapeB: 'rectangulo', labelA: 'Cuadrado', labelB: 'Rectángulo',
+            q: `${name} agrupó el cuadrado y el rectángulo en el mismo grupo, dejando fuera al círculo y al triángulo. ¿Qué criterio usó para formar ese grupo?`,
+            ans: 'Tienen 4 lados rectos y 4 vértices',
+            opts: ['Tienen bordes completamente curvos', 'Son cuerpos 3D que ruedan', 'Tienen solo 3 puntas'],
+          },
+          {
+            shapeA: 'triangulo', shapeB: 'cuadrado', labelA: 'Triángulo', labelB: 'Cuadrado',
+            q: `${name} juntó triángulos, cuadrados y rectángulos, y dejó el círculo aparte. ¿Qué criterio de clasificación usó?`,
+            ans: 'Figuras formadas solo por lados rectos',
+            opts: ['Figuras que no tienen vértices', 'Figuras que solo tienen 3 lados', 'Figuras de borde circular'],
+          },
+          {
+            shapeA: 'circulo', shapeB: 'cuadrado', labelA: 'Círculo', labelB: 'Cuadrado',
+            q: `${name} separó sus fichas en dos cajas: en una puso platos y monedas con forma circular, y en la otra ventanas y cuadros cuadrados. ¿Qué criterio usó?`,
+            ans: 'Forma del borde: curvo o con lados rectos',
+            opts: ['Tamaño del objeto únicamente', 'Todas tienen exactamente 3 lados', 'Cantidad de caras de un cubo'],
+          },
+        ];
+        const cr = criteria[Math.floor(absV / 5) % criteria.length];
+        return {
+          id: qId,
+          prompt: cr.q,
           visualType: 'geometry_diagram',
-          visualData: { kind: 'solid_3d', body: p.body },
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'pair_compare',
+            compareShapeA: cr.shapeA,
+            compareShapeB: cr.shapeB,
+            compareLabelA: cr.labelA,
+            compareLabelB: cr.labelB,
+          },
+          questionType: 'multiple_choice',
+          options: uniqueMcOptions(cr.ans, cr.opts),
+          correctAnswer: cr.ans,
+          explanation: `El criterio usado corresponde a: ${cr.ans}.`,
+          oaCode: oa.code,
+          difficulty: level,
+          categoryLabel: 'Nivel 2: Criterio de Clasificación 2D',
+        };
+      } else if (sub === 3) {
+        // Asociar objeto del entorno + cuerpo geométrico 3D
+        const pairs = [
+          { obj: 'una lata de bebida', glyph: 'lata_bebida', label: 'Lata de bebida', ans: 'Cilindro', body: 'cilindro', opts: ['Cubo', 'Esfera', 'Cono'] },
+          { obj: 'una naranja', glyph: 'naranja', label: 'Naranja', ans: 'Esfera', body: 'esfera', opts: ['Cilindro', 'Cubo', 'Cono'] },
+          { obj: 'un cubo Rubik', glyph: 'cubo_rubik', label: 'Cubo Rubik', ans: 'Cubo', body: 'cubo', opts: ['Cilindro', 'Cono', 'Esfera'] },
+          { obj: 'un gorro de fiesta', glyph: 'gorro_fiesta', label: 'Gorro de fiesta', ans: 'Cono', body: 'cono', opts: ['Cilindro', 'Cubo', 'Esfera'] },
+          { obj: 'una caja de leche', glyph: 'caja_leche', label: 'Caja de leche', ans: 'Paralelepípedo', body: 'paralelepipedo', opts: ['Esfera', 'Cono', 'Cilindro'] },
+        ];
+        const p = pairs[Math.floor(absV / 5) % pairs.length];
+        return {
+          id: qId,
+          prompt: `Observa la forma de ${p.obj} junto a su modelo geométrico. ¿Qué figura 3D representa?`,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'solid_3d', body: p.body, everydayGlyph: p.glyph, everydayLabel: p.label },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(p.ans, p.opts),
           correctAnswer: p.ans,
-          explanation: `Por su forma tridimensional, "${p.obj}" se asemeja a un ${p.ans}.`,
+          explanation: `Por su forma tridimensional, ${p.obj} se asemeja a un(a) ${p.ans}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Objetos y Cuerpos 3D',
         };
-      } else if (sub === 2) {
-        const count = randInt(2, 6);
-        const isTri = absV % 8 < 4;
+      } else {
+        const count = randInt(2, 4);
+        const isTri = absV % 2 === 0;
         const perShape = isTri ? 3 : 4;
+        const shapeId = isTri ? 'triangulo' : 'cuadrado';
+        const labelPlural = isTri ? 'Triángulos' : 'Cuadrados';
+        const addTerms = Array(count).fill(perShape).join(' + ');
         return {
           id: qId,
-          prompt: `${name} recortó ${count} ${isTri ? 'triángulos' : 'cuadrados'} de cartulina como el de la figura. ¿Cuántos lados rectos tienen en total entre todas las figuras?`,
+          prompt: `${name} recortó ${count} ${labelPlural.toLowerCase()} de cartulina iguales. ¿Cuántos lados rectos tienen en total?`,
           visualType: 'geometry_diagram',
-          visualData: { kind: 'shape_2d', shape: isTri ? 'triangulo' : 'cuadrado' },
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'multi_shapes_count',
+            groups: [{ shape: shapeId, count, label: labelPlural }],
+          },
           questionType: 'numeric',
           correctAnswer: String(count * perShape),
-          explanation: `${count} figuras × ${perShape} lados = ${count * perShape} lados.`,
+          explanation: `${addTerms} = ${count * perShape} lados rectos.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 2: Conteo en Figuras 2D',
-        };
-      } else {
-        const isFlat = absV % 2 === 0;
-        const target = isFlat ? randChoice(['Cuadrado', 'Triángulo', 'Círculo', 'Rectángulo']) : randChoice(['Cubo', 'Esfera', 'Cilindro', 'Cono']);
-        const wrong = isFlat ? ['Cubo', 'Esfera', 'Cilindro'] : ['Cuadrado', 'Triángulo', 'Rectángulo'];
-        const shapeMap: Record<string, string> = { Cuadrado: 'cuadrado', Triángulo: 'triangulo', Círculo: 'circulo', Rectángulo: 'rectangulo' };
-        const bodyMap: Record<string, string> = { Cubo: 'cubo', Esfera: 'esfera', Cilindro: 'cilindro', Cono: 'cono' };
-        return {
-          id: qId,
-          prompt: `¿Cuál de los siguientes nombres corresponde a la figura ${isFlat ? '2D (plana, sin volumen)' : '3D (cuerpo geométrico con volumen)'} mostrada?`,
-          visualType: 'geometry_diagram',
-          visualData: isFlat ? { kind: 'shape_2d', shape: shapeMap[target] } : { kind: 'solid_3d', body: bodyMap[target] },
-          questionType: 'multiple_choice',
-          options: uniqueMcOptions(target, wrong),
-          correctAnswer: target,
-          explanation: `${target} es una figura ${isFlat ? '2D plana' : '3D con volumen'}.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 2: Diferenciar 2D y 3D',
         };
       }
     } else {
       const sub = absV % 4;
       if (sub === 0) {
-        const rollQ = randChoice([
-          { q: 'puede rodar por una rampa Y además tiene dos caras planas circulares', ans: 'Cilindro', opts: ['Cubo', 'Paralelepípedo', 'Cuadrado'] },
-          { q: 'rueda en cualquier dirección y NO tiene caras planas', ans: 'Esfera', opts: ['Cubo', 'Cilindro', 'Cono'] },
-          { q: 'puede rodar si se acuesta de lado y tiene 1 punta o cúspide y 1 base circular', ans: 'Cono', opts: ['Cubo', 'Esfera', 'Rectángulo'] },
-          { q: 'NO puede rodar porque todas sus 6 caras son planas y cuadradas', ans: 'Cubo', opts: ['Cilindro', 'Esfera', 'Cono'] },
-        ]);
+        const rollSets = [
+          {
+            items: [
+              { glyph: 'pelota_playa', label: 'Pelota' },
+              { glyph: 'dado', label: 'Dado' },
+              { glyph: 'tarro_leche', label: 'Tarro' },
+            ],
+            q: 'Observa estos objetos de la mesa. ¿Cuál puede rodar en CUALQUIER dirección porque no tiene caras planas?',
+            ans: 'Pelota',
+            opts: ['Dado', 'Tarro', 'Ninguno rueda'],
+          },
+          {
+            items: [
+              { glyph: 'caja_zapatos', label: 'Caja de zapatos' },
+              { glyph: 'pelota_futbol', label: 'Pelota' },
+              { glyph: 'rollo_papel', label: 'Rollo' },
+            ],
+            q: 'Mira los objetos de la imagen. ¿Cuál SOLO puede deslizarse porque todas sus caras son planas?',
+            ans: 'Caja de zapatos',
+            opts: ['Pelota', 'Rollo', 'Todos ruedan'],
+          },
+          {
+            items: [
+              { glyph: 'tarro_leche', label: 'Tarro de leche' },
+              { glyph: 'dado', label: 'Dado' },
+              { glyph: 'naranja', label: 'Naranja' },
+            ],
+            q: 'Observa estos objetos. ¿Cuál tiene dos caras planas circulares y además puede rodar acostado?',
+            ans: 'Tarro de leche',
+            opts: ['Dado', 'Naranja', 'Ninguno'],
+          },
+        ];
+        const rs = rollSets[Math.floor(absV / 4) % rollSets.length];
         return {
           id: qId,
-          prompt: `${name} investiga qué cuerpos ruedan: ¿qué figura 3D ${rollQ.q}?`,
-          visualType: 'none',
+          prompt: rs.q,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'everyday_object', items: rs.items },
           questionType: 'multiple_choice',
-          options: uniqueMcOptions(rollQ.ans, rollQ.opts),
-          correctAnswer: rollQ.ans,
-          explanation: `Por sus superficies curvas/planas, la descripción corresponde a ${rollQ.ans}.`,
+          options: uniqueMcOptions(rs.ans, rs.opts),
+          correctAnswer: rs.ans,
+          explanation: `Al observar sus caras planas y superficies curvas, la respuesta es: ${rs.ans}.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Rodar y Deslizar',
+          categoryLabel: 'Nivel 3: Rodar y Deslizar en el Entorno',
         };
       } else if (sub === 1) {
-        const triC = randInt(1, 3);
-        const sqC = randInt(1, 3);
+        return build3DClassifyQuestion(6, 'Nivel 3: Clasificación Completa de Objetos 3D');
+      } else if (sub === 2) {
+        const pairs = [
+          [1, 1],
+          [2, 1],
+          [1, 2],
+          [2, 2],
+          [3, 1],
+        ];
+        const [triC, sqC] = pairs[Math.floor(absV / 4) % pairs.length];
+        const totalV = triC * 3 + sqC * 4;
+        const addTerms = [...Array(triC).fill(3), ...Array(sqC).fill(4)].join(' + ');
         return {
           id: qId,
-          prompt: `${name} construyó una casita pegando ${triC} triángulo${triC > 1 ? 's' : ''} y ${sqC} cuadrado${sqC > 1 ? 's' : ''} por separado. ¿Cuántas puntas (vértices) tenían todas las piezas antes de pegarlas?`,
-          visualType: 'none',
+          prompt: `${name} usó ${triC} triángulo${triC > 1 ? 's' : ''} y ${sqC} cuadrado${sqC > 1 ? 's' : ''} separados como los de la imagen para armar una figura. ¿Cuántos vértices tenían todas las piezas antes de juntarlas?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'multi_shapes_count',
+            groups: [
+              { shape: 'triangulo', count: triC, label: triC === 1 ? 'Triángulo' : 'Triángulos' },
+              { shape: 'cuadrado', count: sqC, label: sqC === 1 ? 'Cuadrado' : 'Cuadrados' },
+            ],
+          },
           questionType: 'numeric',
-          correctAnswer: String(triC * 3 + sqC * 4),
-          explanation: `${triC} × 3 + ${sqC} × 4 = ${triC * 3 + sqC * 4} vértices.`,
+          correctAnswer: String(totalV),
+          explanation: `${addTerms} = ${totalV} vértices.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Composición de Figuras 2D',
         };
-      } else if (sub === 2) {
-        const total = randInt(6, 12);
-        const flat = randInt(2, total - 2);
-        return {
-          id: qId,
-          prompt: `En la caja de geometría del salón hay ${total} cuerpos 3D en total. Si ${flat} son cubos o cajas que solo se deslizan, y el resto pueden rodar, ¿cuántos cuerpos pueden rodar?`,
-          visualType: 'none',
-          questionType: 'numeric',
-          correctAnswer: String(total - flat),
-          explanation: `${total} − ${flat} = ${total - flat} cuerpos que ruedan.`,
-          oaCode: oa.code,
-          difficulty: level,
-          categoryLabel: 'Nivel 3: Clasificación 3D',
-        };
       } else {
-        const faceCount = absV % 2 === 0 ? 6 : 2;
-        const body = faceCount === 6 ? 'un cubo' : 'un cilindro';
+        const relProblems = [
+          {
+            glyph: 'dado', label: 'Dado',
+            q: 'Un dado tiene todas sus caras cuadradas e iguales. ¿Cuántas caras planas tiene este cubo en total?',
+            ans: '6',
+            exp: 'Un cubo como el dado tiene 6 caras planas cuadradas.',
+          },
+          {
+            glyph: 'rollo_papel', label: 'Rollo de papel',
+            q: '¿Cuántas caras planas circulares tiene un cilindro como este rollo de papel?',
+            ans: '2',
+            exp: 'Un cilindro tiene 2 caras planas circulares: arriba y abajo.',
+          },
+          {
+            glyph: 'caja_zapatos', label: 'Caja de zapatos',
+            q: '¿Cuántas caras planas tiene en total una caja de zapatos?',
+            ans: '6',
+            exp: 'Una caja de zapatos tiene 6 caras planas rectangulares.',
+          },
+        ];
+        const rp = relProblems[Math.floor(absV / 4) % relProblems.length];
         return {
           id: qId,
-          prompt: `¿Cuántas caras planas tiene ${body} en total?`,
-          visualType: 'none',
+          prompt: rp.q,
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'everyday_object', glyph: rp.glyph, label: rp.label },
           questionType: 'numeric',
-          correctAnswer: String(faceCount),
-          explanation: `${body} tiene exactamente ${faceCount} caras planas.`,
+          correctAnswer: rp.ans,
+          explanation: rp.exp,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 3: Caras Planas',
+          categoryLabel: 'Nivel 3: Caras Planas de Objetos 3D',
         };
       }
     }
@@ -529,27 +815,66 @@ const GENERATORS: Record<string, OAGenFn> = {
   '1_basico::OA 15': (level, oa, qId, v) => {
     const absV = Math.abs(v);
     const name = CHILEAN_NAMES[absV % CHILEAN_NAMES.length];
+
+    const buildLineSelectQuestion = (targetType: 'straight' | 'curved', catLabel: string) => {
+      const wantStraight = targetType === 'straight';
+      const basePool = [
+        { id: 'l1', label: 'Línea 1', kind: 'straight' as const, variant: absV % 5, color: '#0284c7' },
+        { id: 'l2', label: 'Línea 2', kind: 'curved' as const, variant: absV % 5, color: '#db2777' },
+        { id: 'l3', label: 'Línea 3', kind: 'straight' as const, variant: (absV + 1) % 5, color: '#059669' },
+        { id: 'l4', label: 'Línea 4', kind: 'curved' as const, variant: (absV + 2) % 5, color: '#7c3aed' },
+        { id: 'l5', label: 'Línea 5', kind: (absV % 2 === 0 ? 'straight' : 'curved') as 'straight' | 'curved', variant: (absV + 3) % 5, color: '#d97706' },
+        { id: 'l6', label: 'Línea 6', kind: (absV % 3 === 0 ? 'curved' : 'straight') as 'straight' | 'curved', variant: (absV + 4) % 5, color: '#dc2626' },
+      ];
+      // Ensure deterministic order shift and relabel Línea 1..6 cleanly
+      const shift = absV % basePool.length;
+      const rotated = [...basePool.slice(shift), ...basePool.slice(0, shift)].map((it, i) => ({
+        ...it,
+        id: `l-${i + 1}`,
+        label: `Línea ${i + 1}`,
+      }));
+      const correctAnswer = rotated
+        .filter(it => it.kind === targetType)
+        .map(it => it.label)
+        .join(', ');
+      return {
+        id: qId,
+        prompt: `Observa todas las tarjetas. Pincha únicamente las líneas ${wantStraight ? 'RECTAS' : 'CURVAS'}:`,
+        visualType: 'line_select_builder' as const,
+        visualData: {
+          targetType,
+          items: rotated,
+        },
+        questionType: 'line_select_builder' as const,
+        correctAnswer,
+        explanation: `Las líneas ${wantStraight ? 'rectas' : 'curvas'} son: ${correctAnswer}.`,
+        oaCode: oa.code,
+        difficulty: level,
+        categoryLabel: catLabel,
+      };
+    };
+
     if (level === 'facil') {
       const straightCases = [
-        { q: 'los lados de un triángulo o un cuadrado', ans: 'Líneas rectas', opts: ['Líneas curvas', 'Líneas en espiral', 'Círculos'], exp: 'Los lados de cuadrados y triángulos son líneas rectas.' },
-        { q: 'un trazo dibujado siguiendo el borde de una regla escolar', ans: 'Línea recta', opts: ['Línea curva', 'Onda', 'Espiral'], exp: 'La regla sirve para trazar líneas rectas.' },
-        { q: 'el borde de una hoja rectangular de cuaderno', ans: 'Líneas rectas', opts: ['Líneas curvas', 'Líneas circulares', 'Arcos'], exp: 'Todos los bordes de un cuaderno son líneas rectas.' },
-        { q: 'el trayecto estirado de una cuerda tensa entre dos postes', ans: 'Línea recta', opts: ['Línea curva', 'Círculo', 'Línea ondulada'], exp: 'Una cuerda bien tensada representa una línea recta.' },
+        { q: 'los lados de un cuadrado en su cuaderno', verb: 'representan', ans: 'Líneas rectas', vis: { kind: 'shape_2d', shape: 'cuadrado' }, opts: ['Líneas curvas', 'Líneas en espiral', 'Círculos'], exp: 'Los lados de un cuadrado son líneas rectas.' },
+        { q: 'un trazo dibujado siguiendo el borde de una regla escolar', verb: 'representa', ans: 'Línea recta', vis: { kind: 'lines_demo', mode: 'ruler_trace' }, opts: ['Línea curva', 'Onda', 'Espiral'], exp: 'La regla sirve para trazar líneas rectas.' },
+        { q: 'los bordes de una hoja rectangular de cuaderno', verb: 'representan', ans: 'Líneas rectas', vis: { kind: 'lines_demo', mode: 'notebook_edge' }, opts: ['Líneas curvas', 'Líneas circulares', 'Arcos'], exp: 'Todos los bordes de un cuaderno son líneas rectas.' },
+        { q: 'el trayecto estirado de una cuerda tensa entre dos postes', verb: 'representa', ans: 'Línea recta', vis: { kind: 'lines_demo', mode: 'posts_rope' }, opts: ['Línea curva', 'Círculo', 'Línea ondulada'], exp: 'Una cuerda bien tensada entre dos postes forma una línea recta.' },
       ];
       const curvedCases = [
-        { q: 'el borde redondo de una moneda o un plato', ans: 'Línea curva', opts: ['Línea recta', 'Cuatro líneas rectas', 'Línea en zigzag'], exp: 'Un círculo tiene borde curvo.' },
-        { q: 'las olas del mar o la forma de una letra "S"', ans: 'Líneas curvas', opts: ['Líneas rectas', 'Triángulos', 'Cuadrados'], exp: 'Las olas y la letra S cambian suavemente de dirección formando líneas curvas.' },
-        { q: 'un aro o la rueda de una bicicleta', ans: 'Línea curva', opts: ['Línea recta', 'Línea quebrada recta', 'Cuatro segmentos rectos'], exp: 'El contorno de una rueda es una línea curva cerrada.' },
-        { q: 'la forma de una sonrisa o un arco iris dibujado en papel', ans: 'Línea curva', opts: ['Línea recta', 'Un cuadrado', 'Dos rectas'], exp: 'Un arco cambia continuamente de dirección formando una línea curva.' },
+        { q: 'el borde redondo de una moneda o un plato', ans: 'Línea curva', vis: { kind: 'lines_demo', mode: 'coin_plate' }, opts: ['Línea recta', 'Cuatro líneas rectas', 'Línea en zigzag'], exp: 'Un plato o moneda tiene contorno curvo.' },
+        { q: 'las olas del mar dibujadas con ondas suaves', ans: 'Líneas curvas', vis: { kind: 'lines_demo', mode: 'waves_s' }, opts: ['Líneas rectas', 'Triángulos', 'Cuadrados'], exp: 'Las olas cambian suavemente de dirección formando líneas curvas.' },
+        { q: 'el borde de la rueda de una bicicleta', ans: 'Línea curva', vis: { kind: 'lines_demo', mode: 'wheel_hoop' }, opts: ['Línea recta', 'Línea quebrada recta', 'Cuatro segmentos rectos'], exp: 'El contorno de una rueda es una línea curva cerrada.' },
+        { q: 'los arcos de un arco iris dibujado en papel', ans: 'Líneas curvas', vis: { kind: 'lines_demo', mode: 'rainbow_smile' }, opts: ['Líneas rectas', 'Un cuadrado', 'Dos rectas'], exp: 'Los arcos cambian continuamente de dirección formando líneas curvas.' },
       ];
-      const sub = absV % 3;
+      const sub = absV % 4;
       if (sub === 0) {
-        const c = straightCases[Math.floor(absV / 3) % straightCases.length];
+        const c = straightCases[Math.floor(absV / 4) % straightCases.length];
         return {
           id: qId,
-          prompt: `${name} observa ${c.q}. ¿Qué tipo de línea representan?`,
+          prompt: `${name} observa ${c.q}. ¿Qué tipo de línea ${c.verb}?`,
           visualType: 'geometry_diagram',
-          visualData: { kind: 'shape_2d', shape: 'rectangulo' },
+          visualData: c.vis,
           questionType: 'multiple_choice',
           options: uniqueMcOptions(c.ans, c.opts),
           correctAnswer: c.ans,
@@ -560,12 +885,12 @@ const GENERATORS: Record<string, OAGenFn> = {
         };
       }
       if (sub === 1) {
-        const c = curvedCases[Math.floor(absV / 3) % curvedCases.length];
+        const c = curvedCases[Math.floor(absV / 4) % curvedCases.length];
         return {
           id: qId,
           prompt: `Si repasas con tu dedo ${c.q}, ¿qué tipo de línea recorres?`,
           visualType: 'geometry_diagram',
-          visualData: { kind: 'lines_demo', mode: 'open_curve' },
+          visualData: c.vis,
           questionType: 'multiple_choice',
           options: uniqueMcOptions(c.ans, c.opts),
           correctAnswer: c.ans,
@@ -575,31 +900,35 @@ const GENERATORS: Record<string, OAGenFn> = {
           categoryLabel: 'Nivel 1: Reconocer Líneas Curvas',
         };
       }
-      const straightCount = randInt(2, 7);
-      const curveCount = randInt(2, 6);
-      const askS = absV % 6 < 3;
+      if (sub === 2) {
+        return buildLineSelectQuestion(absV % 8 < 4 ? 'straight' : 'curved', 'Nivel 1: Seleccionar Líneas Rectas y Curvas');
+      }
+      // sub === 3: Conteo visual REAL usando mixed_lines (sin revelar respuesta en enunciado)
+      const straightCount = randInt(2, 5);
+      const curveCount = randInt(2, 5);
+      const askS = absV % 8 < 4;
       return {
         id: qId,
-        prompt: `${name} dibujó en su cuaderno ${straightCount} líneas rectas y ${curveCount} líneas curvas. ¿Cuántas líneas ${askS ? 'RECTAS' : 'CURVAS'} dibujó?`,
+        prompt: `${name} dibujó estas líneas en su cuaderno. Cuenta con atención: ¿cuántas líneas ${askS ? 'RECTAS' : 'CURVAS'} hay en el dibujo?`,
         visualType: 'geometry_diagram',
-        visualData: { kind: 'lines_demo', mode: 'straight_vs_curved' },
+        visualData: { kind: 'lines_demo', mode: 'mixed_lines', straightCount, curvedCount: curveCount },
         questionType: 'numeric',
         correctAnswer: String(askS ? straightCount : curveCount),
-        explanation: `El enunciado indica directamente ${askS ? straightCount : curveCount} líneas ${askS ? 'rectas' : 'curvas'}.`,
+        explanation: `En la imagen se observan exactamente ${straightCount} líneas rectas y ${curveCount} líneas curvas.`,
         oaCode: oa.code,
         difficulty: level,
         categoryLabel: 'Nivel 1: Conteo de Líneas Rectas y Curvas',
       };
     } else if (level === 'medio') {
-      const sub = absV % 4;
+      const sub = absV % 5;
       if (sub === 0) {
         const fig = randChoice([
-          { n: 'un triángulo', r: 3, c: 0, shape: 'triangulo' },
-          { n: 'un cuadrado', r: 4, c: 0, shape: 'cuadrado' },
-          { n: 'un rectángulo', r: 4, c: 0, shape: 'rectangulo' },
-          { n: 'un círculo', r: 0, c: 1, shape: 'circulo' },
-          { n: 'dos triángulos separados', r: 6, c: 0, shape: 'triangulo' },
-          { n: 'dos cuadrados separados', r: 8, c: 0, shape: 'cuadrado' },
+          { n: 'un triángulo', r: 3, shape: 'triangulo' },
+          { n: 'un cuadrado', r: 4, shape: 'cuadrado' },
+          { n: 'un rectángulo', r: 4, shape: 'rectangulo' },
+          { n: 'un círculo', r: 0, shape: 'circulo' },
+          { n: 'un pentágono', r: 5, shape: 'pentagono' },
+          { n: 'un hexágono', r: 6, shape: 'hexagono' },
         ]);
         return {
           id: qId,
@@ -622,10 +951,10 @@ const GENERATORS: Record<string, OAGenFn> = {
           { l: 'E', ans: 'Solo líneas rectas', opts: ['Solo línea curva', 'Rectas y curvas', 'Una línea circular'] },
           { l: 'P', ans: 'Línea recta y línea curva', opts: ['Solo líneas rectas', 'Solo líneas curvas', 'Cuatro rectas'] },
         ];
-        const lt = letters[Math.floor(absV / 4) % letters.length];
+        const lt = letters[Math.floor(absV / 5) % letters.length];
         return {
           id: qId,
-          prompt: `${name} escribió la letra mayúscula de imprenta "${lt.l}". Observa su forma: ¿qué tipo de líneas usó para dibujarla?`,
+          prompt: `${name} escribió la letra mayúscula "${lt.l}". Observa su forma: ¿qué tipo de líneas usó para dibujarla?`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'lines_demo', mode: 'letter', letter: lt.l },
           questionType: 'multiple_choice',
@@ -637,24 +966,26 @@ const GENERATORS: Record<string, OAGenFn> = {
           categoryLabel: 'Nivel 2: Líneas en Letras',
         };
       } else if (sub === 2) {
-        const rectas = randInt(3, 8);
-        const curvas = randInt(2, 7);
+        return buildLineSelectQuestion(absV % 10 < 5 ? 'curved' : 'straight', 'Nivel 2: Clasificar Líneas Interactivas');
+      } else if (sub === 3) {
+        const rectas = randInt(2, 5);
+        const curvas = randInt(2, 5);
         return {
           id: qId,
-          prompt: `En un dibujo libre de ${name} hay ${rectas} líneas rectas y ${curvas} líneas curvas. ¿Cuántas líneas dibujó en total?`,
+          prompt: `Observa el dibujo de ${name}. ¿Cuántas líneas dibujó EN TOTAL contando rectas y curvas?`,
           visualType: 'geometry_diagram',
-          visualData: { kind: 'lines_demo', mode: 'straight_vs_curved' },
+          visualData: { kind: 'lines_demo', mode: 'mixed_lines', straightCount: rectas, curvedCount: curvas },
           questionType: 'numeric',
           correctAnswer: String(rectas + curvas),
-          explanation: `${rectas} + ${curvas} = ${rectas + curvas} líneas en total.`,
+          explanation: `Hay ${rectas} líneas rectas + ${curvas} líneas curvas = ${rectas + curvas} líneas en total.`,
           oaCode: oa.code,
           difficulty: level,
-          categoryLabel: 'Nivel 2: Conteo de Líneas',
+          categoryLabel: 'Nivel 2: Conteo Total de Líneas',
         };
       } else {
         const openClosed = randChoice([
-          { q: 'una letra "C" dibujada en el cuaderno sin cerrar', ans: 'Línea curva abierta', mode: 'open_curve', opts: ['Línea curva cerrada', 'Línea recta cerrada', 'Cuatro líneas rectas'] },
-          { q: 'un anillo completo (círculo cerrado)', ans: 'Línea curva cerrada', mode: 'closed_curve', opts: ['Línea curva abierta', 'Línea recta abierta', 'Tres líneas rectas'] },
+          { q: 'esta línea curva cuyos extremos no se tocan', ans: 'Línea curva abierta', mode: 'open_curve', opts: ['Línea curva cerrada', 'Línea recta cerrada', 'Cuatro líneas rectas'] },
+          { q: 'un anillo donde ambos extremos se unen sin dejar espacios', ans: 'Línea curva cerrada', mode: 'closed_curve', opts: ['Línea curva abierta', 'Línea recta abierta', 'Tres líneas rectas'] },
           { q: 'una letra "L" formada por dos trazos con regla', ans: 'Líneas rectas abiertas', mode: 'letter', letter: 'L', opts: ['Línea curva cerrada', 'Línea curva abierta', 'Un círculo'] },
         ]);
         return {
@@ -674,15 +1005,21 @@ const GENERATORS: Record<string, OAGenFn> = {
     } else {
       const sub = absV % 4;
       if (sub === 0) {
-        const nRect = randInt(2, 5);
+        const nRect = randInt(2, 4);
         const nCirc = randInt(1, 4);
+        const addTerms = Array(nRect).fill(4).join(' + ');
         return {
           id: qId,
-          prompt: `${name} armó un trencito dibujando ${nRect} cuadrados (4 líneas rectas cada uno) y ${nCirc} ruedas circulares. ¿Cuántas líneas RECTAS hay en los ${nRect} cuadrados?`,
-          visualType: 'none',
+          prompt: `${name} armó un trencito dibujando ${nRect} cuadrados y ${nCirc} ruedas circulares. ¿Cuántas líneas RECTAS hay en los ${nRect} cuadrados?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'multi_shapes_count',
+            groups: [{ shape: 'cuadrado', count: nRect, label: 'Cuadrados' }],
+          },
           questionType: 'numeric',
           correctAnswer: String(nRect * 4),
-          explanation: `Cada cuadrado aporta 4 líneas rectas (las ruedas son curvas): ${nRect} × 4 = ${nRect * 4}.`,
+          explanation: `Cada cuadrado tiene 4 líneas rectas y las ruedas son curvas: ${addTerms} = ${nRect * 4}.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Análisis de Dibujos',
@@ -712,7 +1049,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: `¿Qué tipo de líneas forman el número "${digit.d}" escrito con trazos simples?`,
-          visualType: 'none',
+          visualType: 'geometry_diagram',
+          visualData: { kind: 'lines_demo', mode: 'letter', letter: digit.d },
           questionType: 'multiple_choice',
           options: uniqueMcOptions(digit.ans, digit.opts),
           correctAnswer: digit.ans,
@@ -722,15 +1060,32 @@ const GENERATORS: Record<string, OAGenFn> = {
           categoryLabel: 'Nivel 3: Números y Líneas',
         };
       } else {
-        const tri = randInt(2, 4);
-        const sq = randInt(1, 3);
+        const pairs = [
+          [1, 1],
+          [2, 1],
+          [1, 2],
+          [2, 2],
+          [3, 1],
+          [1, 3],
+        ];
+        const [tri, sq] = pairs[Math.floor(absV / 4) % pairs.length];
+        const totalLines = tri * 3 + sq * 4;
+        const addTerms = [...Array(tri).fill(3), ...Array(sq).fill(4)].join(' + ');
         return {
           id: qId,
-          prompt: `Si dibujas ${tri} triángulos y ${sq} rectángulo${sq > 1 ? 's' : ''} separados, ¿cuántas líneas rectas trazaste en total?`,
-          visualType: 'none',
+          prompt: `Si dibujas ${tri} triángulo${tri > 1 ? 's' : ''} y ${sq} rectángulo${sq > 1 ? 's' : ''} separados, ¿cuántas líneas rectas trazaste en total?`,
+          visualType: 'geometry_diagram',
+          visualData: {
+            kind: 'shape_2d',
+            shape: 'multi_shapes_count',
+            groups: [
+              { shape: 'triangulo', count: tri, label: tri === 1 ? 'Triángulo' : 'Triángulos' },
+              { shape: 'rectangulo', count: sq, label: sq === 1 ? 'Rectángulo' : 'Rectángulos' },
+            ],
+          },
           questionType: 'numeric',
-          correctAnswer: String(tri * 3 + sq * 4),
-          explanation: `${tri} × 3 + ${sq} × 4 = ${tri * 3 + sq * 4} líneas rectas.`,
+          correctAnswer: String(totalLines),
+          explanation: `${addTerms} = ${totalLines} líneas rectas.`,
           oaCode: oa.code,
           difficulty: level,
           categoryLabel: 'Nivel 3: Conteo Combinado',
@@ -2129,7 +2484,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const turns = randInt(2, 5);
         return {
           id: qId,
-          prompt: `Una rueda da ${turns} cuartos de vuelta (de 90° cada uno) en el mismo sentido. ¿Cuántos ángulos rectos de 90° giró en total?`,
+          prompt: `Una rueda da ${turns} cuartos de vuelta en el mismo sentido. ¿Cuántos ángulos rectos giró en total?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(turns),
@@ -2192,8 +2547,8 @@ const GENERATORS: Record<string, OAGenFn> = {
         return {
           id: qId,
           prompt: isRect
-            ? `Si dibujas ${count} cuadrados (con 4 ángulos rectos cada uno), ¿cuántos ángulos rectos de 90° hay en total?`
-            : `Si dibujas ${count} escuadras o triángulos rectángulos (con 1 ángulo recto cada uno), ¿cuántos ángulos rectos hay en total?`,
+            ? `Si dibujas ${count} cuadrados, ¿cuántos ángulos rectos hay en total?`
+            : `Si dibujas ${count} escuadras o triángulos rectángulos, ¿cuántos ángulos rectos hay en total?`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'shape_2d', shape: isRect ? 'cuadrado' : 'triangulo_rectangulo', showRightAngle: true },
           questionType: 'numeric',
@@ -2211,7 +2566,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = deg < 90 ? 'Menor que un ángulo recto (agudo)' : deg === 90 ? 'Igual a un ángulo recto (90°)' : 'Mayor que un ángulo recto (obtuso)';
         return {
           id: qId,
-          prompt: `Compara este ángulo de ${deg}° con un ángulo recto (90°). ¿Cómo es su medida?`,
+          prompt: `Compara este ángulo de ${deg}° con un ángulo recto. ¿Cómo es su medida?`,
           visualType: 'angle_figure',
           visualData: { kind: 'angle_arc', degrees: deg, label: `${deg}°` },
           questionType: 'multiple_choice',
@@ -2247,7 +2602,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const diff = big - 90;
         return {
           id: qId,
-          prompt: `Si una abertura mide ${big}° (más abierta que la esquina de una hoja), ¿por cuántos grados supera al ángulo recto de 90°?`,
+          prompt: `Si una abertura mide ${big}°, ¿por cuántos grados supera al ángulo recto de 90°?`,
           visualType: 'angle_figure',
           visualData: { kind: 'angle_arc', degrees: big, label: `${big}°` },
           questionType: 'numeric',
@@ -2265,7 +2620,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const isRect = absV % 8 < 4;
         return {
           id: qId,
-          prompt: `Cada ${isRect ? 'rectángulo' : 'cuadrado'} tiene 4 ángulos rectos (de 90°). ¿Cuántos ángulos rectos hay en total en ${figs} ${isRect ? 'rectángulos' : 'cuadrados'}?`,
+          prompt: `¿Cuántos ángulos rectos hay en total en ${figs} ${isRect ? 'rectángulos' : 'cuadrados'}?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(figs * 4),
@@ -2292,7 +2647,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const extra = 90 + a1;
         return {
           id: qId,
-          prompt: `Un ángulo mide ${extra}°. ¿Cuántos grados MÁS que un ángulo recto (90°) mide?`,
+          prompt: `Un ángulo mide ${extra}°. ¿Cuántos grados MÁS que un ángulo recto mide?`,
           visualType: 'angle_figure',
           visualData: { kind: 'angle_arc', degrees: extra, label: `${extra}°` },
           questionType: 'numeric',
@@ -2579,7 +2934,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const askTop = absV % 6 < 3;
         return {
           id: qId,
-          prompt: `Un paralelepípedo mide ${l} cm de largo, ${w} cm de ancho y ${h} cm de alto. Si lo miras exactamente desde ${askTop ? 'ARRIBA (largo × ancho)' : 'EL FRENTE (largo × alto)'}, ¿qué dimensiones tiene el rectángulo que ves?`,
+          prompt: `Un paralelepípedo mide ${l} cm de largo, ${w} cm de ancho y ${h} cm de alto. Si lo miras exactamente desde ${askTop ? 'ARRIBA' : 'EL FRENTE'}, ¿qué dimensiones tiene el rectángulo que ves?`,
           visualType: 'cube_prism',
           visualData: { kind: 'prism', length: l, width: w, height: h, unit: 'cm' },
           questionType: 'multiple_choice',
@@ -2974,7 +3329,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = deg === 90 ? startDir.res90 : deg === 180 ? startDir.res180 : startDir.res270;
         return {
           id: qId,
-          prompt: `Si una flecha apunta hacia ${startDir.name} y la rotas ${desc} en sentido horario (como el reloj), ¿hacia dónde apunta ahora?`,
+          prompt: `Si una flecha apunta hacia ${startDir.name} y la rotas ${desc} en sentido horario, ¿hacia dónde apunta ahora?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(ans, ['Hacia arriba', 'Hacia la derecha', 'Hacia abajo', 'Hacia la izquierda']),
@@ -3180,7 +3535,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const hours = randInt(1, 5);
         return {
           id: qId,
-          prompt: `En un reloj análogo, entre cada dos números seguidos (por ejemplo de las 12 a la 1) hay 30°. ¿Qué ángulo en grados forman las manecillas a las ${hours}:00 en punto?`,
+          prompt: `En un reloj análogo, entre cada dos números seguidos hay 30°. ¿Qué ángulo en grados forman las manecillas a las ${hours}:00 en punto?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(hours * 30),
@@ -3238,7 +3593,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const askX = absV % 6 < 3;
         return {
           id: qId,
-          prompt: `Observa el punto P(${x}, ${y}) en el primer cuadrante. ¿Cuál es el valor de su coordenada ${askX ? 'X (horizontal / abscisa)' : 'Y (vertical / ordenada)'}?`,
+          prompt: `Observa el punto P(${x}, ${y}) en el primer cuadrante. ¿Cuál es el valor de su coordenada ${askX ? 'X' : 'Y'}?`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'cartesian_plane', quadrants: 1, maxCoord: 10, points: [{ x, y, label: 'P' }] },
           questionType: 'numeric',
@@ -3293,7 +3648,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const y2 = y + dy;
         return {
           id: qId,
-          prompt: `${name} movió un vértice desde A(${x}, ${y}) hasta B(${x2}, ${y2}) en el primer cuadrante. ¿Cuántas unidades en total avanzó (horizontal + vertical)?`,
+          prompt: `${name} movió un vértice desde A(${x}, ${y}) hasta B(${x2}, ${y2}) en el primer cuadrante. ¿Cuántas unidades en total avanzó entre ambos ejes?`,
           visualType: 'geometry_diagram',
           visualData: {
             kind: 'cartesian_plane',
@@ -3477,7 +3832,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const body = absV % 8 < 4 ? 'cubo' : 'paralelepípedo';
         return {
           id: qId,
-          prompt: `Un ${body} tiene 3 pares de caras opuestas paralelas (arriba-abajo, frente-atrás, izquierda-derecha). ¿Cuántos pares de caras paralelas hay en ${mult} ${body}s?`,
+          prompt: `Un ${body} tiene 3 pares de caras opuestas paralelas. ¿Cuántos pares de caras paralelas hay en ${mult} ${body}s?`,
           visualType: 'cube_prism',
           visualData: { kind: 'prism', length: 4, width: 3, height: body === 'cubo' ? 4 : 2, unit: 'cm' },
           questionType: 'numeric',
@@ -3497,7 +3852,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const k = randInt(1, 4);
         return {
           id: qId,
-          prompt: `¿Cuántos ángulos rectos de 90° (esquinas con lados perpendiculares) hay en ${k} figura${k > 1 ? 's' : ''} de tipo "${f.n}"?`,
+          prompt: `¿Cuántos ángulos rectos hay en ${k} figura${k > 1 ? 's' : ''} de tipo "${f.n}"?`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'shape_2d', shape: f.shape, showRightAngle: f.shape !== 'trapecio' },
           questionType: 'numeric',
@@ -3547,7 +3902,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const a = randInt(25, 70);
         return {
           id: qId,
-          prompt: `Dos rectas L1 y L2 son PERPENDICULARES (se cortan en 90°). Si dividimos uno de sus ángulos rectos con un rayo formando un ángulo de ${a}°, ¿cuánto mide el otro ángulo restante del ángulo recto?`,
+          prompt: `Dos rectas L1 y L2 son PERPENDICULARES. Si dividimos uno de sus ángulos rectos con un rayo formando un ángulo de ${a}°, ¿cuánto mide el otro ángulo restante del ángulo recto?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(90 - a),
@@ -3886,7 +4241,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const equalS = (p - base) / 2;
         return {
           id: qId,
-          prompt: `Un triángulo ISÓSCELES tiene un perímetro de ${p} cm y su base (lado distinto) mide ${base} cm. ¿Cuánto mide cada uno de sus dos lados iguales (en cm)?`,
+          prompt: `Un triángulo ISÓSCELES tiene un perímetro de ${p} cm y su base mide ${base} cm. ¿Cuánto mide cada uno de sus dos lados iguales (en cm)?`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'shape_2d', shape: 'triangulo_isosceles', sideLabels: ['?', '?', `${base} cm`] },
           questionType: 'numeric',
@@ -4013,13 +4368,13 @@ const GENERATORS: Record<string, OAGenFn> = {
             exp: `Sus 3 lados iguales lo hacen equilátero, y sus ángulos de 60° (menores a 90°) lo hacen acutángulo.`,
           },
           {
-            prompt: `Una escuadra escolar de dibujo tiene un ángulo recto (90°) y los dos lados que lo forman de igual medida (20 cm cada uno), mientras el tercer borde es más largo. ¿Cómo se clasifica?`,
+            prompt: `Una escuadra escolar de dibujo tiene un ángulo recto y los dos lados que lo forman de igual medida (20 cm cada uno), mientras el tercer borde es más largo. ¿Cómo se clasifica?`,
             ans: 'Isósceles y rectángulo',
             opts: ['Equilátero y rectángulo', 'Escaleno y rectángulo', 'Isósceles y acutángulo'],
             exp: `Tiene exactamente 2 lados iguales (isósceles) y un ángulo de 90° (rectángulo).`,
           },
           {
-            prompt: `Una rampa de madera forma un triángulo rectángulo (90° entre el muro y el piso) con lados de 3 m, 4 m y 5 m. ¿Cómo se clasifica según sus lados y ángulos?`,
+            prompt: `Una rampa de madera forma un triángulo rectángulo con lados de 3 m, 4 m y 5 m. ¿Cómo se clasifica según sus lados y ángulos?`,
             ans: 'Escaleno y rectángulo',
             opts: ['Isósceles y rectángulo', 'Escaleno y obtusángulo', 'Escaleno y acutángulo'],
             exp: `Sus 3 lados son distintos (escaleno) y posee un ángulo de 90° (rectángulo).`,
@@ -4115,7 +4470,7 @@ const GENERATORS: Record<string, OAGenFn> = {
           const largeAng = (90 + diff) / 2;
           return {
             id: qId,
-            prompt: `En la estructura triangular rectángula de un puente de madera (con un ángulo de 90°), uno de los ángulos agudos mide ${diff}° más que el otro ángulo agudo. ¿Cuántos grados mide el ángulo agudo MAYOR?`,
+            prompt: `En la estructura triangular rectángula de un puente de madera, uno de los ángulos agudos mide ${diff}° más que el otro ángulo agudo. ¿Cuántos grados mide el ángulo agudo MAYOR?`,
             visualType: 'none',
             questionType: 'numeric',
             correctAnswer: String(largeAng),
@@ -4219,7 +4574,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const openBox = 5 * a * a;
         return {
           id: qId,
-          prompt: `Para armar una caja cúbica SIN TAPA (solo 5 caras, como muestra la red) de arista ${a} cm, ¿cuántos cm² de cartón se necesitan?`,
+          prompt: `Para armar una caja cúbica SIN TAPA como muestra la red, de arista ${a} cm, ¿cuántos cm² de cartón se necesitan?`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'net_2d', net: 'cubo_abierto', caption: `5 caras cuadradas de ${a} cm × ${a} cm` },
           questionType: 'numeric',
@@ -4239,7 +4594,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = 2 * (l * w + l * h + w * h);
         return {
           id: qId,
-          prompt: `Calcula el ÁREA TOTAL de la superficie de un paralelepípedo (usando sus 6 caras rectangulares) de largo ${l} cm, ancho ${w} cm y alto ${h} cm (en cm²):`,
+          prompt: `Calcula el ÁREA TOTAL de la superficie de un paralelepípedo de largo ${l} cm, ancho ${w} cm y alto ${h} cm (en cm²):`,
           visualType: 'cube_prism',
           visualData: { kind: 'prism', length: l, width: w, height: h, unit: 'cm' },
           questionType: 'numeric',
@@ -4267,7 +4622,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const lateralArea = 2 * (l * h + w * h);
         return {
           id: qId,
-          prompt: `Una caja rectangular (paralelepípedo) mide ${l} cm de largo, ${w} cm de ancho y ${h} cm de alto. ¿Cuál es el ÁREA LATERAL (solo las 4 caras laterales verticales, sin base ni tapa) en cm²?`,
+          prompt: `Una caja rectangular mide ${l} cm de largo, ${w} cm de ancho y ${h} cm de alto. ¿Cuál es su ÁREA LATERAL en cm²?`,
           visualType: 'cube_prism',
           visualData: { kind: 'prism', length: l, width: w, height: h, unit: 'cm' },
           questionType: 'numeric',
@@ -4612,7 +4967,7 @@ const GENERATORS: Record<string, OAGenFn> = {
           : [`${agudoVal}°`, '90°', '180°'];
         return {
           id: qId,
-          prompt: `¿Cuál de las siguientes medidas corresponde a un ángulo ${isAgudo ? 'AGUDO (menor que 90°)' : 'OBTUSO (entre 90° y 180°)'}?`,
+          prompt: `¿Cuál de las siguientes medidas corresponde a un ángulo ${isAgudo ? 'AGUDO' : 'OBTUSO'}?`,
           visualType: 'none',
           questionType: 'multiple_choice',
           options: uniqueMcOptions(target, wrong),
@@ -4753,7 +5108,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = 90 - a;
         return {
           id: qId,
-          prompt: `Dos ángulos son COMPLEMENTARIOS (suman 90°). Observa la figura: si uno mide ${a}°, ¿cuánto mide el ángulo x (en grados)?`,
+          prompt: `Dos ángulos son COMPLEMENTARIOS. Observa la figura: si uno mide ${a}°, ¿cuánto mide el ángulo x (en grados)?`,
           visualType: 'angle_figure',
           visualData: { kind: 'complementary', a },
           questionType: 'numeric',
@@ -4767,7 +5122,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const s = randInt(25, 155);
         return {
           id: qId,
-          prompt: `Dos ángulos son SUPLEMENTARIOS (suman 180°). Observa la figura: si uno mide ${s}°, ¿cuánto mide el ángulo x (en grados)?`,
+          prompt: `Dos ángulos son SUPLEMENTARIOS. Observa la figura: si uno mide ${s}°, ¿cuánto mide el ángulo x (en grados)?`,
           visualType: 'angle_figure',
           visualData: { kind: 'supplementary', a: s },
           questionType: 'numeric',
@@ -4909,7 +5264,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ans = 180 - shown;
         return {
           id: qId,
-          prompt: `Las rectas paralelas L1 // L2 son cortadas por la transversal T. Si el ángulo marcado mide ${shown}°, ¿cuánto mide el ángulo x señalado en la otra paralela (par suplementario)?`,
+          prompt: `Las rectas paralelas L1 // L2 son cortadas por la transversal T. Si el ángulo marcado mide ${shown}°, ¿cuánto mide el ángulo x señalado en la otra paralela?`,
           visualType: 'angle_figure',
           visualData: {
             kind: 'transversal',
@@ -5080,7 +5435,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ang = randInt(25, 78);
         return {
           id: qId,
-          prompt: `En un triángulo RECTÁNGULO (tiene un ángulo de 90°), uno de los ángulos agudos mide ${ang}°. ¿Cuánto mide el otro ángulo agudo (en grados)?`,
+          prompt: `En un triángulo RECTÁNGULO, uno de los ángulos agudos mide ${ang}°. ¿Cuánto mide el otro ángulo agudo (en grados)?`,
           visualType: 'angle_figure',
           visualData: { kind: 'triangle_angles', a: 90, b: ang },
           questionType: 'numeric',
@@ -5129,7 +5484,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const ang1 = randInt(50, 125);
         return {
           id: qId,
-          prompt: `En el paralelogramo (romboide) de la figura, un ángulo interior mide ${ang1}°. ¿Cuánto mide el ángulo interior vecino "?" (consecutivo a él, en grados)?`,
+          prompt: `En el romboide de la figura, un ángulo interior mide ${ang1}°. ¿Cuánto mide el ángulo interior consecutivo "?" (en grados)?`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'shape_2d', shape: 'paralelogramo', angleLabels: [`${ang1}°`, '?', '', ''] },
           questionType: 'numeric',
@@ -5147,7 +5502,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const base = (180 - top) / 2;
         return {
           id: qId,
-          prompt: `El ángulo distinto (vértice superior) de un triángulo ISÓSCELES mide ${top}°. ¿Cuánto mide CADA uno de los dos ángulos basales iguales (en grados)?`,
+          prompt: `El ángulo opuesto a la base de un triángulo ISÓSCELES mide ${top}°. ¿Cuánto mide CADA uno de los dos ángulos basales iguales (en grados)?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(base),
@@ -5213,7 +5568,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const sum = (p.n - 2) * 180;
         return {
           id: qId,
-          prompt: `¿Cuánto suman todos los ángulos INTERIORES de un ${p.name}? (Fórmula: (n − 2) × 180°)`,
+          prompt: `¿Cuánto suman todos los ángulos INTERIORES de un ${p.name}?`,
           visualType: p.n <= 10 ? 'geometry_diagram' : 'none',
           ...(p.n <= 10 ? { visualData: { kind: 'polygon_diagonals', sides: p.n, showDiagonals: false } } : {}),
           questionType: 'numeric',
@@ -5362,7 +5717,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const a5 = 540 - (a1 + a2 + a3 + a4);
         return {
           id: qId,
-          prompt: `Cuatro ángulos interiores de un pentágono (5 lados, suma 540°) miden ${a1}°, ${a2}°, ${a3}° y ${a4}°. ¿Cuánto mide el quinto ángulo interior (en grados)?`,
+          prompt: `Cuatro ángulos interiores de un pentágono miden ${a1}°, ${a2}°, ${a3}° y ${a4}°. ¿Cuánto mide el quinto ángulo interior (en grados)?`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: String(a5),
@@ -5464,7 +5819,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const halfArea = Math.round(0.5 * 3.14 * rEven * rEven * 100) / 100;
         return {
           id: qId,
-          prompt: `Calcula el área de un SEMICÍRCULO (la mitad de un círculo) de radio r = ${rEven} cm, en cm². Usa π = 3,14:`,
+          prompt: `Calcula el área de un SEMICÍRCULO de radio r = ${rEven} cm, en cm². Usa π = 3,14:`,
           visualType: 'none',
           questionType: 'numeric',
           correctAnswer: formatDec(halfArea),
@@ -5572,7 +5927,7 @@ const GENERATORS: Record<string, OAGenFn> = {
         const seg = halfSeg * 2;
         return {
           id: qId,
-          prompt: `Se traza la SIMETRAL (mediatriz) perpendicular del segmento AB que mide ${seg} cm, cortándolo en el punto medio M. ¿Cuánto mide AM (en cm)?`,
+          prompt: `Se traza la SIMETRAL perpendicular del segmento AB que mide ${seg} cm, cortándolo en el punto medio M. ¿Cuánto mide AM (en cm)?`,
           visualType: 'geometry_diagram',
           visualData: { kind: 'triangle_elements', elementKind: 'simetral' },
           questionType: 'numeric',
@@ -5999,7 +6354,7 @@ const GENERATORS: Record<string, OAGenFn> = {
       const ry = rotC === 90 ? -x : x;
       return {
         id: qId,
-        prompt: `Al punto M(${x}, ${y}) se le aplica una rotación de ${rotC}° en sentido HORARIO (como el reloj) en torno al origen. ¿Qué coordenada resulta?`,
+        prompt: `Al punto M(${x}, ${y}) se le aplica una rotación de ${rotC}° en sentido HORARIO en torno al origen. ¿Qué coordenada resulta?`,
         visualType: 'geometry_diagram',
         visualData: { kind: 'cartesian_plane', quadrants: 4, maxCoord: 8, points: [{ x, y, label: 'M' }] },
         questionType: 'multiple_choice',

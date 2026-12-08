@@ -196,6 +196,13 @@ export const QuizCreator: React.FC = () => {
   const picCount = generatedQuestions.filter(q => q.questionType === 'pictogram_builder').length;
   const stemCount = generatedQuestions.filter(q => q.questionType === 'stem_leaf_builder').length;
   const tensCount = generatedQuestions.filter(q => q.questionType === 'tens_grouping_builder').length;
+  const extraInteractiveCount = generatedQuestions.filter(
+    q =>
+      q.questionType === 'tally_table_builder' ||
+      q.questionType === 'line_select_builder' ||
+      q.questionType === 'classify_builder' ||
+      q.questionType === 'balance_dots_builder'
+  ).length;
   const visualCount = generatedQuestions.filter(q => q.visualType && q.visualType !== 'none').length;
 
   const formatQuestionTypeLabel = (qt: Question['questionType']) =>
@@ -207,6 +214,14 @@ export const QuizCreator: React.FC = () => {
       ? 'Tallo y Hojas Interactivo'
       : qt === 'tens_grouping_builder'
       ? 'Agrupación Interactiva'
+      : qt === 'tally_table_builder'
+      ? 'Tabla Interactiva'
+      : qt === 'line_select_builder'
+      ? 'Selección Interactiva de Líneas'
+      : qt === 'classify_builder'
+      ? 'Clasificación Interactiva'
+      : qt === 'balance_dots_builder'
+      ? 'Balanza Interactiva'
       : 'Respuesta Numérica';
 
   return (
@@ -550,6 +565,7 @@ export const QuizCreator: React.FC = () => {
                   {picCount > 0 ? ` · ${picCount} pictograma interactivo` : ''}
                   {stemCount > 0 ? ` · ${stemCount} tallo y hojas interactivo` : ''}
                   {tensCount > 0 ? ` · ${tensCount} agrupación interactiva` : ''}
+                  {extraInteractiveCount > 0 ? ` · ${extraInteractiveCount} actividad interactiva` : ''}
                   {visualCount > 0 ? ` · ${visualCount} con apoyo visual` : ''}
                 </p>
                 {mineducSkillBreakdown.length > 0 && (

@@ -16,9 +16,37 @@ import {
   WidthType,
 } from 'docx';
 import { Question } from '../types';
-import { splitMathSegments, hasMathSuperscript } from './mathFormatting';
+import { splitMathSegments, hasMathSuperscript, MathSegment } from './mathFormatting';
 
-type PdfLine = Array<{ text: string; isSup: boolean }>;
+type PdfLine = MathSegment[];
+
+function measureMathSegmentWidth(
+  doc: jsPDF,
+  seg: MathSegment,
+  baseFontSize: number,
+  supFontSize: number,
+  fracFontSize: number
+): number {
+  if (seg.frac) {
+    doc.setFontSize(fracFontSize);
+    const numW = doc.getTextWidth(seg.frac.num);
+    const denW = doc.getTextWidth(seg.frac.den);
+    doc.setFontSize(baseFontSize);
+    const negW = seg.frac.neg ? doc.getTextWidth('−') + 0.5 : 0;
+    return negW + Math.max(numW, denW) + 2.0;
+  }
+  doc.setFontSize(seg.isSup ? supFontSize : baseFontSize);
+  const w = doc.getTextWidth(seg.text);
+  doc.setFontSize(baseFontSize);
+  return w;
+}
+
+function getMathPdfLinesHeight(lines: PdfLine[], lineHeight: number): number {
+  return lines.reduce(
+    (sum, line) => sum + (line.some(s => Boolean(s.frac)) ? lineHeight + 2.4 : lineHeight),
+    0
+  );
+}
 
 function layoutMathPdfLines(doc: jsPDF, text: string, maxWidth: number): PdfLine[] {
   if (!hasMathSuperscript(text)) {
@@ -26,6 +54,7 @@ function layoutMathPdfLines(doc: jsPDF, text: string, maxWidth: number): PdfLine
   }
   const baseFontSize = doc.getFontSize();
   const supFontSize = baseFontSize * 0.68;
+  const fracFontSize = baseFontSize * 0.72;
   const segments = splitMathSegments(text);
   const units: Array<{ segs: PdfLine; isSpace: boolean; width: number }> = [];
   let currentWord: PdfLine = [];
@@ -34,8 +63,7 @@ function layoutMathPdfLines(doc: jsPDF, text: string, maxWidth: number): PdfLine
     if (currentWord.length === 0) return;
     let width = 0;
     for (const s of currentWord) {
-      doc.setFontSize(s.isSup ? supFontSize : baseFontSize);
-      width += doc.getTextWidth(s.text);
+      width += measureMathSegmentWidth(doc, s, baseFontSize, supFontSize, fracFontSize);
     }
     doc.setFontSize(baseFontSize);
     units.push({ segs: currentWord, isSpace: false, width });
@@ -43,7 +71,7 @@ function layoutMathPdfLines(doc: jsPDF, text: string, maxWidth: number): PdfLine
   };
 
   for (const seg of segments) {
-    if (seg.isSup) {
+    if (seg.isSup || seg.frac) {
       currentWord.push(seg);
       continue;
     }
@@ -72,7 +100,12 @@ function layoutMathPdfLines(doc: jsPDF, text: string, maxWidth: number): PdfLine
   for (const u of units) {
     if (curLine.length === 0 && u.isSpace) continue;
     if (curW + u.width > maxWidth && curLine.length > 0 && !u.isSpace) {
-      if (curLine.length > 0 && !curLine[curLine.length - 1].isSup && curLine[curLine.length - 1].text === ' ') {
+      if (
+        curLine.length > 0 &&
+        !curLine[curLine.length - 1].isSup &&
+        !curLine[curLine.length - 1].frac &&
+        curLine[curLine.length - 1].text === ' '
+      ) {
         curLine.pop();
       }
       lines.push(curLine);
@@ -84,7 +117,11 @@ function layoutMathPdfLines(doc: jsPDF, text: string, maxWidth: number): PdfLine
     }
   }
   if (curLine.length > 0) {
-    if (!curLine[curLine.length - 1].isSup && curLine[curLine.length - 1].text === ' ') {
+    if (
+      !curLine[curLine.length - 1].isSup &&
+      !curLine[curLine.length - 1].frac &&
+      curLine[curLine.length - 1].text === ' '
+    ) {
       curLine.pop();
     }
     lines.push(curLine);
@@ -102,21 +139,43 @@ function drawMathPdfLines(
 ): void {
   const baseFontSize = doc.getFontSize();
   const supFontSize = baseFontSize * 0.68;
+  const fracFontSize = baseFontSize * 0.72;
   const supLift = baseFontSize * 0.14;
 
-  lines.forEach((line, idx) => {
-    const lineY = startY + idx * lineHeight;
+  let curY = startY;
+  lines.forEach((line) => {
+    const lineHasFrac = line.some(s => Boolean(s.frac));
+    const effectiveLineH = lineHasFrac ? lineHeight + 2.4 : lineHeight;
+    const lineY = lineHasFrac ? curY + 1.1 : curY;
+
     let totalW = 0;
     if (align === 'center') {
       for (const seg of line) {
-        doc.setFontSize(seg.isSup ? supFontSize : baseFontSize);
-        totalW += doc.getTextWidth(seg.text);
+        totalW += measureMathSegmentWidth(doc, seg, baseFontSize, supFontSize, fracFontSize);
       }
       doc.setFontSize(baseFontSize);
     }
     let curX = align === 'center' ? x - totalW / 2 : x;
     for (const seg of line) {
-      if (seg.isSup) {
+      if (seg.frac) {
+        const { num, den, neg } = seg.frac;
+        if (neg) {
+          doc.text('−', curX, lineY);
+          curX += doc.getTextWidth('−') + 0.5;
+        }
+        doc.setFontSize(fracFontSize);
+        const numW = doc.getTextWidth(num);
+        const denW = doc.getTextWidth(den);
+        const boxW = Math.max(numW, denW) + 1.4;
+        const barY = lineY - baseFontSize * 0.095;
+        doc.text(num, curX + (boxW - numW) / 2, barY - 0.75);
+        doc.setDrawColor(doc.getTextColor());
+        doc.setLineWidth(0.28);
+        doc.line(curX + 0.2, barY, curX + boxW - 0.2, barY);
+        doc.text(den, curX + (boxW - denW) / 2, barY + baseFontSize * 0.24);
+        curX += boxW + 0.6;
+        doc.setFontSize(baseFontSize);
+      } else if (seg.isSup) {
         doc.setFontSize(supFontSize);
         doc.text(seg.text, curX, lineY - supLift);
         curX += doc.getTextWidth(seg.text);
@@ -126,6 +185,7 @@ function drawMathPdfLines(
         curX += doc.getTextWidth(seg.text);
       }
     }
+    curY += effectiveLineH;
   });
 }
 
@@ -137,14 +197,26 @@ function buildDocxMathRuns(
   if (segments.length === 0) {
     return [new TextRun({ text: '', ...options })];
   }
-  return segments.map(
-    seg =>
-      new TextRun({
-        text: seg.text,
-        ...options,
-        superScript: seg.isSup || undefined,
-      })
-  );
+  const runs: TextRun[] = [];
+  for (const seg of segments) {
+    if (seg.frac) {
+      if (seg.frac.neg) {
+        runs.push(new TextRun({ text: '−', ...options }));
+      }
+      runs.push(new TextRun({ text: seg.frac.num, ...options, superScript: true }));
+      runs.push(new TextRun({ text: '⁄', ...options }));
+      runs.push(new TextRun({ text: seg.frac.den, ...options, subScript: true }));
+    } else {
+      runs.push(
+        new TextRun({
+          text: seg.text,
+          ...options,
+          superScript: seg.isSup || undefined,
+        })
+      );
+    }
+  }
+  return runs;
 }
 
 export const MATECLIC_LOGO_PATH =
@@ -519,6 +591,55 @@ function getTableRepresentation(q: Question): {
     };
   }
 
+  if (q.visualType === 'tally_table_builder') {
+    const vd = q.visualData;
+    const editableSet = new Set<number>(vd.editableIndices || []);
+    const tokens: string[] = (vd.surveyTokens || []).map((t: any) => `${t.emoji || ''} ${t.label}`.trim());
+    return {
+      title: vd.title || 'Organizar Datos en Tabla de Conteo',
+      chipsLine: tokens.length > 0 ? `Datos recolectados: ${tokens.join(' · ')}` : undefined,
+      headers: ['Elemento', 'Marcas de conteo', 'Cantidad'],
+      rows: (vd.items || []).map((it: any, idx: number) => [
+        `${it.emoji || ''} ${it.label}`.trim(),
+        editableSet.has(idx) ? '__________________' : '| '.repeat(it.count || 0).trim(),
+        editableSet.has(idx) ? '________' : String(it.count ?? 0),
+      ]),
+    };
+  }
+
+  if (q.visualType === 'line_select_builder') {
+    const vd = q.visualData;
+    return {
+      title: 'Tarjetas de líneas',
+      headers: ['Línea', 'Tipo'],
+      rows: (vd.items || []).map((it: any) => [
+        it.label,
+        '__________________',
+      ]),
+    };
+  }
+
+  if (q.visualType === 'classify_builder') {
+    const vd = q.visualData;
+    return {
+      title: vd.title || 'Clasificación de figuras y objetos',
+      chipsLine: `Elementos: ${(vd.items || []).map((it: any) => it.label).join(' · ')}`,
+      headers: (vd.categories || []).map((c: any) => c.label),
+      rows: [[...(vd.categories || []).map(() => '__________________')]],
+    };
+  }
+
+  if (q.visualType === 'balance_dots_builder') {
+    const vd = q.visualData;
+    const leftCount = vd.fixedSide === 'left' ? vd.fixedCount : vd.initialOtherCount;
+    const rightCount = vd.fixedSide === 'right' ? vd.fixedCount : vd.initialOtherCount;
+    return {
+      title: 'Equilibrar la balanza con bolitas',
+      headers: ['Platillo Izquierdo', 'Platillo Derecho'],
+      rows: [[`${leftCount} bolitas`, `${rightCount} bolitas (+ _____ faltantes)`]],
+    };
+  }
+
   return null;
 }
 
@@ -646,21 +767,23 @@ export async function exportQuizToPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     const promptLines = layoutMathPdfLines(doc, `${i + 1}. ${q.prompt}`, contentW - 4);
-    const estHeight = 14 + promptLines.length * 4.5 + (q.visualType !== 'none' ? 42 : 0) + 18;
+    const promptH = getMathPdfLinesHeight(promptLines, 4.6);
+    const estHeight = 14 + promptH + (q.visualType !== 'none' ? 42 : 0) + 18;
     ensureSpace(Math.min(estHeight, 95));
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(15, 23, 42);
     drawMathPdfLines(doc, promptLines, margin, y, 4.6, 'left');
-    y += promptLines.length * 4.6 + 1.5;
+    y += promptH + 1.5;
 
     if (q.context) {
       doc.setFont('courier', 'bold');
       doc.setFontSize(10.5);
       doc.setTextColor(67, 56, 202);
       const ctxLines = layoutMathPdfLines(doc, q.context, contentW - 12);
-      const boxH = ctxLines.length * 5 + 4;
+      const ctxH = getMathPdfLinesHeight(ctxLines, 5);
+      const boxH = ctxH + 4;
       ensureSpace(boxH + 4);
       doc.setDrawColor(199, 210, 254);
       doc.setFillColor(238, 242, 255);
@@ -701,13 +824,15 @@ export async function exportQuizToPdf(
             ? 46
             : q.visualType === 'clock'
               ? 44
-              : q.visualType === 'fraction_circle'
-                ? 62
-                : q.visualType === 'fraction_model'
-                  ? 84
-                  : q.visualType === 'angle_figure'
-                    ? 76
-                    : 96;
+              : q.visualType === 'vertical_operation'
+                ? 48
+                : q.visualType === 'fraction_circle'
+                  ? 62
+                  : q.visualType === 'fraction_model'
+                    ? 84
+                    : q.visualType === 'angle_figure'
+                      ? 76
+                      : 96;
         const ratio = img.height / Math.max(1, img.width);
         let drawW = maxDrawW;
         let drawH = drawW * ratio;
@@ -811,13 +936,16 @@ export async function exportQuizToPdf(
             : '';
         const leftLines = layoutMathPdfLines(doc, leftOpt, colW);
         const rightLines = rightOpt ? layoutMathPdfLines(doc, rightOpt, colW) : [];
-        const linesCount = Math.max(leftLines.length, rightLines.length);
-        ensureSpace(linesCount * 4.5 + 2);
+        const rowH = Math.max(
+          getMathPdfLinesHeight(leftLines, 4.5),
+          rightOpt ? getMathPdfLinesHeight(rightLines, 4.5) : 0
+        );
+        ensureSpace(rowH + 2);
         drawMathPdfLines(doc, leftLines, margin + 5, y, 4.5, 'left');
         if (rightOpt) {
           drawMathPdfLines(doc, rightLines, margin + 8 + colW, y, 4.5, 'left');
         }
-        y += linesCount * 4.5 + 1;
+        y += rowH + 1;
       }
     } else if (q.questionType === 'numeric') {
       ensureSpace(8);
@@ -864,12 +992,13 @@ export async function exportQuizToPdf(
         `${idx + 1}. Respuesta: ${ansLabel}${q.explanation ? ` — ${q.explanation}` : ''}`,
         contentW
       );
-      ensureSpace(expLines.length * 4.2 + 3);
+      const expH = getMathPdfLinesHeight(expLines, 4.2);
+      ensureSpace(expH + 3);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
       doc.setTextColor(30, 41, 59);
       drawMathPdfLines(doc, expLines, margin, y, 4.2, 'left');
-      y += expLines.length * 4.2 + 2;
+      y += expH + 2;
     });
   }
 
@@ -1200,13 +1329,15 @@ export async function exportQuizToWord(
             ? 150
             : q.visualType === 'clock'
               ? 150
-              : q.visualType === 'fraction_circle'
-                ? 210
-                : q.visualType === 'fraction_model'
-                  ? 280
-                  : q.visualType === 'angle_figure'
-                    ? 270
-                    : 340;
+              : q.visualType === 'vertical_operation'
+                ? 165
+                : q.visualType === 'fraction_circle'
+                  ? 210
+                  : q.visualType === 'fraction_model'
+                    ? 280
+                    : q.visualType === 'angle_figure'
+                      ? 270
+                      : 340;
         const targetH = Math.round((targetW * img.height) / Math.max(1, img.width));
         children.push(
           new Paragraph({

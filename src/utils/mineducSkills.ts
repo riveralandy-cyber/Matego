@@ -195,6 +195,10 @@ export function inferMineducSkill(
     question.questionType === 'pictogram_builder' ||
     question.questionType === 'stem_leaf_builder' ||
     question.questionType === 'tens_grouping_builder' ||
+    question.questionType === 'tally_table_builder' ||
+    question.questionType === 'line_select_builder' ||
+    question.questionType === 'classify_builder' ||
+    question.questionType === 'balance_dots_builder' ||
     hasAny(label, [
       'representa',
       'pictóric',

@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { MINEDUC_OBJECTIVES } from '../../data/mineducCurriculum';
 import { GradeLevel, ThematicAxis, LearningObjective } from '../../types';
 import { formatAxisName, formatGradeLevelName } from '../../utils/chileanGrades';
-import { BookOpen, Search, Sparkles, PlusCircle, CheckCircle2, Filter, Layers, Award, ArrowRight } from 'lucide-react';
+import { BookOpen, Search, Sparkles, PlusCircle, CheckCircle2, Filter, Layers, Award, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
 
 export const CurriculumView: React.FC = () => {
   const {
@@ -18,6 +18,11 @@ export const CurriculumView: React.FC = () => {
   const [selectedGrade, setSelectedGrade] = useState<GradeLevel>(() => selectedCourse?.grade || '1_basico');
   const [selectedAxis, setSelectedAxis] = useState<ThematicAxis | 'todos'>('todos');
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedIndicators, setExpandedIndicators] = useState<Record<string, boolean>>({});
+
+  const toggleIndicators = (oaKey: string) => {
+    setExpandedIndicators(prev => ({ ...prev, [oaKey]: !prev[oaKey] }));
+  };
 
   // Pastel styling configuration per grade level with dark-mode support
   const GRADE_BUTTONS: { id: GradeLevel; label: string; badge: string; pastelActive: string; pastelIdle: string }[] = [
@@ -226,22 +231,53 @@ export const CurriculumView: React.FC = () => {
                   {oa.description}
                 </p>
 
-                {/* Indicators list */}
-                {oa.indicators && oa.indicators.length > 0 && (
-                  <div className="mb-4 space-y-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider tq-text-muted block">
-                      Indicadores de Evaluación MINEDUC:
-                    </span>
-                    <ul className="space-y-1">
-                      {oa.indicators.map((ind, i) => (
-                        <li key={i} className="text-[11px] tq-text-2 flex items-start gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0 mt-0.5" />
-                          <span>{ind}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                {/* Indicators list (collapsible on every card so the general view stays compact) */}
+                {oa.indicators && oa.indicators.length > 0 && (() => {
+                  const oaKey = `${oa.grade}-${oa.code}`;
+                  const q = searchQuery.trim().toLowerCase();
+                  const hasSearchMatchInIndicators =
+                    q.length > 0 &&
+                    oa.indicators.some(ind => ind.toLowerCase().includes(q));
+                  const isExpanded = !!expandedIndicators[oaKey] || hasSearchMatchInIndicators;
+
+                  return (
+                    <div className="mb-4 rounded-2xl border tq-border tq-subtle/60 p-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleIndicators(oaKey)}
+                        className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                      >
+                        <span className="text-[10px] font-bold uppercase tracking-wider tq-text-muted">
+                          Indicadores de Evaluación MINEDUC ({oa.indicators.length})
+                        </span>
+                        <span className="text-[11px] font-bold tq-text-accent hover:underline flex items-center gap-0.5 shrink-0">
+                          {isExpanded ? (
+                            <>
+                              <span>Ocultar</span>
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            </>
+                          ) : (
+                            <>
+                              <span>Mostrar</span>
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            </>
+                          )}
+                        </span>
+                      </button>
+
+                      {isExpanded && (
+                        <ul className="mt-2 pt-2 border-t tq-border space-y-1.5">
+                          {oa.indicators.map((ind, i) => (
+                            <li key={i} className="text-[11px] tq-text-2 flex items-start gap-1.5">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0 mt-0.5" />
+                              <span>{ind}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Action footer */}

@@ -6,6 +6,15 @@ import { GeometryDiagramVisual } from './visuals/GeometryDiagramVisual';
 import { BaseTenBlocksVisual } from './visuals/BaseTenBlocksVisual';
 import { TensGroupingBuilderVisual } from './visuals/TensGroupingBuilderVisual';
 import { FractionVisual } from './visuals/FractionVisual';
+import { VerticalOperationVisual } from './visuals/VerticalOperationVisual';
+import {
+  TallyTableBuilderVisual,
+  LineSelectBuilderVisual,
+  ClassifyBuilderVisual,
+  BalanceDotsBuilderVisual,
+  renderPanBallsSvg,
+} from './visuals/InteractiveBuildersVisual';
+import { renderEverydayObjectGlyph } from './visuals/EverydayObjectsGlyphs';
 
 interface MathVisualsProps {
   visualType: VisualType;
@@ -846,47 +855,350 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
   }
 
   if (visualType === 'balance_equation') {
-    const { left = 'x + 5', right = '12', operator = '=' } = visualData as {
+    const {
+      left = 'x + 5',
+      right = '12',
+      operator = '=',
+      mode = 'text',
+      leftDots = 0,
+      rightDots = 0,
+      leftGroups,
+      rightGroups,
+      hideSymbol = false,
+      hideCaption = false,
+      caption: customCaption,
+      itemGlyph = 'tomate',
+      itemLabel,
+      unitCount = 5,
+      unitGlyph = 'cubo_unidad',
+      leftItem = 'manzana',
+      rightItem = 'manzana',
+      leftCount = 0,
+      rightCount = 0,
+      showBoxes = false,
+      leftBoxLabel,
+      centerBoxLabel,
+      rightBoxLabel,
+      scales = [],
+    } = visualData as {
       left?: string;
       right?: string;
       operator?: '=' | '<' | '>';
+      mode?: 'text' | 'dots' | 'unit_equivalence' | 'concrete_compare' | 'multi_equivalence';
+      leftDots?: number;
+      rightDots?: number;
+      leftGroups?: number[];
+      rightGroups?: number[];
+      hideSymbol?: boolean;
+      hideCaption?: boolean;
+      caption?: string;
+      itemGlyph?: string;
+      itemLabel?: string;
+      unitCount?: number;
+      unitGlyph?: string;
+      leftItem?: string;
+      rightItem?: string;
+      leftCount?: number;
+      rightCount?: number;
+      showBoxes?: boolean;
+      leftBoxLabel?: string;
+      centerBoxLabel?: string;
+      rightBoxLabel?: string;
+      scales?: Array<{
+        itemGlyph: string;
+        itemLabel: string;
+        ballCount: number;
+        ballColor?: string;
+      }>;
     };
+
+    const renderStackedUnitsSvg = (cx: number, panY: number, count: number, glyph: string) => {
+      const clamped = Math.max(1, Math.min(15, count));
+      const perRow = clamped <= 4 ? clamped : clamped <= 8 ? 4 : 5;
+      const scale = clamped <= 6 ? 0.38 : 0.32;
+      const dx = clamped <= 8 ? 14.5 : 12.5;
+      const dy = 13;
+      const nodes: React.ReactNode[] = [];
+      for (let i = 0; i < clamped; i++) {
+        const row = Math.floor(i / perRow);
+        const col = i % perRow;
+        const rowCount = Math.min(perRow, clamped - row * perRow);
+        const startX = cx - ((rowCount - 1) * dx) / 2;
+        const x = startX + col * dx;
+        const y = panY - 7 - row * dy;
+        nodes.push(<g key={i}>{renderEverydayObjectGlyph(glyph, x, y, scale)}</g>);
+      }
+      return nodes;
+    };
+
+    const renderPanConcreteSvg = (cx: number, panY: number, glyph: string, count: number, isLeft: boolean) => {
+      if (count <= 0) {
+        return null;
+      }
+      if (glyph === 'dots') {
+        return renderPanBallsSvg(
+          cx,
+          panY,
+          count,
+          isLeft ? '#0284c7' : '#f59e0b',
+          isLeft ? '#0369a1' : '#b45309',
+          0
+        );
+      }
+      if (count === 1) {
+        return renderEverydayObjectGlyph(glyph, cx, panY - 12, 0.72);
+      }
+      const wide = glyph === 'zanahoria' || glyph === 'platano';
+      const perRow = wide ? (count <= 3 ? count : 3) : count <= 4 ? count : 4;
+      const scale = count <= 3 ? 0.42 : count <= 6 ? 0.35 : 0.29;
+      const dx = wide ? 17.5 : 14;
+      const dy = 14;
+      const nodes: React.ReactNode[] = [];
+      for (let i = 0; i < Math.min(12, count); i++) {
+        const row = Math.floor(i / perRow);
+        const col = i % perRow;
+        const rowCount = Math.min(perRow, count - row * perRow);
+        const startX = cx - ((rowCount - 1) * dx) / 2;
+        nodes.push(
+          <g key={i}>
+            {renderEverydayObjectGlyph(glyph, startX + col * dx, panY - 8 - row * dy, scale)}
+          </g>
+        );
+      }
+      return nodes;
+    };
+
+    if (mode === 'unit_equivalence') {
+      return (
+        <div className="my-2 flex flex-col items-center w-full">
+          <div className="bg-white border-2 border-slate-200 rounded-2xl p-2.5 sm:p-3 w-full max-w-sm shadow-xs flex flex-col items-center gap-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">
+              <svg width="20" height="20" viewBox="-22 -22 44 44" aria-hidden="true">
+                {renderEverydayObjectGlyph(unitGlyph, 0, 2, 0.72)}
+              </svg>
+              <span>= 1 unidad</span>
+            </div>
+            <svg viewBox="0 0 280 128" className="w-full h-32 bg-slate-50 border border-slate-200 rounded-xl">
+              <polygon points="140,86 118,118 162,118" fill="#0284c7" />
+              <line x1="140" y1="46" x2="140" y2="88" stroke="#0284c7" strokeWidth="4" />
+              <line x1="50" y1="46" x2="230" y2="46" stroke="#0369a1" strokeWidth="4" strokeLinecap="round" />
+              <circle cx="140" cy="46" r="4.5" fill="#0369a1" />
+
+              {/* Left pan with object */}
+              <line x1="60" y1="46" x2="60" y2="78" stroke="#475569" strokeWidth="1.4" />
+              <line x1="60" y1="46" x2="34" y2="78" stroke="#475569" strokeWidth="1.1" />
+              <line x1="60" y1="46" x2="86" y2="78" stroke="#475569" strokeWidth="1.1" />
+              <path d="M 30 78 Q 60 95 90 78 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="1.5" />
+              {renderEverydayObjectGlyph(itemGlyph, 60, 62, 0.78)}
+
+              {/* Right pan with stacked unit cubes */}
+              <line x1="220" y1="46" x2="220" y2="78" stroke="#475569" strokeWidth="1.4" />
+              <line x1="220" y1="46" x2="192" y2="78" stroke="#475569" strokeWidth="1.1" />
+              <line x1="220" y1="46" x2="248" y2="78" stroke="#475569" strokeWidth="1.1" />
+              <path d="M 188 78 Q 220 95 252 78 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="1.5" />
+              {renderStackedUnitsSvg(220, 78, unitCount, unitGlyph)}
+
+              <text x="140" y="30" textAnchor="middle" fontSize="15" fontWeight="bold" fill="#059669">=</text>
+            </svg>
+            {itemLabel && (
+              <span className="text-xs font-bold text-slate-700">{itemLabel}</span>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    if (mode === 'concrete_compare') {
+      const isLt = operator === '<';
+      const isGt = operator === '>';
+      const yL = isLt ? 48 : isGt ? 66 : 57;
+      const yR = isLt ? 66 : isGt ? 48 : 57;
+      const pivotY = 57;
+      const symColor = operator === '=' ? '#059669' : '#d97706';
+
+      return (
+        <div className="my-2 flex flex-col items-center w-full">
+          <div className="bg-white border-2 border-slate-200 rounded-2xl p-2.5 w-full max-w-sm shadow-xs flex flex-col items-center">
+            <svg viewBox="0 0 290 152" className="w-full h-36 sm:h-40 bg-slate-50 border border-slate-200 rounded-xl">
+              {showBoxes && (
+                <g>
+                  <rect x="38" y="6" width="48" height="24" rx="5" fill="#ffffff" stroke="#94a3b8" strokeWidth="1.6" />
+                  {leftBoxLabel !== undefined && leftBoxLabel !== '' && (
+                    <text x="62" y="22" textAnchor="middle" fontSize="13" fontWeight="bold" fill="#0f172a">{leftBoxLabel}</text>
+                  )}
+
+                  <rect x="121" y="6" width="48" height="24" rx="5" fill="#eef2ff" stroke="#6366f1" strokeWidth="1.8" />
+                  <text x="145" y="23" textAnchor="middle" fontSize="14" fontWeight="bold" fill="#4338ca">
+                    {centerBoxLabel ?? (hideSymbol ? '?' : operator)}
+                  </text>
+
+                  <rect x="204" y="6" width="48" height="24" rx="5" fill="#ffffff" stroke="#94a3b8" strokeWidth="1.6" />
+                  {rightBoxLabel !== undefined && rightBoxLabel !== '' && (
+                    <text x="228" y="22" textAnchor="middle" fontSize="13" fontWeight="bold" fill="#0f172a">{rightBoxLabel}</text>
+                  )}
+                </g>
+              )}
+
+              {/* Stand & Beam */}
+              <polygon points="145,100 123,136 167,136" fill="#0284c7" />
+              <line x1="145" y1={pivotY} x2="145" y2="102" stroke="#0284c7" strokeWidth="4" />
+              <line x1="52" y1={yL} x2="238" y2={yR} stroke="#0369a1" strokeWidth="4" strokeLinecap="round" />
+              <circle cx="145" cy={pivotY} r="4.5" fill="#0369a1" />
+
+              {/* Left Pan */}
+              <line x1="62" y1={yL} x2="62" y2={yL + 34} stroke="#475569" strokeWidth="1.4" />
+              <line x1="62" y1={yL} x2="34" y2={yL + 34} stroke="#475569" strokeWidth="1.1" />
+              <line x1="62" y1={yL} x2="90" y2={yL + 34} stroke="#475569" strokeWidth="1.1" />
+              <path d={`M 30 ${yL + 34} Q 62 ${yL + 50} 94 ${yL + 34} Z`} fill="#38bdf8" stroke="#0284c7" strokeWidth="1.5" />
+              {renderPanConcreteSvg(62, yL + 34, leftItem, leftCount, true)}
+
+              {/* Right Pan */}
+              <line x1="228" y1={yR} x2="228" y2={yR + 34} stroke="#475569" strokeWidth="1.4" />
+              <line x1="228" y1={yR} x2="200" y2={yR + 34} stroke="#475569" strokeWidth="1.1" />
+              <line x1="228" y1={yR} x2="256" y2={yR + 34} stroke="#475569" strokeWidth="1.1" />
+              <path d={`M 196 ${yR + 34} Q 228 ${yR + 50} 260 ${yR + 34} Z`} fill="#38bdf8" stroke="#0284c7" strokeWidth="1.5" />
+              {renderPanConcreteSvg(228, yR + 34, rightItem, rightCount, false)}
+
+              {!hideSymbol && !showBoxes && (
+                <text x="145" y="42" textAnchor="middle" fontSize="15" fontWeight="bold" fill={symColor}>{operator}</text>
+              )}
+            </svg>
+            {!hideCaption && customCaption && (
+              <span className="text-xs tq-text-muted mt-1 text-center">{customCaption}</span>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    if (mode === 'multi_equivalence') {
+      return (
+        <div className="my-2 flex flex-col items-center w-full">
+          <div className="bg-white border-2 border-slate-200 rounded-2xl p-2.5 sm:p-3 w-full max-w-xl shadow-xs">
+            <div className={`grid gap-2.5 ${scales.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'}`}>
+              {scales.map((sc, idx) => (
+                <div
+                  key={`${sc.itemGlyph}-${idx}`}
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-2 flex flex-col items-center"
+                >
+                  <svg viewBox="0 0 180 112" className="w-full h-28">
+                    <polygon points="90,74 74,102 106,102" fill="#0284c7" />
+                    <line x1="90" y1="36" x2="90" y2="76" stroke="#0284c7" strokeWidth="3.2" />
+                    <line x1="34" y1="36" x2="146" y2="36" stroke="#0369a1" strokeWidth="3.2" strokeLinecap="round" />
+                    <circle cx="90" cy="36" r="3.5" fill="#0369a1" />
+
+                    {/* Left pan: 1 object */}
+                    <line x1="42" y1="36" x2="24" y2="66" stroke="#475569" strokeWidth="1" />
+                    <line x1="42" y1="36" x2="60" y2="66" stroke="#475569" strokeWidth="1" />
+                    <path d="M 22 66 Q 42 79 62 66 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="1.3" />
+                    {renderEverydayObjectGlyph(sc.itemGlyph, 42, 52, 0.64)}
+
+                    {/* Right pan: countable balls */}
+                    <line x1="138" y1="36" x2="116" y2="66" stroke="#475569" strokeWidth="1" />
+                    <line x1="138" y1="36" x2="160" y2="66" stroke="#475569" strokeWidth="1" />
+                    <path d="M 114 66 Q 138 79 162 66 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="1.3" />
+                    {renderPanBallsSvg(138, 66, sc.ballCount, sc.ballColor || '#ec4899', '#9d174d', 0)}
+
+                    <text x="90" y="25" textAnchor="middle" fontSize="13" fontWeight="bold" fill="#059669">=</text>
+                  </svg>
+                  <span className="text-xs font-bold text-slate-800 mt-0.5">{sc.itemLabel}</span>
+                </div>
+              ))}
+            </div>
+            {!hideCaption && customCaption && (
+              <div className="text-xs tq-text-muted mt-1.5 text-center">{customCaption}</div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     const isLt = operator === '<';
     const isGt = operator === '>';
     const yLeft = isLt ? 35 : isGt ? 55 : 45;
     const yRight = isLt ? 55 : isGt ? 35 : 45;
     const symbolColor = operator === '=' ? '#059669' : '#d97706';
     const caption =
-      operator === '<'
-        ? 'Balanza en desequilibrio (<) · el platillo izquierdo pesa menos'
+      customCaption ??
+      (operator === '<'
+        ? 'Balanza en desequilibrio · el platillo izquierdo pesa menos'
         : operator === '>'
-          ? 'Balanza en desequilibrio (>) · el platillo izquierdo pesa más'
-          : 'Balanza en equilibrio (=)';
+          ? 'Balanza en desequilibrio · el platillo izquierdo pesa más'
+          : 'Balanza en equilibrio (=)');
+
+    const renderGroupOrDots = (cx: number, panY: number, dots: number, groups: number[] | undefined, isLeft: boolean) => {
+      if (groups && groups.length >= 2) {
+        const g1 = groups[0] ?? 0;
+        const g2 = groups[1] ?? 0;
+        return renderPanBallsSvg(
+          cx,
+          panY,
+          g1,
+          isLeft ? '#0284c7' : '#f59e0b',
+          isLeft ? '#0369a1' : '#b45309',
+          g2
+        );
+      }
+      return renderPanBallsSvg(
+        cx,
+        panY,
+        dots,
+        isLeft ? '#0284c7' : '#f59e0b',
+        isLeft ? '#0369a1' : '#b45309',
+        0
+      );
+    };
 
     return (
       <div className="my-2 flex flex-col items-center">
-        <svg viewBox="0 0 280 125" className="w-64 sm:w-72 h-28 bg-slate-50 border border-slate-200 rounded-lg">
+        <svg viewBox="0 0 280 128" className="w-64 sm:w-72 h-32 bg-slate-50 border border-slate-200 rounded-lg">
           {/* Base & Pivot Stand */}
-          <polygon points="140,80 120,112 160,112" fill="#64748b" />
-          <line x1="140" y1="45" x2="140" y2="82" stroke="#64748b" strokeWidth="3.5" />
+          <polygon points="140,84 120,116 160,116" fill="#64748b" />
+          <line x1="140" y1="45" x2="140" y2="86" stroke="#64748b" strokeWidth="3.5" />
           <line x1="50" y1={yLeft} x2="230" y2={yRight} stroke="#334155" strokeWidth="4" strokeLinecap="round" />
           <circle cx="140" cy="45" r="4" fill="#334155" />
 
           {/* Left Pan */}
-          <line x1="60" y1={yLeft} x2="60" y2={yLeft + 24} stroke="#475569" strokeWidth="1.5" />
-          <path d={`M 35 ${yLeft + 24} Q 60 ${yLeft + 39} 85 ${yLeft + 24} Z`} fill="#cbd5e1" stroke="#475569" strokeWidth="1.5" />
-          <rect x="40" y={yLeft + 6} width="40" height="20" fill="#bae6fd" stroke="#0284c7" strokeWidth="1.5" rx="3" />
-          <text x="60" y={yLeft + 20} textAnchor="middle" fontSize="10" fill="#0369a1" fontWeight="bold">{left}</text>
+          <line x1="60" y1={yLeft} x2="60" y2={yLeft + 28} stroke="#475569" strokeWidth="1.5" />
+          {mode === 'dots' && (
+            <>
+              <line x1="60" y1={yLeft} x2="36" y2={yLeft + 28} stroke="#475569" strokeWidth="1.1" />
+              <line x1="60" y1={yLeft} x2="84" y2={yLeft + 28} stroke="#475569" strokeWidth="1.1" />
+            </>
+          )}
+          <path d={`M 32 ${yLeft + 28} Q 60 ${yLeft + 44} 88 ${yLeft + 28} Z`} fill="#cbd5e1" stroke="#475569" strokeWidth="1.5" />
+          {mode === 'dots' ? (
+            renderGroupOrDots(60, yLeft + 28, leftDots, leftGroups, true)
+          ) : (
+            <>
+              <rect x="40" y={yLeft + 10} width="40" height="20" fill="#bae6fd" stroke="#0284c7" strokeWidth="1.5" rx="3" />
+              <text x="60" y={yLeft + 24} textAnchor="middle" fontSize="10" fill="#0369a1" fontWeight="bold">{left}</text>
+            </>
+          )}
 
           {/* Right Pan */}
-          <line x1="220" y1={yRight} x2="220" y2={yRight + 24} stroke="#475569" strokeWidth="1.5" />
-          <path d={`M 195 ${yRight + 24} Q 220 ${yRight + 39} 245 ${yRight + 24} Z`} fill="#cbd5e1" stroke="#475569" strokeWidth="1.5" />
-          <rect x="200" y={yRight + 6} width="40" height="20" fill="#fef08a" stroke="#ca8a04" strokeWidth="1.5" rx="3" />
-          <text x="220" y={yRight + 20} textAnchor="middle" fontSize="11" fill="#854d0e" fontWeight="bold">{right}</text>
+          <line x1="220" y1={yRight} x2="220" y2={yRight + 28} stroke="#475569" strokeWidth="1.5" />
+          {mode === 'dots' && (
+            <>
+              <line x1="220" y1={yRight} x2="196" y2={yRight + 28} stroke="#475569" strokeWidth="1.1" />
+              <line x1="220" y1={yRight} x2="244" y2={yRight + 28} stroke="#475569" strokeWidth="1.1" />
+            </>
+          )}
+          <path d={`M 192 ${yRight + 28} Q 220 ${yRight + 44} 248 ${yRight + 28} Z`} fill="#cbd5e1" stroke="#475569" strokeWidth="1.5" />
+          {mode === 'dots' ? (
+            renderGroupOrDots(220, yRight + 28, rightDots, rightGroups, false)
+          ) : (
+            <>
+              <rect x="200" y={yRight + 10} width="40" height="20" fill="#fef08a" stroke="#ca8a04" strokeWidth="1.5" rx="3" />
+              <text x="220" y={yRight + 24} textAnchor="middle" fontSize="11" fill="#854d0e" fontWeight="bold">{right}</text>
+            </>
+          )}
 
-          <text x="140" y="30" textAnchor="middle" fontSize="14" fill={symbolColor} fontWeight="bold">{operator}</text>
+          {!hideSymbol && (
+            <text x="140" y="30" textAnchor="middle" fontSize="14" fill={symbolColor} fontWeight="bold">{operator}</text>
+          )}
         </svg>
-        <span className="text-xs tq-text-muted mt-1 text-center">{caption}</span>
+        {!hideCaption && caption && <span className="text-xs tq-text-muted mt-1 text-center">{caption}</span>}
       </div>
     );
   }
@@ -2127,6 +2439,54 @@ export const MathVisuals: React.FC<MathVisualsProps> = ({
   if (visualType === 'tens_grouping_builder') {
     return (
       <TensGroupingBuilderVisual
+        visualData={visualData}
+        interactiveValue={interactiveValue}
+        onInteractiveChange={onInteractiveChange}
+        printMode={printMode}
+      />
+    );
+  }
+
+  if (visualType === 'vertical_operation') {
+    return <VerticalOperationVisual visualData={visualData} printMode={printMode} />;
+  }
+
+  if (visualType === 'tally_table_builder') {
+    return (
+      <TallyTableBuilderVisual
+        visualData={visualData}
+        interactiveValue={interactiveValue}
+        onInteractiveChange={onInteractiveChange}
+        printMode={printMode}
+      />
+    );
+  }
+
+  if (visualType === 'line_select_builder') {
+    return (
+      <LineSelectBuilderVisual
+        visualData={visualData}
+        interactiveValue={interactiveValue}
+        onInteractiveChange={onInteractiveChange}
+        printMode={printMode}
+      />
+    );
+  }
+
+  if (visualType === 'classify_builder') {
+    return (
+      <ClassifyBuilderVisual
+        visualData={visualData}
+        interactiveValue={interactiveValue}
+        onInteractiveChange={onInteractiveChange}
+        printMode={printMode}
+      />
+    );
+  }
+
+  if (visualType === 'balance_dots_builder') {
+    return (
+      <BalanceDotsBuilderVisual
         visualData={visualData}
         interactiveValue={interactiveValue}
         onInteractiveChange={onInteractiveChange}
